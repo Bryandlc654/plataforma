@@ -37,7 +37,7 @@ export default function ForgotPasswordPage() {
         <div className="relative flex flex-col justify-center px-16 text-white">
           <div className="mb-4">
             <div className="flex items-center gap-3 mb-12">
-              <Image src="/logo.png" alt="Build Iceberg Agency" width={280} height={90} className="h-16 w-auto object-contain brightness-0 invert" />
+              <Image src="/logo.png" alt="Klibix" width={280} height={90} className="h-16 w-auto object-contain brightness-0 invert" />
             </div>
           </div>
           <h1 className="text-4xl font-bold leading-tight mb-6">
@@ -53,7 +53,7 @@ export default function ForgotPasswordPage() {
       <div className="flex-1 flex items-center justify-center px-6 py-12 bg-white">
         <div className="w-full max-w-md">
           <div className="lg:hidden flex items-center gap-3 mb-12 justify-center">
-            <Image src="/logo.png" alt="Build Iceberg Agency" width={260} height={80} className="h-14 w-auto object-contain" />
+            <Image src="/logo.png" alt="Klibix" width={260} height={80} className="h-14 w-auto object-contain" />
           </div>
 
           {sent ? (

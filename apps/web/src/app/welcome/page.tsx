@@ -49,14 +49,14 @@ export default function WelcomePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [methods, setMethods] = useState<{ paypal: { enabled: boolean }; payphone: { enabled: boolean } } | null>(null);
-  // Jeaz Shop o Jeaz Food: llega en la URL justo después de registrarse y se confirma con el servidor.
+  // Klibix Shop o Klibix Food: llega en la URL justo después de registrarse y se confirma con el servidor.
   const [product, setProduct] = useState<"shop" | "food" | null>(null);
   const [foodType, setFoodType] = useState("restaurant");
   const [whatsapp, setWhatsapp] = useState("");
   const [starter, setStarter] = useState(true);
   const isFood = product === "food";
 
-  // Jeaz Food empieza por su restaurante: el pago queda para después (tiene 3 días gratis
+  // Klibix Food empieza por su restaurante: el pago queda para después (tiene 3 días gratis
   // y el panel muestra cuándo termina la prueba).
   useEffect(() => {
     if (product === "food") setStep("goals");
@@ -171,7 +171,7 @@ export default function WelcomePage() {
       // No bloquea: el panel sigue funcionando aunque no se guarden las preferencias.
     }
     if (isFood) {
-      // Jeaz Food no usa plantillas: va directo a su panel para armar el menú.
+      // Klibix Food no usa plantillas: va directo a su panel para armar el menú.
       router.replace("/dashboard/food?welcome=1");
       return;
     }

@@ -151,7 +151,7 @@ export default function LoginScreen() {
           </View>
 
           <Text style={styles.footer}>
-            © 2026 Build Iceberg Agency
+            © 2026 Klibix
           </Text>
         </View>
       </KeyboardAvoidingView>

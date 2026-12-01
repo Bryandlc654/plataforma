@@ -23,7 +23,7 @@ export const PRODUCTS: Array<{
 }> = [
   {
     id: "shop",
-    name: "Jeaz Shop",
+    name: "Klibix Shop",
     title: "Tu sitio web o tienda online",
     description: "Para negocios, marcas y profesionales que quieren una web propia para mostrarse y vender.",
     points: [
@@ -35,7 +35,7 @@ export const PRODUCTS: Array<{
   },
   {
     id: "food",
-    name: "Jeaz Food",
+    name: "Klibix Food",
     title: "Menú digital con pedidos",
     description: "Para restaurantes y negocios de comida que quieren recibir pedidos desde un menú en línea.",
     points: [

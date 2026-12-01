@@ -10,7 +10,7 @@ import { useEffect, useState, Fragment } from "react";
 import api from "@/lib/api";
 import { cachedJson, setCachedJson } from "@/lib/cached-fetch";
 
-/** Secciones de Jeaz Shop que no aplican a un restaurante de Jeaz Food. */
+/** Secciones de Klibix Shop que no aplican a un restaurante de Klibix Food. */
 const SHOP_ONLY_PATHS = [
   "/dashboard/sites", "/dashboard/domains", "/dashboard/leads", "/dashboard/marketing",
   "/dashboard/bookings-page", "/dashboard/ecommerce", "/dashboard/whatsapp", "/dashboard/analytics",
@@ -37,9 +37,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => { setMobileOpen(false); }, [pathname]);
   const [trialDaysLeft, setTrialDaysLeft] = useState<number | null>(null);
   const [trialExpired, setTrialExpired] = useState(false);
+  const [planLapsed, setPlanLapsed] = useState(false);
   const [gateChecked, setGateChecked] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  // Producto de la empresa activa: "shop" (Jeaz Shop) o "food" (Jeaz Food).
+  // Producto de la empresa activa: "shop" (Klibix Shop) o "food" (Klibix Food).
   const [product, setProduct] = useState<"shop" | "food">(tenant?.product === "food" ? "food" : "shop");
   const isFood = !isPlatformStaff && product === "food";
 
@@ -60,9 +61,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           useAuthStore.setState({ tenant: { ...current, product: p } });
         }
         const endsAt = data?.settings?.trial?.endsAt;
-        if (!endsAt) {
+        // Plan de pago vencido: el panel queda limitado a Facturación hasta renovar.
+        const lapsed = !!data?.settings?.subscriptionLapsedAt;
+        if (!endsAt && !lapsed) {
           setTrialDaysLeft(null);
           setTrialExpired(false);
+          setPlanLapsed(false);
           return;
         }
         let paid = false;
@@ -78,6 +82,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         if (paid) {
           setTrialDaysLeft(null);
           setTrialExpired(false);
+          setPlanLapsed(false);
+          return;
+        }
+        if (lapsed) {
+          setTrialDaysLeft(null);
+          setPlanLapsed(true);
+          setTrialExpired(true);
           return;
         }
         const daysLeft = Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / 86400000));
@@ -94,8 +105,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (!trialExpired || isPlatformStaff) return;
     if (pathname?.startsWith("/dashboard/billing")) return;
-    router.replace("/dashboard/billing?trial=expired");
-  }, [trialExpired, isPlatformStaff, pathname, router]);
+    router.replace(planLapsed ? "/dashboard/billing?plan=expired" : "/dashboard/billing?trial=expired");
+  }, [trialExpired, planLapsed, isPlatformStaff, pathname, router]);
 
   // Cada producto ve solo su panel.
   useEffect(() => {
@@ -205,7 +216,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   ];
 
-  // Agrupación para restaurantes (Jeaz Food)
+  // Agrupación para restaurantes (Klibix Food)
   const foodNavGroups = [
     {
       title: "General",
@@ -262,7 +273,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-[#f1f1f1] px-4 text-center">
         <span className="h-9 w-9 animate-spin rounded-full border-2 border-black/10 border-t-[var(--color-primary)]" />
-        <p className="text-[13px] text-[#616161]">Tu prueba terminó. Redirigiendo a facturación...</p>
+        <p className="text-[13px] text-[#616161]">{planLapsed ? "Tu plan venció" : "Tu prueba terminó"}. Redirigiendo a facturación...</p>
       </div>
     );
   }

@@ -11,8 +11,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Build Iceberg Agency - Crea tu presencia digital",
-    template: "%s | Build Iceberg Agency",
+    default: "Klibix - Crea tu presencia digital",
+    template: "%s | Klibix",
   },
   description:
     "Crea, administra y publica tu presencia digital profesional sin conocimientos técnicos. Sitios web, leads, analíticas y más.",

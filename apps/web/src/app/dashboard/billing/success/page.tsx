@@ -13,26 +13,40 @@ function BillingSuccessContent() {
   const { hasHydrated, ensureSession } = useAuthStore();
   const [status, setStatus] = useState<Status>("checking");
   const [message, setMessage] = useState("");
+  const [providerLabel, setProviderLabel] = useState("la pasarela");
 
   useEffect(() => {
     if (!hasHydrated) return;
 
     const provider = searchParams.get("provider");
-    const invoiceId = searchParams.get("invoice");
-    const orderId = searchParams.get("token");
+    // PayPal vuelve con ?provider=paypal&invoice=...&token=<orderId>.
+    // Payphone vuelve con ?id=<transactionId>&clientTransactionId=<invoiceId>.
+    const payphoneId = searchParams.get("id");
+    const payphoneClientTx = searchParams.get("clientTransactionId");
+    const isPaypal = provider === "paypal";
+    const isPayphone = !isPaypal && !!(payphoneId || payphoneClientTx);
 
-    if (provider !== "paypal") {
+    if (!isPaypal && !isPayphone) {
       setStatus("info");
       return;
     }
-    if (!invoiceId || !orderId) {
+
+    const invoiceId = searchParams.get("invoice");
+    const orderId = searchParams.get("token");
+    if (isPaypal && (!invoiceId || !orderId)) {
       setStatus("error");
       setMessage("No se recibieron los datos del pago de PayPal.");
+      return;
+    }
+    if (isPayphone && (!payphoneId || !payphoneClientTx)) {
+      setStatus("error");
+      setMessage("No se recibieron los datos del pago con tarjeta.");
       return;
     }
 
     let active = true;
     setStatus("checking");
+    setProviderLabel(isPaypal ? "PayPal" : "Payphone");
     (async () => {
       const ok = await ensureSession();
       if (!active) return;
@@ -42,12 +56,17 @@ function BillingSuccessContent() {
         return;
       }
       try {
-        await api.post("/billing/paypal/capture-order", { invoiceId, orderId });
+        if (isPaypal) {
+          await api.post("/billing/paypal/capture-order", { invoiceId, orderId });
+        } else {
+          // Obligatorio: Payphone revierte el cobro si no se confirma en 5 minutos.
+          await api.post("/billing/payphone/confirm", { id: Number(payphoneId), clientTransactionId: payphoneClientTx });
+        }
         if (active) setStatus("ok");
       } catch (err: any) {
         if (!active) return;
         setStatus("error");
-        setMessage(err.response?.data?.message || "No se pudo confirmar el pago con PayPal.");
+        setMessage(err.response?.data?.message || "No se pudo confirmar el pago.");
       }
     })();
 
@@ -68,14 +87,14 @@ function BillingSuccessContent() {
               </svg>
             </div>
             <h1 className="text-lg font-bold text-[#303030] mb-2">Confirmando pago</h1>
-            <p className="text-sm text-[#616161]">Estamos verificando el pago con PayPal. No cierres esta ventana.</p>
+            <p className="text-sm text-[#616161]">Estamos verificando el pago con {providerLabel}. No cierres esta ventana.</p>
           </>
         ) : status === "ok" ? (
           <>
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-2xl text-green-600">✓</div>
             <h1 className="text-lg font-bold text-[#303030] mb-2">Pago confirmado</h1>
             <p className="text-sm text-[#616161] mb-6">
-              PayPal confirmó el pago y tu plan ya está activo. Los cobros de planes llegarán a la cuenta configurada por el administrador.
+              {providerLabel} confirmó el pago y tu plan ya está activo.
             </p>
             <div className="flex flex-col items-center gap-3">
               <button type="button" onClick={() => { window.location.href = "/dashboard"; }} className="btn-primary text-sm inline-flex">Ir al panel</button>
@@ -92,9 +111,9 @@ function BillingSuccessContent() {
         ) : (
           <>
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-2xl text-green-600">✓</div>
-            <h1 className="text-lg font-bold text-[#303030] mb-2">Pago recibido</h1>
+            <h1 className="text-lg font-bold text-[#303030] mb-2">Volviste del pago</h1>
             <p className="text-sm text-[#616161] mb-6">
-              Estamos confirmando el pago con la pasarela. Tu plan se activará automáticamente en unos segundos. Si no se refleja, actualiza la página de facturación.
+              Si completaste el pago, revisa tu plan en Facturación. Si no se refleja, contáctanos con el comprobante del pago.
             </p>
             <Link href="/dashboard/billing" className="btn-primary text-sm inline-flex">Volver a facturación</Link>
           </>

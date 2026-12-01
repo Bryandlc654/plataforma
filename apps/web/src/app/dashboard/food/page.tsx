@@ -148,7 +148,7 @@ export default function FoodHomePage() {
     <main className="mx-auto w-full max-w-[1200px] p-4 sm:p-6">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">{welcome ? `¡Bienvenido a Jeaz Food, ${data.restaurant.name}!` : data.restaurant.name}</h1>
+          <h1 className="page-title">{welcome ? `¡Bienvenido a Klibix Food, ${data.restaurant.name}!` : data.restaurant.name}</h1>
           <p className="page-subtitle flex flex-wrap items-center gap-2">
             <span className={`badge ${!data.restaurant.acceptingOrders ? "badge-critical" : status.isOpen ? "badge-success" : ""}`}>
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: !data.restaurant.acceptingOrders ? "#c70a24" : status.isOpen ? "#13804a" : "#8a8a8a" }} />

@@ -1,6 +1,12 @@
+const path = require("path");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Servidor autocontenido para la imagen Docker de Cloud Run (.next/standalone).
+  // La raíz del monorepo permite incluir las dependencias que npm instala en la raíz.
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, "../../"),
   images: {
     remotePatterns: [
       {
