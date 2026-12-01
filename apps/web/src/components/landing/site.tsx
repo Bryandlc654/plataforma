@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Bricolage_Grotesque } from "next/font/google";
 import { ArrowRight, ChevronDown, Menu } from "lucide-react";
@@ -23,17 +24,15 @@ const NAV = [
   { href: "/#preguntas", label: "Preguntas" },
 ];
 
-/** Logotipo de texto de Klibix (public/logo.png es el de Iceberg Agency, no el de Klibix). */
-export function Wordmark({ dark = false }: { dark?: boolean }) {
-  return (
-    <span
-      className={`flex items-center gap-2 text-xl font-extrabold tracking-tight ${dark ? "text-[#201b51]" : "text-white"}`}
-    >
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f29200] text-base font-black text-[#201b51]">
-        K
-      </span>
-      Klibix
-    </span>
+/**
+ * Logotipo de Klibix. `dark` = versión azul para fondos claros; por defecto, la blanca para fondos oscuros.
+ * (public/logo.png es el de Iceberg Agency, no el de Klibix.)
+ */
+export function Wordmark({ dark = false, className = "h-8" }: { dark?: boolean; className?: string }) {
+  return dark ? (
+    <Image src="/images/brand/klibix-logo.png" alt="Klibix" width={652} height={200} className={`w-auto ${className}`} />
+  ) : (
+    <Image src="/images/brand/klibix-logo-white.png" alt="Klibix" width={628} height={200} priority className={`w-auto ${className}`} />
   );
 }
 

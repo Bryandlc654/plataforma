@@ -1,42 +1,27 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BarChart3,
-  Bike,
-  CalendarCheck,
-  Check,
-  ChevronDown,
-  CreditCard,
-  Globe,
-  Inbox,
-  LayoutTemplate,
-  Megaphone,
-  MessageCircle,
-  MousePointerClick,
-  Newspaper,
-  QrCode,
-  Rocket,
-  Search,
-  ShieldCheck,
-  ShoppingCart,
-  Smartphone,
-  Store,
-  Users,
-  UtensilsCrossed,
-} from "lucide-react";
+import { ArrowRight, Check, MessageCircle, ShoppingBag, Store, UtensilsCrossed } from "lucide-react";
 import Reveal from "@/components/landing/reveal";
-import { PrimaryCta, REGISTER_FOOD, REGISTER_SHOP, SITE_URL, SiteFooter, SiteHeader } from "@/components/landing/site";
+import {
+  FaqList,
+  JsonLd,
+  PrimaryCta,
+  REGISTER_FOOD,
+  REGISTER_SHOP,
+  SITE_URL,
+  SiteFooter,
+  SiteHeader,
+  display,
+  faqJsonLd,
+  type FaqItem,
+} from "@/components/landing/site";
 
 /*
- * Página de inicio pública de klibix.com (captación de clientes + SEO).
- *
- * Keyword principal: "crear página web para tu negocio".
- * Secundarias: "tienda online", "menú digital para restaurantes", "menú digital QR",
- * "pedidos por WhatsApp", "página web con dominio propio", "creador de páginas web" (Ecuador / Latam).
- *
+ * Página de inicio pública de klibix.com (captación + SEO).
+ * Estilo de referencia: Shopify / Hostinger — titulares cortos, una línea de apoyo, mucha imagen.
+ * Keyword principal: "crear página web para mi negocio". Secundarias: tienda online, menú digital.
  * Precios: copia de DEFAULT_PLANS / DEFAULT_FOOD_PLANS (packages/shared/src/constants).
- * El endpoint /plans exige sesión, así que si cambian los planes en el panel, actualiza PRICING.
  */
 
 const TITLE = "Crea la página web de tu negocio y tu tienda online | Klibix";
@@ -55,7 +40,6 @@ export const metadata: Metadata = {
     "menú digital QR",
     "pedidos por WhatsApp",
     "página web con dominio propio",
-    "diseño web para pymes",
   ],
   alternates: { canonical: SITE_URL },
   openGraph: {
@@ -65,555 +49,332 @@ export const metadata: Metadata = {
     locale: "es_EC",
     title: TITLE,
     description: DESCRIPTION,
+    images: [{ url: `${SITE_URL}/images/landing/emprendedora-caja.jpg`, width: 1200, height: 800, alt: "Emprendedora vendiendo en línea con Klibix" }],
   },
-  twitter: { card: "summary", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
-const STEPS = [
-  {
-    icon: LayoutTemplate,
-    title: "Elige una plantilla",
-    text: "Parte de un diseño profesional pensado para tu tipo de negocio. Nada de empezar con una hoja en blanco.",
-  },
-  {
-    icon: MousePointerClick,
-    title: "Personalízala a tu gusto",
-    text: "Cambia textos, fotos, colores y secciones con el editor visual. Lo que ves es lo que se publica.",
-  },
-  {
-    icon: Rocket,
-    title: "Publica y recibe clientes",
-    text: "Sale en línea con tu dominio propio y certificado de seguridad. Los mensajes y pedidos llegan a tu panel.",
-  },
+const IMG = "/images/landing";
+
+/** Palabras que rotan en el titular. La primera se repite al final para que el bucle no salte. */
+const ROTATING = ["página web", "tienda online", "menú digital"];
+
+const WORKS_WITH = ["Payphone", "PayPal", "Deuna", "WhatsApp", "Google", "Meta Pixel"];
+
+const CHIPS = ["Pagos en línea", "Dominio propio", "SEO", "WhatsApp", "Cupones", "Stock", "Reservas", "Blog", "Leads", "Analítica", "App móvil", "Equipo"];
+
+const STEPS = ["Elige una plantilla", "Sube tus productos", "Empieza a vender"];
+
+const PLANS = [
+  { product: "Food", name: "Básico", price: "14.99", points: ["Menú digital QR", "Pedidos por WhatsApp", "Panel en vivo"], href: REGISTER_FOOD },
+  { product: "Food", name: "Pro", price: "29.99", points: ["Todo lo de Básico", "Hasta 5 usuarios", "Reportes de ventas"], href: REGISTER_FOOD },
+  { product: "Shop", name: "Pro", price: "29.99", points: ["Tienda y 3 sitios web", "Dominio propio y SEO", "Pagos en línea"], href: REGISTER_SHOP, highlight: true },
+  { product: "Shop", name: "Business", price: "79.99", points: ["10 sitios web", "Roles y API", "Marca blanca"], href: REGISTER_SHOP },
 ];
 
-const FEATURES = [
-  { icon: LayoutTemplate, title: "Editor visual y plantillas", text: "Arma tu página web arrastrando secciones. Se ve bien en celular, tablet y computadora." },
-  { icon: ShoppingCart, title: "Tienda online completa", text: "Catálogo, carrito, cupones de descuento y pagos en línea con tarjeta." },
-  { icon: Globe, title: "Dominio propio y SSL", text: "Usa tunegocio.com o empieza con un subdominio gratis. HTTPS incluido." },
-  { icon: Search, title: "SEO para aparecer en Google", text: "Títulos, descripciones, sitemap y datos para buscadores en cada página." },
-  { icon: Inbox, title: "Leads y formularios", text: "Cada contacto queda guardado en tu panel y lo puedes exportar cuando quieras." },
-  { icon: MessageCircle, title: "Botón y mensajes de WhatsApp", text: "Que tus clientes te escriban en un toque desde cualquier página." },
-  { icon: CalendarCheck, title: "Reservas y citas", text: "Agenda en línea para consultorios, barberías, salones y servicios." },
-  { icon: Newspaper, title: "Blog", text: "Publica artículos que atraen visitas desde Google mes a mes." },
-  { icon: Megaphone, title: "Popups y marketing", text: "Promociones, captura de correos, Google Analytics y Meta Pixel." },
-  { icon: BarChart3, title: "Analítica", text: "Visitas, páginas más vistas y de dónde llegan tus clientes." },
-  { icon: Smartphone, title: "App móvil", text: "Revisa pedidos, leads y ventas desde tu celular." },
-  { icon: Users, title: "Equipo y permisos", text: "Invita a tu equipo con roles: ventas, marketing, facturación." },
-];
-
-const FOOD_POINTS = [
-  "Menú con fotos, categorías, extras y combos",
-  "Pedidos por delivery, para retirar o en mesa",
-  "Cada pedido llega directo a tu WhatsApp",
-  "Código QR para tus mesas, volantes y redes",
-  "Panel de pedidos en vivo y ventas del día",
-  "Cobra en efectivo, transferencia, tarjeta, Deuna o Payphone",
-];
-
-const INDUSTRIES = [
-  "Restaurantes",
-  "Cafeterías",
-  "Food trucks",
-  "Tiendas de ropa",
-  "Ferreterías",
-  "Clínicas y consultorios",
-  "Barberías y salones",
-  "Gimnasios",
-  "Consultoras",
-  "Abogados",
-  "Inmobiliarias",
-  "Agencias",
-  "Freelancers",
-  "Emprendedores",
-];
-
-type Plan = { name: string; price: string; tagline: string; features: string[]; highlight?: boolean; href: string };
-
-const PRICING: { id: string; label: string; icon: typeof Store; plans: Plan[] }[] = [
+const FAQ: FaqItem[] = [
   {
-    id: "shop",
-    label: "Klibix Shop · Páginas web y tiendas online",
-    icon: Store,
-    plans: [
-      {
-        name: "Pro",
-        price: "29.99",
-        tagline: "Para negocios que quieren vender y aparecer en Google.",
-        features: ["3 sitios web", "Dominio personalizado", "SEO avanzado", "Formularios y leads ilimitados", "Integración con WhatsApp", "Google Analytics y Meta Pixel"],
-        highlight: true,
-        href: REGISTER_SHOP,
-      },
-      {
-        name: "Business",
-        price: "79.99",
-        tagline: "Para empresas con varias marcas o equipos.",
-        features: ["10 sitios web", "Dominio personalizado", "Roles avanzados para tu equipo", "API pública y webhooks", "Marca blanca", "Soporte prioritario"],
-        href: REGISTER_SHOP,
-      },
-    ],
+    q: "¿Necesito saber programar?",
+    a: "No. Eliges una plantilla y cambias textos, fotos y colores con un editor visual.",
   },
   {
-    id: "food",
-    label: "Klibix Food · Menú digital con pedidos",
-    icon: UtensilsCrossed,
-    plans: [
-      {
-        name: "Food Básico",
-        price: "14.99",
-        tagline: "Todo para empezar a recibir pedidos en línea.",
-        features: ["Menú digital ilimitado", "Pedidos por WhatsApp", "Delivery, retiro y mesa", "Código QR", "Panel de pedidos en vivo"],
-        href: REGISTER_FOOD,
-      },
-      {
-        name: "Food Pro",
-        price: "29.99",
-        tagline: "Para restaurantes con más movimiento y equipo.",
-        features: ["Todo lo de Básico", "Hasta 5 usuarios", "Reportes de ventas", "Notificaciones en la app móvil", "Soporte prioritario"],
-        highlight: true,
-        href: REGISTER_FOOD,
-      },
-    ],
-  },
-];
-
-const FAQ = [
-  {
-    q: "¿Necesito saber programar para crear la página web de mi negocio?",
-    a: "No. Eliges una plantilla y cambias textos, fotos y colores con un editor visual. Si sabes usar redes sociales, sabes usar Klibix.",
+    q: "¿Cuánto cuesta?",
+    a: "Pruebas 3 días gratis, sin tarjeta. Después, el menú digital cuesta desde $14.99 al mes y la tienda online desde $29.99 al mes, en dólares.",
   },
   {
-    q: "¿Cuánto cuesta tener una página web con Klibix?",
-    a: "Puedes probar gratis durante 3 días, sin tarjeta. Después, Klibix Shop cuesta desde $29.99 al mes y el menú digital de Klibix Food desde $14.99 al mes, en dólares. Sin costos de instalación.",
+    q: "¿Puedo usar mi propio dominio?",
+    a: "Sí. Conectas el que ya tienes o compras uno desde el panel. HTTPS incluido.",
   },
   {
-    q: "¿Puedo usar mi propio dominio (.com, .ec u otro)?",
-    a: "Sí. Conectas un dominio que ya tienes o compras uno nuevo desde el panel. Mientras tanto, tu sitio funciona con un subdominio gratuito, y el certificado de seguridad (HTTPS) va incluido.",
-  },
-  {
-    q: "¿Puedo vender en línea y cobrar con tarjeta?",
-    a: "Sí. Klibix Shop incluye tienda online con catálogo, carrito, cupones y pagos en línea. También puedes recibir pedidos por WhatsApp.",
-  },
-  {
-    q: "¿Cómo funciona el menú digital para restaurantes?",
-    a: "Subes tus platos con fotos, precios y extras. Tus clientes abren el menú desde un código QR o un enlace, arman su pedido para delivery, retiro o mesa, y el pedido te llega por WhatsApp y al panel de pedidos en vivo.",
-  },
-  {
-    q: "¿Mi página aparecerá en Google?",
-    a: "Klibix genera automáticamente sitemap, títulos y descripciones, y te deja ajustar el SEO de cada página. Con el blog puedes publicar contenido que atraiga visitas. El posicionamiento depende también de tu contenido y tu competencia.",
+    q: "¿Cómo cobro a mis clientes?",
+    a: "Con tarjeta a través de Payphone o PayPal. En el menú digital también con efectivo, transferencia o Deuna.",
   },
   {
     q: "¿Puedo cancelar cuando quiera?",
-    a: "Sí. Los planes son mensuales, sin contratos de permanencia.",
+    a: "Sí. Los planes son mensuales.",
   },
 ];
 
 const JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": `${SITE_URL}/#org`,
-      name: "Klibix",
-      url: SITE_URL,
-    },
-    {
-      "@type": "WebSite",
-      "@id": `${SITE_URL}/#website`,
-      url: SITE_URL,
-      name: "Klibix",
-      inLanguage: "es",
-      publisher: { "@id": `${SITE_URL}/#org` },
-    },
+    { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: "Klibix", url: SITE_URL, logo: `${SITE_URL}/images/brand/klibix-logo.png` },
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: "Klibix", inLanguage: "es", publisher: { "@id": `${SITE_URL}/#org` } },
     {
       "@type": "SoftwareApplication",
       name: "Klibix",
       applicationCategory: "BusinessApplication",
-      operatingSystem: "Web, Android",
+      operatingSystem: "Web",
       description: DESCRIPTION,
-      offers: {
-        "@type": "AggregateOffer",
-        priceCurrency: "USD",
-        lowPrice: "14.99",
-        highPrice: "79.99",
-        offerCount: 4,
-      },
+      offers: { "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: "14.99", highPrice: "79.99", offerCount: 4 },
       publisher: { "@id": `${SITE_URL}/#org` },
     },
-    {
-      "@type": "FAQPage",
-      mainEntity: FAQ.map((f) => ({
-        "@type": "Question",
-        name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
-      })),
-    },
+    faqJsonLd(FAQ),
   ],
 };
 
-function SectionHeading({ eyebrow, title, text, light = false }: { eyebrow: string; title: string; text?: string; light?: boolean }) {
-  return (
-    <div className="mx-auto max-w-2xl text-center">
-      <p className={`text-sm font-semibold uppercase tracking-widest ${light ? "text-[#f7a41a]" : "text-[#b36b00]"}`}>{eyebrow}</p>
-      <h2 className={`mt-3 text-3xl font-bold tracking-tight sm:text-4xl ${light ? "text-white" : "text-[#201b51]"}`}>{title}</h2>
-      {text ? <p className={`mt-4 text-lg ${light ? "text-white/70" : "text-slate-600"}`}>{text}</p> : null}
-    </div>
-  );
-}
-
-/** Ilustración del hero: navegador con un sitio + celular con el menú digital. Solo CSS. */
-function HeroVisual() {
-  return (
-    <div className="relative mx-auto w-full max-w-xl lg:max-w-none" aria-hidden>
-      <div className="absolute -inset-6 rounded-[2rem] bg-[#f29200]/20 blur-3xl" />
-      {/* Navegador */}
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl">
-        <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-          <span className="h-2.5 w-2.5 rounded-full bg-green-400" />
-          <span className="ml-3 flex-1 truncate rounded-md bg-white px-3 py-1 text-xs text-slate-500 ring-1 ring-slate-200">
-            🔒 tunegocio.com
-          </span>
-        </div>
-        <div className="grid gap-4 p-5 sm:grid-cols-5">
-          <div className="sm:col-span-3">
-            <div className="h-2.5 w-20 rounded-full bg-[#f29200]" />
-            <div className="mt-3 h-4 w-11/12 rounded bg-[#201b51]" />
-            <div className="mt-2 h-4 w-3/4 rounded bg-[#201b51]" />
-            <div className="mt-4 space-y-1.5">
-              <div className="h-2 w-full rounded bg-slate-200" />
-              <div className="h-2 w-5/6 rounded bg-slate-200" />
-            </div>
-            <div className="mt-5 flex gap-2">
-              <div className="h-8 w-28 rounded-lg bg-[#f29200]" />
-              <div className="h-8 w-20 rounded-lg ring-1 ring-slate-300" />
-            </div>
-          </div>
-          <div className="hidden rounded-xl bg-gradient-to-br from-[#463668] to-[#201b51] sm:col-span-2 sm:block" />
-        </div>
-        <div className="grid grid-cols-3 gap-3 px-5 pb-5">
-          {["$24.90", "$18.50", "$32.00"].map((p) => (
-            <div key={p} className="rounded-lg border border-slate-200 p-2">
-              <div className="h-14 rounded-md bg-slate-100" />
-              <div className="mt-2 h-2 w-3/4 rounded bg-slate-200" />
-              <div className="mt-1.5 flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#201b51]">{p}</span>
-                <span className="flex h-5 w-5 items-center justify-center rounded bg-[#201b51] text-[10px] text-white">+</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-      {/* Celular con menú */}
-      <div className="absolute -bottom-10 -right-2 hidden w-44 rounded-[1.75rem] border-[6px] border-[#120f33] bg-white shadow-2xl sm:block lg:-right-8">
-        <div className="rounded-t-[1.3rem] bg-[#201b51] px-3 pb-3 pt-4 text-white">
-          <p className="text-[10px] uppercase tracking-wider text-white/60">Menú digital</p>
-          <p className="text-sm font-bold">La Parrilla</p>
-        </div>
-        <div className="space-y-2 p-2.5">
-          {["Hamburguesa clásica", "Papas rústicas", "Limonada"].map((item, i) => (
-            <div key={item} className="flex items-center gap-2 rounded-lg border border-slate-100 p-1.5">
-              <div className="h-8 w-8 shrink-0 rounded-md bg-orange-100" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[10px] font-semibold text-slate-800">{item}</p>
-                <p className="text-[10px] text-slate-500">${["8.50", "3.00", "2.25"][i]}</p>
-              </div>
-            </div>
-          ))}
-          <div className="flex items-center justify-center gap-1 rounded-lg bg-[#25d366] py-1.5 text-[10px] font-semibold text-white">
-            <MessageCircle className="h-3 w-3" /> Pedir por WhatsApp
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function HomePage() {
   return (
-    <div className="bg-white text-slate-800">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
-
+    <div className={`${display.variable} bg-white text-slate-800`}>
+      <JsonLd data={JSON_LD} />
       <SiteHeader />
 
-      <main>
-        {/* Hero */}
-        <section className="relative overflow-hidden bg-[#201b51] text-white">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(242,146,0,0.18),transparent_55%)]" />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 pb-24 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-2 lg:px-8 lg:pb-32">
-            <div>
-              <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-white/85 ring-1 ring-white/15">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#f29200]" />
-                Páginas web, tiendas online y menús digitales
+      <main className="overflow-x-clip">
+        {/* Hero a pantalla completa */}
+        <section className="relative isolate min-h-[640px] overflow-hidden bg-[#201b51] text-white lg:min-h-[720px]">
+          <Image
+            src={`${IMG}/emprendedora-caja.jpg`}
+            alt="Emprendedora gestionando las ventas de su negocio"
+            fill
+            priority
+            sizes="100vw"
+            className="-z-10 object-cover object-[70%_center]"
+          />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#201b51] via-[#201b51]/85 to-[#201b51]/10" />
+          <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-[#201b51]/80 to-transparent lg:hidden" />
+
+          <div className="mx-auto flex max-w-7xl flex-col justify-center px-4 pb-16 pt-16 sm:px-6 lg:min-h-[720px] lg:px-8 lg:pb-24">
+            <h1 className="max-w-3xl font-display text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl lg:text-8xl">
+              <span className="sr-only">Crea la página web, tienda online o menú digital de tu negocio</span>
+              <span aria-hidden>
+                Crea tu
+                <span className="block h-[1.05em] overflow-hidden text-[#f29200]">
+                  <span className="word-rotate-3 flex flex-col">
+                    {[...ROTATING, ROTATING[0]].map((w, i) => (
+                      <span key={i} className="block h-[1.05em] whitespace-nowrap">
+                        {w}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+                y vende en línea.
+              </span>
+            </h1>
+            <p className="mt-6 max-w-md text-lg text-white/80">Sin programar. Con tu dominio, pagos en línea y pedidos por WhatsApp.</p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <PrimaryCta href={REGISTER_SHOP}>Empieza gratis</PrimaryCta>
+              <p className="text-sm text-white/75">
+                Desde <span className="font-display text-2xl font-extrabold text-white">$14.99</span>/mes
               </p>
-              <h1 className="mt-6 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
-                Crea la página web de tu negocio y <span className="text-[#f29200]">empieza a vender en línea</span>
-              </h1>
-              <p className="mt-6 max-w-xl text-lg text-white/75">
-                Sin programar y sin depender de nadie. Tu sitio o tienda online con dominio propio, pagos en línea y
-                SEO para que te encuentren en Google. ¿Tienes restaurante? Menú digital con pedidos directo a tu WhatsApp.
-              </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <PrimaryCta href={REGISTER_SHOP}>Crear mi página web</PrimaryCta>
-                <Link
-                  href={REGISTER_FOOD}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-base font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10"
-                >
-                  <UtensilsCrossed className="h-4 w-4" aria-hidden />
-                  Tengo un restaurante
-                </Link>
-              </div>
-              <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
-                {["3 días gratis", "Sin tarjeta de crédito", "Soporte en español"].map((t) => (
-                  <li key={t} className="flex items-center gap-1.5">
-                    <Check className="h-4 w-4 text-[#f29200]" aria-hidden />
-                    {t}
-                  </li>
-                ))}
-              </ul>
             </div>
-            <HeroVisual />
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/75">
+              {["3 días gratis", "Sin tarjeta"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-[#f29200]" aria-hidden />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Tarjetas flotantes */}
+          <div className="pointer-events-none absolute bottom-10 right-6 hidden flex-col items-end gap-3 lg:flex xl:right-16" aria-hidden>
+            <div className="anim-float-slow flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate-900 shadow-2xl">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400 text-[#201b51]">
+                <Check className="h-5 w-5" strokeWidth={3} />
+              </span>
+              <div>
+                <p className="text-sm font-bold">Pago aprobado</p>
+                <p className="text-xs text-slate-500">Pedido #1042</p>
+              </div>
+              <span className="ml-4 font-display text-xl font-extrabold text-[#201b51]">$98.90</span>
+            </div>
+            <div className="anim-float mr-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate-900 shadow-2xl">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25d366] text-white">
+                <MessageCircle className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-bold">Nuevo pedido por WhatsApp</p>
+                <p className="text-xs text-slate-500">Mesa 4 · $27.75</p>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Soluciones */}
-        <section id="soluciones" className="scroll-mt-20 bg-slate-50 py-20 sm:py-28">
+        {/* Funciona con */}
+        <section className="border-b border-slate-100 py-8">
+          <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 sm:px-6 md:flex-row md:justify-between lg:px-8">
+            <p className="text-sm font-medium text-slate-500">Funciona con</p>
+            <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
+              {WORKS_WITH.map((w) => (
+                <li key={w} className="font-display text-xl font-bold text-slate-400">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Dos productos */}
+        <section id="soluciones" className="scroll-mt-20 py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <SectionHeading
-              eyebrow="Dos soluciones, un solo panel"
-              title="Todo lo que tu negocio necesita para vender en internet"
-              text="Elige la herramienta que encaja con tu negocio. Empiezas en minutos y la administras desde la web o el celular."
-            />
-            <div className="mt-14 grid gap-6 lg:grid-cols-2">
+            <h2 className="max-w-2xl font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">
+              Elige cómo quieres vender
+            </h2>
+            <div className="mt-12 grid gap-5 lg:grid-cols-2">
               {[
                 {
                   icon: Store,
                   name: "Klibix Shop",
                   title: "Página web y tienda online",
-                  text: "Para negocios, marcas y profesionales que quieren una web propia para mostrarse, captar clientes y vender.",
-                  points: ["Plantillas profesionales y editor visual", "Tienda con carrito, cupones y pagos en línea", "Dominio propio, SEO, blog, reservas y leads"],
-                  example: "Tiendas, empresas, servicios, consultorios, portafolios",
-                  cta: "Crear mi página web",
-                  href: REGISTER_SHOP,
-                  more: "/tienda-online",
+                  line: "Catálogo, carrito y pagos en línea con tu dominio.",
+                  img: `${IMG}/tienda-ropa.jpg`,
+                  alt: "Tienda de ropa que vende en línea con su tienda online",
+                  href: "/tienda-online",
                 },
                 {
                   icon: UtensilsCrossed,
                   name: "Klibix Food",
                   title: "Menú digital con pedidos",
-                  text: "Para restaurantes y negocios de comida que quieren recibir pedidos desde un menú en línea, sin pagar comisiones por pedido.",
-                  points: ["Menú con fotos, categorías, extras y combos", "Delivery, retiro o en mesa, directo a tu WhatsApp", "Panel de pedidos en vivo y ventas del día"],
-                  example: "Restaurantes, hamburgueserías, cafeterías, food trucks",
-                  cta: "Crear mi menú digital",
-                  href: REGISTER_FOOD,
-                  more: "/menu-digital",
+                  line: "Tu carta en un QR. Los pedidos llegan a tu WhatsApp.",
+                  img: `${IMG}/hamburguesa-menu-digital.jpg`,
+                  alt: "Hamburguesa en el menú digital de un restaurante",
+                  href: "/menu-digital",
                 },
               ].map((p, i) => (
                 <Reveal key={p.name} delay={i * 120}>
-                  <article className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-8 shadow-sm transition hover:shadow-lg sm:p-10">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#201b51] text-[#f29200]">
-                        <p.icon className="h-6 w-6" aria-hidden />
+                  <Link href={p.href} className="group relative block h-[440px] overflow-hidden rounded-[2rem] sm:h-[520px]">
+                    <Image src={p.img} alt={p.alt} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#120f33] via-[#120f33]/40 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-8 text-white sm:p-10">
+                      <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold backdrop-blur">
+                        <p.icon className="h-4 w-4 text-[#f29200]" aria-hidden />
+                        {p.name}
                       </span>
-                      <span className="text-sm font-semibold uppercase tracking-wider text-[#b36b00]">{p.name}</span>
+                      <h3 className="mt-4 font-display text-3xl font-extrabold sm:text-4xl">{p.title}</h3>
+                      <p className="mt-2 text-white/75">{p.line}</p>
+                      <span className="mt-6 inline-flex items-center gap-2 font-semibold text-[#f29200]">
+                        Conocer más <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" aria-hidden />
+                      </span>
                     </div>
-                    <h3 className="mt-5 text-2xl font-bold text-[#201b51]">{p.title}</h3>
-                    <p className="mt-3 text-slate-600">{p.text}</p>
-                    <ul className="mt-6 space-y-3">
-                      {p.points.map((pt) => (
-                        <li key={pt} className="flex gap-3 text-slate-700">
-                          <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#f29200]" aria-hidden />
-                          {pt}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-6 text-sm text-slate-500">Ideal para: {p.example}</p>
-                    <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-3 pt-8">
-                      <Link href={p.href} className="inline-flex items-center gap-2 rounded-lg bg-[#201b51] px-4 py-2.5 font-semibold text-white hover:bg-[#120f33]">
-                        {p.cta} <ArrowRight className="h-4 w-4" aria-hidden />
-                      </Link>
-                      <Link href={p.more} className="font-semibold text-[#201b51] underline underline-offset-4 hover:text-[#b36b00]">
-                        Conocer {p.name}
-                      </Link>
-                    </div>
-                  </article>
+                  </Link>
                 </Reveal>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Cómo funciona */}
+        {/* Bento: todo en un lugar */}
+        <section id="funciones" className="scroll-mt-20 bg-[#f4f1ec] py-20 sm:py-28">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 className="max-w-2xl font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">
+              Todo en un solo lugar
+            </h2>
+            <div className="mt-12 grid auto-rows-[minmax(240px,auto)] gap-5 md:grid-cols-3">
+              {/* Chips */}
+              <div className="flex flex-col justify-between rounded-[2rem] bg-[#201b51] p-8 text-white md:col-span-2">
+                <p className="max-w-md font-display text-2xl font-bold sm:text-3xl">Controla tu negocio desde un panel.</p>
+                <ul className="mt-8 flex flex-wrap gap-2.5">
+                  {CHIPS.map((c, i) => (
+                    <li
+                      key={c}
+                      className={`rounded-full px-4 py-2 text-sm font-semibold ${i % 4 === 0 ? "bg-[#f29200] text-[#201b51]" : "bg-white/10 text-white ring-1 ring-white/15"}`}
+                    >
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Foto pago */}
+              <div className="relative overflow-hidden rounded-[2rem]">
+                <Image src={`${IMG}/cliente-pago-celular.jpg`} alt="Cliente pagando desde el celular" fill sizes="(min-width: 768px) 33vw, 100vw" className="object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                <p className="absolute bottom-6 left-6 right-6 font-display text-2xl font-bold text-white">Cobra con tarjeta, al instante.</p>
+              </div>
+
+              {/* Google */}
+              <div className="rounded-[2rem] bg-white p-8">
+                <p className="font-display text-2xl font-bold text-[#201b51]">Aparece en Google.</p>
+                <div className="mt-6 rounded-2xl border border-slate-200 p-4" aria-hidden>
+                  <p className="text-xs text-slate-500">tunegocio.com</p>
+                  <p className="mt-0.5 font-semibold text-[#1a0dab]">Tu Negocio | Tienda online</p>
+                  <p className="mt-1 text-xs text-slate-600">Compra en línea con envío a domicilio…</p>
+                </div>
+              </div>
+
+              {/* WhatsApp */}
+              <div className="rounded-[2rem] bg-[#25d366] p-8 text-[#0b3d20]">
+                <p className="font-display text-2xl font-bold">Pedidos directo a WhatsApp.</p>
+                <div className="mt-6 rounded-2xl rounded-tl-sm bg-white p-4 text-sm text-slate-700 shadow-lg" aria-hidden>
+                  1x Hamburguesa doble, 1x Limonada
+                  <p className="mt-1 text-right text-xs font-semibold text-slate-400">Total $11.75 ✓✓</p>
+                </div>
+              </div>
+
+              {/* Celular */}
+              <div className="relative overflow-hidden rounded-[2rem] bg-[#f29200] p-8 text-[#201b51]">
+                <p className="font-display text-2xl font-bold">Y desde tu celular.</p>
+                <ShoppingBag className="absolute -bottom-6 -right-6 h-40 w-40 text-[#201b51]/15" aria-hidden />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Pasos con fotos */}
         <section className="py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <SectionHeading
-              eyebrow="Cómo funciona"
-              title="Tu negocio en línea en tres pasos"
-              text="Sin agencias, sin esperas y sin facturas por cada cambio."
-            />
-            <ol className="mt-14 grid gap-8 md:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <li key={s.title}>
-                  <Reveal delay={i * 120} className="h-full">
-                    <div className="relative h-full rounded-2xl border border-slate-200 p-8">
-                      <span className="absolute right-6 top-6 text-5xl font-black text-slate-100">{i + 1}</span>
-                      <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f29200]/15 text-[#b36b00]">
-                        <s.icon className="h-6 w-6" aria-hidden />
-                      </span>
-                      <h3 className="mt-5 text-xl font-semibold text-[#201b51]">{s.title}</h3>
-                      <p className="mt-2 text-slate-600">{s.text}</p>
-                    </div>
-                  </Reveal>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* Funciones */}
-        <section id="funciones" className="scroll-mt-20 bg-slate-50 py-20 sm:py-28">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <SectionHeading
-              eyebrow="Funciones"
-              title="Mucho más que una página web"
-              text="Todo lo que antes necesitaba cinco herramientas distintas, en un solo lugar."
-            />
-            <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((f) => (
-                <div key={f.title} className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
-                  <f.icon className="h-6 w-6 text-[#f29200]" aria-hidden />
-                  <h3 className="mt-4 font-semibold text-[#201b51]">{f.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{f.text}</p>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4" aria-hidden>
+              {["moda-producto", "pizza-pedido-online", "producto-audifonos", "cafe-cafeteria"].map((f, i) => (
+                <div key={f} className={`relative aspect-[3/4] overflow-hidden rounded-[1.75rem] ${i % 2 ? "md:mt-12" : ""}`}>
+                  <Image src={`${IMG}/${f}.jpg`} alt="" fill sizes="(min-width: 768px) 25vw, 50vw" className="object-cover" />
                 </div>
               ))}
             </div>
-          </div>
-        </section>
-
-        {/* Restaurantes */}
-        <section id="restaurantes" className="scroll-mt-20 overflow-hidden bg-[#201b51] py-20 text-white sm:py-28">
-          <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-widest text-[#f7a41a]">Klibix Food para restaurantes</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-                Menú digital QR con pedidos directo a tu WhatsApp
-              </h2>
-              <p className="mt-4 text-lg text-white/70">
-                Deja de tomar pedidos a mano y de pagar comisiones a las apps de delivery. Tus clientes eligen, personalizan y
-                envían el pedido; tú lo recibes ordenado, con el total calculado.
-              </p>
-              <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-                {FOOD_POINTS.map((p) => (
-                  <li key={p} className="flex gap-3 text-white/85">
-                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#f29200]" aria-hidden />
-                    {p}
+            <div className="mt-16 grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-center">
+              <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">Lista en minutos</h2>
+              <ol className="grid gap-6 sm:grid-cols-3">
+                {STEPS.map((s, i) => (
+                  <li key={s} className="border-t-2 border-[#201b51] pt-4">
+                    <span className="font-display text-sm font-bold text-[#b36b00]">0{i + 1}</span>
+                    <p className="mt-1 font-display text-xl font-bold text-[#201b51]">{s}</p>
                   </li>
                 ))}
-              </ul>
-              <div className="mt-10">
-                <PrimaryCta href={REGISTER_FOOD}>Crear mi menú digital</PrimaryCta>
-              </div>
+              </ol>
             </div>
-            <Reveal>
-              <div className="grid grid-cols-2 gap-4" aria-hidden>
-                {[
-                  { icon: QrCode, title: "Escanea", text: "El cliente abre tu menú desde el QR de la mesa o tu Instagram." },
-                  { icon: ShoppingCart, title: "Arma su pedido", text: "Elige platos, extras y combos. El total se calcula solo." },
-                  { icon: MessageCircle, title: "Te llega a WhatsApp", text: "Pedido completo, con dirección o número de mesa." },
-                  { icon: Bike, title: "Entregas", text: "Lo sigues en el panel en vivo hasta que sale de cocina." },
-                ].map((c, i) => (
-                  <div key={c.title} className={`rounded-2xl bg-white/5 p-6 ring-1 ring-white/10 ${i % 2 ? "translate-y-6" : ""}`}>
-                    <c.icon className="h-7 w-7 text-[#f29200]" />
-                    <p className="mt-4 font-semibold">{c.title}</p>
-                    <p className="mt-1 text-sm text-white/65">{c.text}</p>
-                  </div>
-                ))}
-              </div>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* Para quién */}
-        <section className="py-20 sm:py-24">
-          <div className="mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-            <SectionHeading eyebrow="Para quién es" title="Hecho para negocios como el tuyo" />
-            <ul className="mt-10 flex flex-wrap justify-center gap-3">
-              {INDUSTRIES.map((n) => (
-                <li key={n} className="rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700">
-                  {n}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-14 grid gap-6 text-left sm:grid-cols-3">
-              {[
-                { icon: ShieldCheck, title: "Seguro y siempre en línea", text: "HTTPS en todos los sitios y servidores en la nube de Google." },
-                { icon: CreditCard, title: "Precios claros en dólares", text: "Un pago mensual. Sin instalación, sin comisión por venta y sin permanencia." },
-                { icon: MessageCircle, title: "Soporte en español", text: "Te ayudamos a publicar tu sitio desde el primer día." },
-              ].map((b) => (
-                <div key={b.title} className="flex gap-4">
-                  <b.icon className="h-6 w-6 shrink-0 text-[#f29200]" aria-hidden />
-                  <div>
-                    <h3 className="font-semibold text-[#201b51]">{b.title}</h3>
-                    <p className="mt-1 text-sm text-slate-600">{b.text}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="mt-12">
+              <PrimaryCta href={REGISTER_SHOP}>Empieza gratis</PrimaryCta>
             </div>
           </div>
         </section>
 
         {/* Precios */}
-        <section id="precios" className="scroll-mt-20 bg-slate-50 py-20 sm:py-28">
+        <section id="precios" className="scroll-mt-20 bg-[#201b51] py-20 text-white sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <SectionHeading
-              eyebrow="Precios"
-              title="Empieza gratis, paga solo cuando estés listo"
-              text="Todos los planes incluyen 3 días de prueba sin tarjeta. Precios mensuales en dólares (USD)."
-            />
-            <div className="mt-14 space-y-14">
-              {PRICING.map((group) => (
-                <div key={group.id}>
-                  <h3 className="flex items-center justify-center gap-2 text-center text-lg font-semibold text-[#201b51]">
-                    <group.icon className="h-5 w-5 text-[#f29200]" aria-hidden />
-                    {group.label}
-                  </h3>
-                  <div className="mx-auto mt-6 grid max-w-4xl gap-6 md:grid-cols-2">
-                    {group.plans.map((plan) => (
-                      <div
-                        key={plan.name}
-                        className={`relative flex flex-col rounded-3xl bg-white p-8 ${plan.highlight ? "ring-2 ring-[#f29200] shadow-xl" : "ring-1 ring-slate-200"}`}
-                      >
-                        {plan.highlight ? (
-                          <span className="absolute -top-3 left-8 rounded-full bg-[#f29200] px-3 py-1 text-xs font-semibold text-[#201b51]">
-                            Más elegido
-                          </span>
-                        ) : null}
-                        <p className="text-lg font-semibold text-[#201b51]">{plan.name}</p>
-                        <p className="mt-1 text-sm text-slate-500">{plan.tagline}</p>
-                        <p className="mt-6">
-                          <span className="text-4xl font-extrabold text-[#201b51]">${plan.price}</span>
-                          <span className="text-slate-500"> /mes</span>
-                        </p>
-                        <ul className="mt-6 space-y-2.5 text-sm">
-                          {plan.features.map((f) => (
-                            <li key={f} className="flex gap-2.5 text-slate-700">
-                              <Check className="h-4 w-4 shrink-0 text-[#f29200]" aria-hidden />
-                              {f}
-                            </li>
-                          ))}
-                        </ul>
-                        <Link
-                          href={plan.href}
-                          className={`mt-8 rounded-xl px-5 py-3 text-center font-semibold transition ${
-                            plan.highlight ? "bg-[#f29200] text-[#201b51] hover:bg-[#f7a41a]" : "bg-[#201b51] text-white hover:bg-[#120f33]"
-                          }`}
-                        >
-                          Probar 3 días gratis
-                        </Link>
-                      </div>
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight sm:text-6xl">Precios simples</h2>
+              <p className="text-white/70">3 días gratis · Sin tarjeta · En dólares</p>
+            </div>
+            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {PLANS.map((p) => (
+                <div
+                  key={`${p.product}-${p.name}`}
+                  className={`relative flex flex-col rounded-[1.75rem] p-7 ${p.highlight ? "bg-[#f29200] text-[#201b51]" : "bg-white text-[#201b51]"}`}
+                >
+                  {p.highlight ? (
+                    <span className="absolute -top-3 right-6 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#201b51] shadow">Más elegido</span>
+                  ) : null}
+                  <p className="text-sm font-semibold opacity-70">Klibix {p.product}</p>
+                  <p className="font-display text-2xl font-bold">{p.name}</p>
+                  <p className="mt-5 font-display">
+                    <span className="text-5xl font-extrabold">${p.price}</span>
+                    <span className="opacity-60">/mes</span>
+                  </p>
+                  <ul className="mt-6 space-y-2 text-sm">
+                    {p.points.map((pt) => (
+                      <li key={pt} className="flex gap-2">
+                        <Check className="h-4 w-4 shrink-0" aria-hidden />
+                        {pt}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
+                  <Link
+                    href={p.href}
+                    className={`mt-8 rounded-xl px-4 py-3 text-center text-sm font-semibold transition ${p.highlight ? "bg-[#201b51] text-white hover:bg-[#120f33]" : "bg-[#201b51]/5 hover:bg-[#201b51]/10"}`}
+                  >
+                    Probar gratis
+                  </Link>
                 </div>
               ))}
             </div>
@@ -622,41 +383,31 @@ export default function HomePage() {
 
         {/* FAQ */}
         <section id="preguntas" className="scroll-mt-20 py-20 sm:py-28">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-            <SectionHeading eyebrow="Preguntas frecuentes" title="Lo que nos preguntan antes de empezar" />
-            <div className="mt-12 divide-y divide-slate-200 border-y border-slate-200">
-              {FAQ.map((f) => (
-                <details key={f.q} className="group py-5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left font-semibold text-[#201b51] [&::-webkit-details-marker]:hidden">
-                    <h3>{f.q}</h3>
-                    <ChevronDown className="h-5 w-5 shrink-0 text-slate-400 transition group-open:rotate-180" aria-hidden />
-                  </summary>
-                  <p className="mt-3 leading-relaxed text-slate-600">{f.a}</p>
-                </details>
-              ))}
-            </div>
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:px-8">
+            <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">Preguntas frecuentes</h2>
+            <FaqList items={FAQ} />
           </div>
         </section>
 
         {/* CTA final */}
         <section className="px-4 pb-20 sm:px-6 lg:px-8">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[#201b51] px-6 py-16 text-center text-white sm:px-16">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,rgba(242,146,0,0.25),transparent_60%)]" />
-            <div className="relative">
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Tu próximo cliente te está buscando en internet</h2>
-              <p className="mx-auto mt-4 max-w-xl text-lg text-white/75">
-                Crea tu página web, tu tienda online o tu menú digital hoy. Pruébalo 3 días gratis, sin tarjeta.
-              </p>
-              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                <PrimaryCta href={REGISTER_SHOP}>Crear mi página web</PrimaryCta>
-                <Link
-                  href={REGISTER_FOOD}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 font-semibold ring-1 ring-white/30 transition hover:bg-white/10"
-                >
-                  Crear mi menú digital
-                </Link>
-              </div>
+          <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2.5rem] bg-[#f29200] px-6 py-20 text-center sm:py-28">
+            <h2 className="mx-auto max-w-3xl font-display text-5xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-7xl">Tu negocio, en línea. Hoy.</h2>
+            <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                href={REGISTER_SHOP}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#201b51] px-7 py-4 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#120f33]"
+              >
+                Crear mi tienda <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link
+                href={REGISTER_FOOD}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/60 px-7 py-4 font-semibold text-[#201b51] transition hover:bg-white"
+              >
+                Crear mi menú digital
+              </Link>
             </div>
+            <p className="mt-6 text-sm font-medium text-[#201b51]/70">3 días gratis. Sin tarjeta.</p>
           </div>
         </section>
       </main>
