@@ -15,16 +15,28 @@ COPY . .
 CMD ["npx", "turbo", "dev", "--filter=@plataforma/web"]
 
 FROM base AS builder
+# Las variables NEXT_PUBLIC_* quedan grabadas en el bundle del navegador al construir.
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_SITE_BASE_DOMAIN
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_SITE_BASE_DOMAIN=$NEXT_PUBLIC_SITE_BASE_DOMAIN
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx turbo build --filter=@plataforma/web
 
+# Imagen final: solo el servidor autocontenido de Next (output: "standalone").
 FROM node:20-alpine AS production
+RUN apk add --no-cache libc6-compat
 WORKDIR /app
-COPY --from=builder /app/apps/web/.next ./.next
-COPY --from=builder /app/apps/web/package.json ./
-COPY --from=builder /app/apps/web/next.config.* ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/apps/web/public ./public
 ENV NODE_ENV=production
-CMD ["npx", "next", "start"]
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME=0.0.0.0
+ENV PORT=8080
+RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
+USER nextjs
+EXPOSE 8080
+CMD ["node", "apps/web/server.js"]
