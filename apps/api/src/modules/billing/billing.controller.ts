@@ -53,6 +53,19 @@ export class BillingController {
     return this.billingService.generatePaymentLink(user.tenantId, planSlug);
   }
 
+  @Post("payphone/confirm")
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Confirm a Payphone plan payment (required within 5 minutes)" })
+  async confirmPayphone(
+    @CurrentUser() user: any,
+    @Body("id") id: string | number,
+    @Body("clientTransactionId") clientTransactionId: string
+  ) {
+    return this.billingService.confirmPayphonePlanPayment(user.tenantId, id, clientTransactionId);
+  }
+
   @Get("payment-methods")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

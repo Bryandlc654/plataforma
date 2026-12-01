@@ -20,7 +20,7 @@ export class PaymentsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get payment gateway config (without secrets)" })
   async getConfig(@CurrentUser() user: any) {
-    return this.paymentsService.getConfig(user.tenantId);
+    return this.paymentsService.getConfig(user.tenantId, user.id);
   }
 
   @Put("payments/config")

@@ -4,32 +4,60 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as crypto from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
-import { PlatformPaypalConfig, PlatformService } from "../platform/platform.service";
+import { PlatformService } from "../platform/platform.service";
+import { PaypalClient } from "../../common/payments/paypal.client";
+import { PayphoneClient } from "../../common/payments/payphone.client";
 
+/** Horas que una factura de plan puede quedar pendiente antes de marcarse vencida. */
+export const PENDING_INVOICE_TTL_HOURS = 24;
+const PENDING_SWEEP_MS = 60 * 60 * 1000;
+
+type PlanProvider = "paypal" | "payphone";
+
+/**
+ * Cobro de planes de la plataforma (el dinero entra a la cuenta de la plataforma,
+ * configurada por el superadmin en Administración > Pagos).
+ */
 @Injectable()
-export class BillingService {
+export class BillingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BillingService.name);
-  private paypalTokenCache = new Map<string, { accessToken: string; expiresAt: number }>();
+  private sweepTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
     private subscriptionsService: SubscriptionsService,
-    private platformService: PlatformService
+    private platformService: PlatformService,
+    private paypal: PaypalClient,
+    private payphone: PayphoneClient,
   ) {}
+
+  onModuleInit() {
+    if (process.env.NODE_ENV === "test") return;
+    this.sweepTimer = setInterval(() => {
+      this.expireStalePendingInvoices().catch((err) => this.logger.warn(`Vencimiento de facturas pendientes falló: ${err?.message}`));
+    }, PENDING_SWEEP_MS);
+    this.sweepTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+  }
 
   private getFrontendUrl(): string {
     return (
       this.configService.get<string>("FRONTEND_URL") ||
       this.configService.get<string>("NEXT_PUBLIC_APP_URL") ||
-      "https://build.icebergup.com"
-    );
+      "https://klibix.com"
+    ).replace(/\/+$/, "");
   }
 
   async createInvoice(tenantId: string, subscriptionId: string, amount: number, currency = "USD") {
@@ -65,11 +93,7 @@ export class BillingService {
     });
     if (!invoice) throw new BadRequestException("Invoice not found");
 
-    const isSystemUser =
-      requester?.roles?.includes("super_admin") ||
-      requester?.roles?.includes("platform_admin") ||
-      requester?.roles?.includes("support");
-    if (!isSystemUser) {
+    if (!this.isSystemUser(requester)) {
       if (!requester?.tenantId) throw new ForbiddenException("Tenant context is required");
       if (invoice.tenantId !== requester.tenantId) {
         throw new ForbiddenException("You do not have access to this invoice");
@@ -78,162 +102,40 @@ export class BillingService {
     return invoice;
   }
 
-  async generatePaymentLink(tenantId: string, planSlug: string) {
-    const plan = await this.prisma.plan.findUnique({ where: { slug: planSlug } });
+  // ───────────────────────── Helpers de cobro ─────────────────────────
+
+  private isSystemUser(requester?: any): boolean {
+    const roles: string[] = requester?.roles || [];
+    return roles.includes("super_admin") || roles.includes("platform_admin") || roles.includes("support");
+  }
+
+  /** Plan de pago válido para este tenant (activo, con precio y del mismo producto). */
+  private async payablePlan(tenantId: string, planSlug: string) {
+    if (!planSlug) throw new BadRequestException("Plan not found");
+    const plan = await this.prisma.plan.findUnique({ where: { slug: String(planSlug) } });
     if (!plan) throw new BadRequestException("Plan not found");
     if (!plan.isActive) throw new BadRequestException("Plan is not available");
-    if (Number(plan.price) === 0) throw new BadRequestException("Free plan doesn't require payment");
+    if (Number(plan.price) <= 0) throw new BadRequestException("Free plan doesn't require payment");
 
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId, deletedAt: null } });
     if (!tenant) throw new BadRequestException("Tenant not found");
     if ((plan as any).product && (plan as any).product !== tenant.product) {
-      throw new BadRequestException("Este plan no corresponde a tu producto (Jeaz Shop / Jeaz Food)");
+      throw new BadRequestException("Este plan no corresponde a tu producto (Klibix Shop / Klibix Food)");
     }
-
-    const payphoneToken = this.configService.get<string>("payphone.token");
-    if (!payphoneToken) {
-      // Sin pasarela configurada NO se simula el pago.
-      throw new ServiceUnavailableException(
-        "La pasarela de pago no está configurada. Contacta al administrador."
-      );
-    }
-
-    // Suscripción pendiente + factura pendiente que el webhook activará.
-    const now = new Date();
-    const { invoice } = await this.prisma.$transaction(async (tx) => {
-      const subscription = await tx.subscription.create({
-        data: {
-          tenantId,
-          planId: plan.id,
-          status: "pending",
-          currentPeriodStart: now,
-          currentPeriodEnd: now,
-        },
-      });
-      const invoice = await tx.invoice.create({
-        data: {
-          tenantId,
-          subscriptionId: subscription.id,
-          amount: plan.price,
-          currency: plan.currency || "USD",
-          status: "pending",
-          metadata: { planId: plan.id, planSlug: plan.slug } as any,
-        },
-      });
-      return { subscription, invoice };
-    });
-
-    // Payphone maneja montos en centavos.
-    const amountCents = Math.round(Number(plan.price) * 100);
-    const frontend = this.getFrontendUrl();
-
-    try {
-      const response = await fetch("https://pay.payphonetodoespos.com/api/button/Prepare", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${payphoneToken}`,
-        },
-        body: JSON.stringify({
-          amount: amountCents,
-          amountWithoutTax: amountCents,
-          tax: 0,
-          service: 0,
-          tip: 0,
-          clientTransactionId: invoice.id,
-          reference: `Plan ${plan.name}`,
-          responseUrl: `${frontend}/dashboard/billing/success?invoice=${invoice.id}`,
-          cancellationUrl: `${frontend}/dashboard/billing/cancel?invoice=${invoice.id}`,
-        }),
-      });
-
-      const data: any = await response.json().catch(() => ({}));
-      if (!response.ok || (!data.paymentUrl && !data.payWithCard)) {
-        throw new BadRequestException(
-          data?.message || "No se pudo generar el enlace de pago"
-        );
-      }
-
-      if (data.transactionId) {
-        await this.prisma.invoice.update({
-          where: { id: invoice.id },
-          data: { externalId: String(data.transactionId) },
-        });
-      }
-
-      return {
-        paymentUrl: data.paymentUrl || data.payWithCard,
-        amount: Number(plan.price),
-        currency: plan.currency || "USD",
-        plan: plan.name,
-        invoiceId: invoice.id,
-        transactionId: data.transactionId,
-      };
-    } catch (error: any) {
-      this.logger.error(`Payment link generation failed: ${error?.message}`);
-      if (error instanceof BadRequestException) throw error;
-      throw new BadRequestException("Payment service temporarily unavailable");
-    }
+    return plan;
   }
 
-  async getPaymentMethods() {
-    let paypal: PlatformPaypalConfig = {
-      enabled: false,
-      mode: "sandbox",
-      clientId: "",
-      secret: "",
-    };
-    try {
-      paypal = await this.platformService.getPaypalCredentials();
-    } catch {
-      // Si la configuración de plataforma no está disponible, Payphone sigue operativo.
-    }
-    const payphoneToken = this.configService.get<string>("payphone.token");
-    return {
-      paypal: {
-        enabled: Boolean(paypal.enabled && paypal.clientId && paypal.secret),
-        mode: paypal.mode,
-      },
-      payphone: { enabled: Boolean(payphoneToken) },
-    };
-  }
-
-  private paypalApiBase(mode: string): string {
-    return mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
-  }
-
-  private async getPaypalAccessToken(paypal: PlatformPaypalConfig): Promise<string> {
-    if (!paypal.clientId || !paypal.secret) {
-      throw new ServiceUnavailableException("PayPal no está configurado");
-    }
-    const cacheKey = `${paypal.mode}:${paypal.clientId}`;
-    const cached = this.paypalTokenCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) return cached.accessToken;
-
-    const basic = Buffer.from(`${paypal.clientId}:${paypal.secret}`).toString("base64");
-    const res = await fetch(`${this.paypalApiBase(paypal.mode)}/v1/oauth2/token`, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${basic}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: "grant_type=client_credentials",
-    });
-    const json: any = await res.json().catch(() => ({}));
-    if (!res.ok || !json.access_token) {
-      throw new BadRequestException("No se pudo autenticar con PayPal. Verifica las credenciales.");
-    }
-    const ttl = Number(json.expires_in || 3600) - 60;
-    this.paypalTokenCache.set(cacheKey, {
-      accessToken: json.access_token,
-      expiresAt: Date.now() + ttl * 1000,
-    });
-    return json.access_token;
-  }
-
-  private async createPendingPlanInvoice(tenantId: string, plan: any, provider: "paypal" | "payphone") {
+  /**
+   * Crea la suscripción y la factura pendientes de un intento de pago. Los intentos
+   * anteriores sin pagar del tenant se marcan vencidos (si igual llegan a pagarse, se
+   * activan: el dinero ya se movió).
+   */
+  private async createPendingPlanInvoice(tenantId: string, plan: any, provider: PlanProvider) {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
+      await tx.invoice.updateMany({ where: { tenantId, status: "pending" }, data: { status: "expired" } });
+      await tx.subscription.updateMany({ where: { tenantId, status: "pending" }, data: { status: "canceled", canceledAt: now } });
+
       const subscription = await tx.subscription.create({
         data: {
           tenantId,
@@ -257,170 +159,271 @@ export class BillingService {
     });
   }
 
-  async createPaypalPlanOrder(tenantId: string, planSlug: string) {
-    const plan = await this.prisma.plan.findUnique({ where: { slug: planSlug } });
-    if (!plan) throw new BadRequestException("Plan not found");
-    if (!plan.isActive) throw new BadRequestException("Plan is not available");
-    if (Number(plan.price) === 0) throw new BadRequestException("Free plan doesn't require payment");
-
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId, deletedAt: null } });
-    if (!tenant) throw new BadRequestException("Tenant not found");
-    if ((plan as any).product && (plan as any).product !== tenant.product) {
-      throw new BadRequestException("Este plan no corresponde a tu producto (Jeaz Shop / Jeaz Food)");
-    }
-
-    const paypal = await this.platformService.getPaypalCredentials();
-    if (!paypal.enabled || !paypal.clientId || !paypal.secret) {
-      throw new ServiceUnavailableException("PayPal no está configurado para la plataforma");
-    }
-
-    const accessToken = await this.getPaypalAccessToken(paypal);
-    const { invoice } = await this.createPendingPlanInvoice(tenantId, plan, "paypal");
-    const frontend = this.getFrontendUrl();
-
-    try {
-      const response = await fetch(`${this.paypalApiBase(paypal.mode)}/v2/checkout/orders`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          intent: "CAPTURE",
-          purchase_units: [
-            {
-              reference_id: invoice.id,
-              description: `Plan ${plan.name}`,
-              amount: {
-                currency_code: plan.currency || "USD",
-                value: Number(plan.price).toFixed(2),
-              },
-            },
-          ],
-          application_context: {
-            brand_name: "Plataforma",
-            user_action: "PAY_NOW",
-            return_url: `${frontend}/dashboard/billing/success?provider=paypal&invoice=${invoice.id}`,
-            cancel_url: `${frontend}/dashboard/billing/cancel?invoice=${invoice.id}`,
-          },
-        }),
-      });
-
-      const data: any = await response.json().catch(() => ({}));
-      const orderId = data?.id;
-      const approveUrl = (data?.links || []).find(
-        (link: any) => link?.rel === "approve" || link?.rel === "payer-action"
-      )?.href;
-
-      if (!response.ok || !orderId || !approveUrl) {
-        this.logger.error(`PayPal order creation failed: ${data?.message || response.status}`);
-        throw new BadRequestException(data?.message || "No se pudo crear la orden de PayPal");
-      }
-
-      await this.prisma.invoice.update({
-        where: { id: invoice.id },
-        data: {
-          externalId: String(orderId),
-          metadata: {
-            planId: plan.id,
-            planSlug: plan.slug,
-            provider: "paypal",
-            paypalOrderId: orderId,
-          } as any,
-        },
-      });
-
-      return {
-        paymentUrl: approveUrl,
-        orderId,
-        invoiceId: invoice.id,
-        amount: Number(plan.price),
-        currency: plan.currency || "USD",
-        plan: plan.name,
-      };
-    } catch (error: any) {
-      this.logger.error(`PayPal payment link generation failed: ${error?.message}`);
-      if (error instanceof BadRequestException) throw error;
-      throw new BadRequestException("El servicio de PayPal no está disponible");
-    }
+  private async failInvoice(invoiceId: string, reason: string) {
+    await this.prisma.invoice
+      .updateMany({ where: { id: invoiceId, status: "pending" }, data: { status: "failed" } })
+      .catch(() => undefined);
+    this.logger.error(`Cobro de plan falló (factura ${invoiceId}): ${reason}`);
   }
 
-  async capturePaypalPlanOrder(tenantId: string, invoiceId: string, orderId: string) {
-    const invoice = await this.prisma.invoice.findUnique({ where: { id: invoiceId } });
-    if (!invoice) throw new NotFoundException("Invoice not found");
-    if (invoice.tenantId !== tenantId) {
-      throw new ForbiddenException("No tienes acceso a esta factura");
-    }
-    if (invoice.status === "paid") {
-      return { processed: true, action: "already_processed", invoiceId: invoice.id };
-    }
-    if (invoice.externalId && invoice.externalId !== orderId) {
-      throw new BadRequestException("La orden de PayPal no coincide con la factura");
-    }
-
-    const subscription = await this.prisma.subscription.findUnique({
-      where: { id: invoice.subscriptionId },
-    });
+  /**
+   * Marca pagada la factura (de forma atómica) y activa el plan. Idempotente: si otra
+   * petición ya la marcó, no se activa dos veces.
+   */
+  private async settleInvoice(
+    invoice: { id: string; tenantId: string; subscriptionId: string; metadata: any; externalId: string | null },
+    opts: { externalId: string | null; metadata: Record<string, unknown>; paymentMethod: string },
+  ) {
+    const subscription = await this.prisma.subscription.findUnique({ where: { id: invoice.subscriptionId } });
     if (!subscription) throw new NotFoundException("Subscription not found");
-
-    const paypal = await this.platformService.getPaypalCredentials();
-    if (!paypal.enabled || !paypal.clientId || !paypal.secret) {
-      throw new ServiceUnavailableException("PayPal no está configurado para la plataforma");
-    }
-
-    const accessToken = await this.getPaypalAccessToken(paypal);
-    const response = await fetch(
-      `${this.paypalApiBase(paypal.mode)}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-      }
-    );
-    const data: any = await response.json().catch(() => ({}));
-    const capture = data?.purchase_units?.[0]?.payments?.captures?.[0];
-
-    if (!response.ok || data?.status !== "COMPLETED" || capture?.status !== "COMPLETED") {
-      this.logger.error(`PayPal capture failed: ${data?.message || response.status}`);
-      throw new BadRequestException(data?.message || "No se pudo confirmar el pago con PayPal");
-    }
-
-    const paidAmount = Number(capture?.amount?.value || 0);
-    const expectedAmount = Number(invoice.amount);
-    const paidCurrency = String(capture?.amount?.currency_code || "");
-    const expectedCurrency = String(invoice.currency || "USD");
-    if (Math.abs(paidAmount - expectedAmount) > 0.01 || paidCurrency !== expectedCurrency) {
-      throw new BadRequestException("El monto pagado no coincide con la factura");
-    }
 
     const claimed = await this.prisma.invoice.updateMany({
       where: { id: invoice.id, status: { not: "paid" } },
       data: {
         status: "paid",
         paidAt: new Date(),
-        externalId: String(capture?.id || orderId),
-        metadata: {
-          ...(invoice.metadata as any),
-          provider: "paypal",
-          paypalOrderId: orderId,
-          paypalCaptureId: capture?.id || null,
-        } as any,
+        externalId: opts.externalId ?? invoice.externalId,
+        metadata: { ...((invoice.metadata as any) || {}), ...opts.metadata } as any,
       },
     });
     if (claimed.count === 0) {
       return { processed: true, action: "already_processed", invoiceId: invoice.id };
     }
 
-    await this.subscriptionsService.activatePaidSubscription(
-      invoice.tenantId,
-      subscription.planId,
-      { subscriptionId: subscription.id, invoiceId: invoice.id, paymentMethod: "paypal" }
-    );
+    await this.subscriptionsService.activatePaidSubscription(invoice.tenantId, subscription.planId, {
+      subscriptionId: subscription.id,
+      invoiceId: invoice.id,
+      paymentMethod: opts.paymentMethod,
+    });
 
     return { processed: true, action: "activated", invoiceId: invoice.id };
   }
+
+  /** Factura de un plan del tenant que se puede liquidar. */
+  private async invoiceForSettlement(tenantId: string, invoiceId: string) {
+    if (!invoiceId) throw new BadRequestException("Faltan datos del pago");
+    const invoice = await this.prisma.invoice.findUnique({ where: { id: String(invoiceId) } });
+    if (!invoice) throw new NotFoundException("Invoice not found");
+    if (invoice.tenantId !== tenantId) throw new ForbiddenException("No tienes acceso a esta factura");
+    return invoice;
+  }
+
+  /** Marca vencidas las facturas pendientes viejas y cancela sus suscripciones pendientes. */
+  async expireStalePendingInvoices(now = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - PENDING_INVOICE_TTL_HOURS * 60 * 60 * 1000);
+    const stale = await this.prisma.invoice.findMany({
+      where: { status: "pending", createdAt: { lt: cutoff } },
+      select: { id: true, subscriptionId: true },
+      take: 500,
+    });
+    if (stale.length === 0) return 0;
+    await this.prisma.$transaction([
+      this.prisma.invoice.updateMany({ where: { id: { in: stale.map((i) => i.id) }, status: "pending" }, data: { status: "expired" } }),
+      this.prisma.subscription.updateMany({
+        where: { id: { in: stale.map((i) => i.subscriptionId) }, status: "pending" },
+        data: { status: "canceled", canceledAt: now },
+      }),
+    ]);
+    this.logger.log(`Facturas de plan pendientes vencidas: ${stale.length}`);
+    return stale.length;
+  }
+
+  // ───────────────────────── Métodos disponibles ─────────────────────────
+
+  async getPaymentMethods() {
+    try {
+      const config = await this.platformService.getPaymentsConfig();
+      return {
+        paypal: {
+          enabled: Boolean(config.paypal.enabled && config.paypal.clientId && config.paypal.secret),
+          mode: config.paypal.mode,
+        },
+        payphone: { enabled: Boolean(config.payphone.enabled && config.payphone.token) },
+      };
+    } catch (err: any) {
+      this.logger.warn(`No se pudo leer la configuración de pagos de la plataforma: ${err?.message}`);
+      return { paypal: { enabled: false, mode: "sandbox" }, payphone: { enabled: false } };
+    }
+  }
+
+  // ───────────────────────── Payphone (Botón de Pagos) ─────────────────────────
+
+  async generatePaymentLink(tenantId: string, planSlug: string) {
+    const plan = await this.payablePlan(tenantId, planSlug);
+
+    const payphone = await this.platformService.getPayphoneCredentials();
+    if (!payphone.enabled || !payphone.token) {
+      // Sin pasarela configurada NO se simula el pago.
+      throw new ServiceUnavailableException("La pasarela de pago no está configurada. Contacta al administrador.");
+    }
+
+    const { invoice } = await this.createPendingPlanInvoice(tenantId, plan, "payphone");
+    const amountCents = Math.round(Number(plan.price) * 100);
+    const frontend = this.getFrontendUrl();
+
+    try {
+      // Payphone agrega ?id=...&clientTransactionId=... a responseUrl: por eso va sin query propia.
+      const { paymentUrl, paymentId } = await this.payphone.prepareButton({
+        token: payphone.token,
+        storeId: payphone.storeId || undefined,
+        amountCents,
+        currency: plan.currency || "USD",
+        clientTransactionId: invoice.id,
+        reference: `Plan ${plan.name}`,
+        responseUrl: `${frontend}/dashboard/billing/success`,
+        cancellationUrl: `${frontend}/dashboard/billing/cancel`,
+      });
+
+      await this.prisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          metadata: { planId: plan.id, planSlug: plan.slug, provider: "payphone", payphonePaymentId: paymentId } as any,
+        },
+      });
+
+      return {
+        paymentUrl,
+        amount: Number(plan.price),
+        currency: plan.currency || "USD",
+        plan: plan.name,
+        invoiceId: invoice.id,
+        paymentId,
+      };
+    } catch (error: any) {
+      await this.failInvoice(invoice.id, error?.message || String(error));
+      if (error instanceof BadRequestException) throw error;
+      throw new BadRequestException("El servicio de pagos no está disponible en este momento");
+    }
+  }
+
+  /**
+   * Confirma con Payphone el pago de un plan (obligatorio: si no se confirma en 5 minutos,
+   * Payphone revierte el cobro). Se llama desde la página de retorno con los parámetros
+   * `id` y `clientTransactionId` que agrega Payphone.
+   */
+  async confirmPayphonePlanPayment(tenantId: string, id: string | number, clientTransactionId: string) {
+    const txId = Number(id);
+    const invoiceId = String(clientTransactionId || "").trim();
+    if (!txId || !invoiceId) throw new BadRequestException("Faltan datos del pago");
+
+    const invoice = await this.invoiceForSettlement(tenantId, invoiceId);
+    if (invoice.status === "paid") {
+      return { processed: true, action: "already_processed", invoiceId: invoice.id };
+    }
+    if ((invoice.metadata as any)?.provider && (invoice.metadata as any).provider !== "payphone") {
+      throw new BadRequestException("Esta factura no se pagó con Payphone");
+    }
+
+    const payphone = await this.platformService.getPayphoneCredentials();
+    // Aunque se haya desactivado después, un cobro ya hecho se confirma: solo se exige el token.
+    if (!payphone.token) throw new ServiceUnavailableException("La pasarela de pago no está configurada");
+
+    const confirmed = await this.payphone.confirmButton(
+      payphone.token,
+      txId,
+      invoice.id,
+      Math.round(Number(invoice.amount) * 100),
+    );
+
+    return this.settleInvoice(invoice, {
+      externalId: confirmed.transactionId,
+      metadata: {
+        provider: "payphone",
+        payphoneTransactionId: confirmed.transactionId,
+        payphoneAuthorizationCode: confirmed.authorizationCode,
+      },
+      paymentMethod: "payphone",
+    });
+  }
+
+  // ───────────────────────── PayPal ─────────────────────────
+
+  async createPaypalPlanOrder(tenantId: string, planSlug: string) {
+    const plan = await this.payablePlan(tenantId, planSlug);
+
+    const paypal = await this.platformService.getPaypalCredentials();
+    if (!paypal.enabled || !paypal.clientId || !paypal.secret) {
+      throw new ServiceUnavailableException("PayPal no está configurado para la plataforma");
+    }
+    await this.paypal.accessToken(paypal);
+
+    const { invoice } = await this.createPendingPlanInvoice(tenantId, plan, "paypal");
+    const frontend = this.getFrontendUrl();
+
+    try {
+      const order = await this.paypal.createOrder(paypal, {
+        referenceId: invoice.id,
+        description: `Plan ${plan.name}`,
+        amountCents: Math.round(Number(plan.price) * 100),
+        currency: plan.currency || "USD",
+        brandName: "Plataforma",
+        noShipping: true,
+        returnUrl: `${frontend}/dashboard/billing/success?provider=paypal&invoice=${invoice.id}`,
+        cancelUrl: `${frontend}/dashboard/billing/cancel?invoice=${invoice.id}`,
+      });
+      if (!order.approveUrl) throw new BadRequestException("PayPal no devolvió el enlace de aprobación");
+
+      await this.prisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          externalId: order.id,
+          metadata: { planId: plan.id, planSlug: plan.slug, provider: "paypal", paypalOrderId: order.id } as any,
+        },
+      });
+
+      return {
+        paymentUrl: order.approveUrl,
+        orderId: order.id,
+        invoiceId: invoice.id,
+        amount: Number(plan.price),
+        currency: plan.currency || "USD",
+        plan: plan.name,
+      };
+    } catch (error: any) {
+      await this.failInvoice(invoice.id, error?.message || String(error));
+      if (error instanceof BadRequestException) throw error;
+      throw new BadRequestException("El servicio de PayPal no está disponible");
+    }
+  }
+
+  async capturePaypalPlanOrder(tenantId: string, invoiceId: string, orderId: string) {
+    if (!orderId) throw new BadRequestException("Faltan datos del pago");
+    const invoice = await this.invoiceForSettlement(tenantId, invoiceId);
+    if (invoice.status === "paid") {
+      return { processed: true, action: "already_processed", invoiceId: invoice.id };
+    }
+    const expectedOrder = (invoice.metadata as any)?.paypalOrderId || invoice.externalId;
+    if (!expectedOrder || expectedOrder !== orderId) {
+      throw new BadRequestException("La orden de PayPal no coincide con la factura");
+    }
+
+    const paypal = await this.platformService.getPaypalCredentials();
+    if (!paypal.clientId || !paypal.secret) {
+      throw new ServiceUnavailableException("PayPal no está configurado para la plataforma");
+    }
+
+    const result = await this.paypal.captureOrder(paypal, orderId);
+    if (result.status !== "COMPLETED" || result.captureStatus !== "COMPLETED") {
+      throw new BadRequestException("No se pudo confirmar el pago con PayPal");
+    }
+
+    const expectedCents = Math.round(Number(invoice.amount) * 100);
+    const referenceOk = !result.referenceId || result.referenceId === invoice.id;
+    if (!referenceOk || result.amountCents !== expectedCents || result.currency !== String(invoice.currency || "USD")) {
+      // Se cobró algo distinto a la factura: se devuelve el dinero y no se activa nada.
+      if (result.captureId) await this.paypal.refundCapture(paypal, result.captureId, "El monto no coincide con el plan.");
+      await this.failInvoice(invoice.id, `monto/moneda/referencia no coinciden (${result.amountCents} ${result.currency})`);
+      throw new BadRequestException("El monto pagado no coincide con la factura; el pago fue reembolsado");
+    }
+
+    return this.settleInvoice(invoice, {
+      externalId: result.captureId || orderId,
+      metadata: { provider: "paypal", paypalOrderId: orderId, paypalCaptureId: result.captureId },
+      paymentMethod: "paypal",
+    });
+  }
+
+  // ───────────────────────── Webhook firmado (integraciones) ─────────────────────────
 
   private verifyWebhookSignature(rawBody: Buffer | undefined, signature?: string): void {
     const secret = this.configService.get<string>("billing.webhookSecret");
@@ -440,13 +443,14 @@ export class BillingService {
     }
   }
 
-  async processWebhook(
-    payload: any,
-    opts: { rawBody?: Buffer; signature?: string } = {}
-  ) {
+  /**
+   * Webhook genérico firmado con HMAC (BILLING_WEBHOOK_SECRET) para integraciones propias.
+   * Payphone NO usa este webhook: sus pagos se confirman con `confirmPayphonePlanPayment`.
+   */
+  async processWebhook(payload: any, opts: { rawBody?: Buffer; signature?: string } = {}) {
     this.verifyWebhookSignature(opts.rawBody, opts.signature);
 
-    const { transactionId, clientTransactionId, status, amount } = payload || {};
+    const { transactionId, clientTransactionId, status, amount, currency } = payload || {};
     this.logger.log(`Billing webhook: invoice=${clientTransactionId} status=${status}`);
 
     if (status !== "approved" && status !== "success") {
@@ -456,88 +460,50 @@ export class BillingService {
       return { processed: false, reason: "No client transaction id" };
     }
 
-    const invoice = await this.prisma.invoice.findUnique({
-      where: { id: String(clientTransactionId) },
-    });
+    const invoice = await this.prisma.invoice.findUnique({ where: { id: String(clientTransactionId) } });
     if (!invoice) return { processed: false, reason: "Invoice not found" };
-
-    // Idempotencia: si ya está pagada, no repetir.
-    if (invoice.status === "paid") {
-      return { processed: true, action: "already_processed" };
-    }
+    if (invoice.status === "paid") return { processed: true, action: "already_processed" };
 
     const expectedCents = Math.round(Number(invoice.amount) * 100);
-    const paidCents = Number(amount) || 0;
-    if (paidCents !== expectedCents) {
-      this.logger.warn(
-        `Billing webhook amount mismatch for invoice ${invoice.id}: expected ${expectedCents} got ${paidCents}`
-      );
+    const paidCents = Number(amount);
+    if (!Number.isFinite(paidCents) || paidCents !== expectedCents) {
+      this.logger.warn(`Billing webhook amount mismatch for invoice ${invoice.id}: expected ${expectedCents} got ${amount}`);
       throw new BadRequestException("El monto pagado no coincide con la factura");
     }
-
-    const subscription = await this.prisma.subscription.findUnique({
-      where: { id: invoice.subscriptionId },
-    });
-    if (!subscription) throw new NotFoundException("Subscription not found");
-
-    // Actualización atómica: evita doble procesamiento concurrente.
-    const claimed = await this.prisma.invoice.updateMany({
-      where: { id: invoice.id, status: { not: "paid" } },
-      data: {
-        status: "paid",
-        paidAt: new Date(),
-        externalId: transactionId ? String(transactionId) : invoice.externalId,
-        metadata: { ...(invoice.metadata as any), webhook: payload } as any,
-      },
-    });
-    if (claimed.count === 0) {
-      return { processed: true, action: "already_processed" };
+    if (currency && String(currency) !== String(invoice.currency || "USD")) {
+      throw new BadRequestException("La moneda no coincide con la factura");
     }
 
-    await this.subscriptionsService.activatePaidSubscription(
-      invoice.tenantId,
-      subscription.planId,
-      { subscriptionId: subscription.id, invoiceId: invoice.id, paymentMethod: "payphone" }
-    );
-
-    return { processed: true, action: "activated", invoiceId: invoice.id };
+    return this.settleInvoice(invoice, {
+      externalId: transactionId ? String(transactionId) : null,
+      metadata: { webhook: payload },
+      paymentMethod: (invoice.metadata as any)?.provider || "webhook",
+    });
   }
 
+  // ───────────────────────── Manual (admin) ─────────────────────────
+
   async markInvoiceAsPaid(invoiceId: string, externalId?: string, requester?: any) {
-    const isSystemUser =
-      requester?.roles?.includes("super_admin") ||
-      requester?.roles?.includes("platform_admin") ||
-      requester?.roles?.includes("support");
-    if (!isSystemUser) {
+    if (!this.isSystemUser(requester)) {
       throw new ForbiddenException("Not allowed");
     }
 
     const existing = await this.prisma.invoice.findUnique({ where: { id: invoiceId } });
     if (!existing) throw new BadRequestException("Invoice not found");
-    if (existing.status === "paid") {
-      return existing;
+    if (existing.status === "paid") return existing;
+
+    if (Number(existing.amount) > 0) {
+      await this.settleInvoice(existing, {
+        externalId: externalId || null,
+        metadata: { markedPaidBy: requester?.id || null },
+        paymentMethod: "manual",
+      });
+    } else {
+      await this.prisma.invoice.updateMany({
+        where: { id: invoiceId, status: { not: "paid" } },
+        data: { status: "paid", paidAt: new Date(), externalId: externalId || existing.externalId },
+      });
     }
-
-    const updated = await this.prisma.invoice.update({
-      where: { id: invoiceId },
-      data: {
-        status: "paid",
-        paidAt: new Date(),
-        externalId,
-      },
-    });
-
-    const subscription = await this.prisma.subscription.findUnique({
-      where: { id: existing.subscriptionId },
-    });
-    if (subscription && Number(existing.amount) > 0) {
-      await this.subscriptionsService.activatePaidSubscription(
-        existing.tenantId,
-        subscription.planId,
-        { subscriptionId: subscription.id, invoiceId: existing.id, paymentMethod: "manual" }
-      );
-    }
-
-    return updated;
+    return this.prisma.invoice.findUnique({ where: { id: invoiceId } });
   }
 }
