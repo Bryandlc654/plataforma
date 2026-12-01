@@ -30,6 +30,7 @@ describe("OrdersService.releaseExpiredOnlineOrders", () => {
     const prisma = makePrisma();
     prisma.order.findMany.mockResolvedValue([{ id: "o1" }]);
     prisma.order.findUnique.mockResolvedValue({ id: "o1", tenantId: "t1", notes: null, couponCode: "DESC10", items: [{ productId: "p1", quantity: 2 }] });
+    prisma.order.updateMany.mockResolvedValueOnce({ count: 0 }); // pedidos de Food esperando pago
 
     const now = new Date("2026-11-11T12:00:00Z");
     const released = await service(prisma).releaseExpiredOnlineOrders(now);
@@ -37,9 +38,11 @@ describe("OrdersService.releaseExpiredOnlineOrders", () => {
     expect(released).toBe(1);
     const where = prisma.order.findMany.mock.calls[0][0].where;
     expect(where.status).toBe("pending");
+    expect(where.paidAt).toBeNull();
+    expect(where.source).toEqual({ not: "food" });
     expect(where.paymentMethod).toEqual({ in: ["paypal", "payphone"] });
     expect(where.createdAt.lt.getTime()).toBe(now.getTime() - ONLINE_ORDER_TTL_MINUTES * 60_000);
-    expect(prisma.order.updateMany).toHaveBeenCalledWith({ where: { id: "o1", status: "pending" }, data: { status: "cancelled", notes: EXPIRED_ORDER_NOTE } });
+    expect(prisma.order.updateMany).toHaveBeenCalledWith({ where: { id: "o1", status: "pending", paidAt: null }, data: { status: "cancelled", notes: EXPIRED_ORDER_NOTE } });
     expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { id: "p1", tenantId: "t1" }, data: { stock: { increment: 2 } } });
     expect(prisma.coupon.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { usedCount: { decrement: 1 } } }));
   });
@@ -52,6 +55,17 @@ describe("OrdersService.releaseExpiredOnlineOrders", () => {
 
     expect(await service(prisma).releaseExpiredOnlineOrders()).toBe(0);
     expect(prisma.product.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("OrdersService.releaseExpiredOnlineOrders (Klibix Food)", () => {
+  it("cancela los pedidos del menú que nunca se pagaron en línea", async () => {
+    const prisma = makePrisma();
+    const now = new Date("2026-11-11T12:00:00Z");
+    expect(await service(prisma).releaseExpiredOnlineOrders(now)).toBe(1);
+    const call = prisma.order.updateMany.mock.calls[0][0];
+    expect(call.where).toMatchObject({ source: "food", status: "awaiting_payment" });
+    expect(call.data).toEqual({ status: "cancelled" });
   });
 });
 

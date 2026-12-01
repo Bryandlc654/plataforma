@@ -121,7 +121,7 @@ model Tenant {
   primaryColor    String?  @default("#2563EB") @map("primary_color")
   secondaryColor  String?  @default("#1E40AF") @map("secondary_color")
   isActive        Boolean  @default(true) @map("is_active")
-  /// Producto contratado: "shop" (Jeaz Shop, sitios web) o "food" (Jeaz Food, menú digital).
+  /// Producto contratado: "shop" (Klibix Shop, sitios web) o "food" (Klibix Food, menú digital).
   product         String   @default("shop")
   planId          String?  @map("plan_id")
   subscriptionEndsAt DateTime? @map("subscription_ends_at")
@@ -729,11 +729,11 @@ model Order {
   paymentMethod String? @map("payment_method")
   paymentReference String? @map("payment_reference")
   paidAt      DateTime? @map("paid_at")
-  /// "shop" (tienda) o "food" (pedido del menú de Jeaz Food).
+  /// "shop" (tienda) o "food" (pedido del menú de Klibix Food).
   source      String   @default("shop")
-  /// Jeaz Food: número correlativo del pedido dentro del restaurante.
+  /// Klibix Food: número correlativo del pedido dentro del restaurante.
   orderNumber Int?     @map("order_number")
-  /// Jeaz Food: "delivery", "pickup" o "dine_in".
+  /// Klibix Food: "delivery", "pickup" o "dine_in".
   fulfillment String?
   deliveryAddress String? @map("delivery_address") @db.Text
   deliveryFee Decimal  @default(0) @map("delivery_fee")
@@ -756,7 +756,7 @@ model OrderItem {
   quantity  Int    @default(1)
   price     Decimal
   total     Decimal
-  /// Jeaz Food: opciones elegidas [{ group, name, price }].
+  /// Klibix Food: opciones elegidas [{ group, name, price }].
   options   Json?
   notes     String?
 

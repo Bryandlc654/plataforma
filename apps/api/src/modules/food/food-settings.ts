@@ -1,16 +1,19 @@
 /**
- * Configuración de un restaurante de Jeaz Food. Vive en tenant.settings.food
+ * Configuración de un restaurante de Klibix Food. Vive en tenant.settings.food
  * (JSON), así no hace falta una tabla aparte y se edita de una sola vez.
  */
 
 export type Fulfillment = "delivery" | "pickup" | "dine_in";
 export const FULFILLMENTS: Fulfillment[] = ["delivery", "pickup", "dine_in"];
 
-export const PAYMENT_METHODS = ["cash", "transfer", "card", "deuna"] as const;
+/** "payphone" = pago en línea con tarjeta (Cajita de Payphone, credenciales del owner). */
+export const PAYMENT_METHODS = ["cash", "transfer", "card", "deuna", "payphone"] as const;
+/** Métodos que se cobran en línea antes de que el pedido llegue a cocina. */
+export const ONLINE_FOOD_PAYMENT_METHODS: readonly string[] = ["payphone"];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 /** Plantillas del menú público (cómo se ve, no qué contiene). */
-export const MENU_TEMPLATES = ["street", "gallery", "bistro", "cafe"] as const;
+export const MENU_TEMPLATES = ["street", "gallery", "bistro", "cafe", "smash"] as const;
 export type MenuTemplate = (typeof MENU_TEMPLATES)[number];
 
 export interface DayHours {
@@ -69,6 +72,7 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   transfer: "Transferencia",
   card: "Tarjeta (al recibir)",
   deuna: "DeUna",
+  payphone: "Tarjeta en línea (Payphone)",
 };
 
 export function defaultFoodSettings(): FoodSettings {

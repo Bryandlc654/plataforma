@@ -91,14 +91,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     }
 
     if (!isSystemUser && userTenant?.tenant && !this.isTrialBypassPath(req)) {
-      const trialEndsRaw = (userTenant.tenant.settings as any)?.trial?.endsAt;
+      const tenantSettings = (userTenant.tenant.settings as any) || {};
+      const trialEndsRaw = tenantSettings?.trial?.endsAt;
       const trialEndsAt = trialEndsRaw ? new Date(trialEndsRaw) : null;
       const trialExpired =
         !!trialEndsAt &&
         !Number.isNaN(trialEndsAt.getTime()) &&
         trialEndsAt.getTime() <= Date.now();
+      // Plan de pago vencido (lo marca SubscriptionsService.checkAndSuspendExpired).
+      const planLapsed = !!tenantSettings?.subscriptionLapsedAt;
 
-      if (trialExpired) {
+      if (trialExpired || planLapsed) {
         const activeSubs = await this.prisma.subscription.findMany({
           where: {
             tenantId: userTenant.tenantId,
@@ -109,7 +112,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         });
         const hasPaidPlan = activeSubs.some((sub) => Number(sub.plan?.price || 0) > 0);
         if (!hasPaidPlan) {
-          throw new ForbiddenException("Tu prueba gratis terminó. Elige un plan para continuar.");
+          throw new ForbiddenException(
+            planLapsed && !trialExpired
+              ? "Tu plan venció. Renuévalo en Facturación para continuar."
+              : "Tu prueba gratis terminó. Elige un plan para continuar."
+          );
         }
       }
     }

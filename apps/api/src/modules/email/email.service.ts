@@ -117,7 +117,7 @@ export class EmailService {
   }
 
   private getFrontendUrl(): string {
-    return this.configService.get<string>("FRONTEND_URL", "https://build.icebergup.com");
+    return this.configService.get<string>("FRONTEND_URL", "https://klibix.com");
   }
 
   get isConfigured(): boolean {

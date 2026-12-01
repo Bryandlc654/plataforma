@@ -8,6 +8,15 @@ import {
 import { PrismaService } from "../../prisma/prisma.service";
 import { CreateTenantDto } from "../../shared/index";
 import { v4 as uuid } from "uuid";
+import { withoutPaymentSecrets } from "../payments/tenant-payment-gateway";
+
+/**
+ * Claves de tenant.settings que el owner NO puede escribir por el PUT genérico:
+ * - paymentGateway: solo por /payments/config (valida y cifra credenciales).
+ * - trial: la fecha de fin de la prueba la fija la plataforma (si no, se extendería gratis).
+ * - subscriptionLapsedAt: marca de plan vencido; solo la ponen/quitan los cobros.
+ */
+const PROTECTED_SETTINGS_KEYS = ["paymentGateway", "trial", "subscriptionLapsedAt"];
 
 @Injectable()
 export class TenantsService {
@@ -147,7 +156,7 @@ export class TenantsService {
       throw new NotFoundException("Empresa no encontrada");
     }
 
-    return tenant;
+    return { ...tenant, settings: withoutPaymentSecrets(tenant.settings) };
   }
 
   async update(
@@ -163,9 +172,15 @@ export class TenantsService {
       throw new ForbiddenException("Solo el propietario de la empresa puede actualizar la configuración");
     }
 
-    return this.prisma.tenant.update({
+    // Solo campos permitidos (el body no puede tocar settings, plan, límites, etc.).
+    const allowed: Record<string, unknown> = {};
+    for (const key of ["name", "customDomain", "primaryColor", "secondaryColor", "logoUrl", "faviconUrl"] as const) {
+      if (data[key] !== undefined) allowed[key] = data[key];
+    }
+
+    const updated = await this.prisma.tenant.update({
       where: { id: tenantId },
-      data,
+      data: allowed,
       select: {
         id: true,
         name: true,
@@ -181,6 +196,7 @@ export class TenantsService {
         updatedAt: true,
       },
     });
+    return { ...updated, settings: withoutPaymentSecrets(updated.settings) };
   }
 
   async updateSettings(
@@ -200,14 +216,17 @@ export class TenantsService {
     if (!tenant) throw new NotFoundException("Empresa no encontrada");
 
     const current = (tenant.settings as any) || {};
-    const merged = { ...current, ...settings };
+    const incoming: Record<string, unknown> =
+      settings && typeof settings === "object" && !Array.isArray(settings) ? { ...(settings as any) } : {};
+    for (const key of PROTECTED_SETTINGS_KEYS) delete incoming[key];
+    const merged = { ...current, ...incoming };
 
     await this.prisma.tenant.update({
       where: { id: tenantId },
       data: { settings: merged },
     });
 
-    return merged;
+    return withoutPaymentSecrets(merged);
   }
 
   async getSettings(tenantId: string, userId: string) {
@@ -231,7 +250,7 @@ export class TenantsService {
       secondaryColor: tenant.secondaryColor,
       subscriptionEndsAt: tenant.subscriptionEndsAt,
       product: tenant.product,
-      settings: tenant.settings || {},
+      settings: withoutPaymentSecrets(tenant.settings || {}),
     };
   }
 

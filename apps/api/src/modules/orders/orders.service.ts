@@ -8,6 +8,8 @@ export const ONLINE_PAYMENT_METHODS = ["paypal", "payphone"];
 /** Minutos que un pedido en línea sin pagar mantiene reservado el stock. */
 export const ONLINE_ORDER_TTL_MINUTES = 60;
 const EXPIRY_SWEEP_MS = 5 * 60 * 1000;
+/** Estado de un pedido del menú (Klibix Food) que espera el pago en línea; la cocina aún no lo ve. */
+export const FOOD_AWAITING_PAYMENT = "awaiting_payment";
 export const EXPIRED_ORDER_NOTE = "Cancelado automáticamente: el pago en línea no se completó a tiempo.";
 
 @Injectable()
@@ -36,36 +38,57 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
    */
   async releaseExpiredOnlineOrders(now = new Date()): Promise<number> {
     const cutoff = new Date(now.getTime() - ONLINE_ORDER_TTL_MINUTES * 60 * 1000);
+
+    // Menú de Klibix Food: los pedidos que esperan el pago en línea no reservan stock; solo se cancelan.
+    const food = await this.prisma.order.updateMany({
+      where: { source: "food", status: FOOD_AWAITING_PAYMENT, createdAt: { lt: cutoff } },
+      data: { status: "cancelled" },
+    });
+
     const stale = await this.prisma.order.findMany({
-      where: { status: "pending", paymentMethod: { in: ONLINE_PAYMENT_METHODS }, createdAt: { lt: cutoff } },
+      where: {
+        source: { not: "food" },
+        status: "pending",
+        paidAt: null,
+        paymentMethod: { in: ONLINE_PAYMENT_METHODS },
+        createdAt: { lt: cutoff },
+      },
       select: { id: true },
       take: 200,
     });
     let released = 0;
     for (const { id } of stale) {
-      const done = await this.prisma.$transaction(async (tx) => {
-        const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
-        if (!order) return false;
-        const claimed = await tx.order.updateMany({
-          where: { id, status: "pending" },
-          data: { status: "cancelled", notes: order.notes ? `${order.notes}\n${EXPIRED_ORDER_NOTE}` : EXPIRED_ORDER_NOTE },
-        });
-        if (claimed.count === 0) return false; // otra instancia ya lo liberó, o se pagó
-        for (const item of order.items) {
-          await tx.product.updateMany({ where: { id: item.productId, tenantId: order.tenantId }, data: { stock: { increment: item.quantity } } });
-        }
-        if (order.couponCode) {
-          await tx.coupon.updateMany({
-            where: { tenantId: order.tenantId, code: order.couponCode, usedCount: { gt: 0 } },
-            data: { usedCount: { decrement: 1 } },
-          });
-        }
-        return true;
-      });
-      if (done) released++;
+      if (await this.releaseOrder(id, EXPIRED_ORDER_NOTE)) released++;
     }
-    if (released > 0) this.logger.log(`Pedidos en línea vencidos liberados: ${released}`);
-    return released;
+    if (released + food.count > 0) this.logger.log(`Pedidos en línea vencidos liberados: ${released + food.count}`);
+    return released + food.count;
+  }
+
+  /**
+   * Cancela un pedido en línea pendiente de pago y devuelve su stock y el uso del cupón.
+   * Es seguro con varias instancias: el pedido se "reclama" con un update condicional.
+   */
+  async releaseOrder(id: string, note = "Cancelado: no se pudo iniciar el pago en línea."): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
+      if (!order) return false;
+      const claimed = await tx.order.updateMany({
+        where: { id, status: "pending", paidAt: null },
+        data: { status: "cancelled", notes: order.notes ? `${order.notes}
+${note}` : note },
+      });
+      if (claimed.count === 0) return false; // otra instancia ya lo liberó, o se pagó
+      for (const item of order.items) {
+        await tx.product.updateMany({ where: { id: item.productId, tenantId: order.tenantId }, data: { stock: { increment: item.quantity } } });
+      }
+      if (order.couponCode) {
+        await tx.coupon.updateMany({
+          where: { tenantId: order.tenantId, code: order.couponCode, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
+      return true;
+    });
   }
 
   /**

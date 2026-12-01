@@ -8,7 +8,7 @@ import { RequirePermissions } from "../../common/decorators/permissions.decorato
 import { Public } from "../../common/decorators/public.decorator";
 import { PERMISSIONS } from "../../shared/index";
 
-/** Panel de Jeaz Food: restaurante, menú y pedidos de la empresa activa. */
+/** Panel de Klibix Food: restaurante, menú y pedidos de la empresa activa. */
 @ApiTags("food")
 @Controller("food")
 @UseGuards(JwtAuthGuard)
@@ -139,6 +139,14 @@ export class FoodPublicController {
   @ApiOperation({ summary: "Crear un pedido desde el menú público" })
   createOrder(@Param("slug") slug: string, @Body() body: any) {
     return this.food.createPublicOrder(slug, body);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @Post(":slug/orders/payphone/confirm")
+  @ApiOperation({ summary: "Confirmar el pago en línea (Payphone) de un pedido y enviarlo a cocina" })
+  confirmPayphone(@Param("slug") slug: string, @Body() body: any) {
+    return this.food.confirmPublicPayphone(slug, body);
   }
 
   @Public()
