@@ -10,7 +10,7 @@ import {
 } from "@nestjs/common";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { PrismaService } from "../../prisma/prisma.service";
-import { VercelService } from "./vercel.service";
+import { CustomDomainsService } from "./custom-domains.service";
 import { resolvePublicSiteUrl } from "../publishing/seo-helpers";
 import { join } from "path";
 import { existsSync, unlinkSync, mkdirSync, writeFileSync } from "fs";
@@ -23,7 +23,7 @@ const RESERVED_PATHS = ["api", "dashboard", "login", "register", "admin", "templ
 export class SitesService {
   constructor(
     private prisma: PrismaService,
-    private vercel: VercelService,
+    private domains: CustomDomainsService,
   ) {}
 
   async create(tenantId: string, dto: { name: string; templateId: string; subdomain?: string; domain?: string }) {
@@ -88,9 +88,9 @@ export class SitesService {
 
     if (dto.domain) {
       const cleanDomain = dto.domain.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "").trim();
-      const reserved = ["build.icebergup.com", "icebergup.com", "plataforma-api-rkav7vkxia-uc.a.run.app"];
+      const reserved = ["klibix.com", "www.klibix.com", "plataforma-api-rkav7vkxia-uc.a.run.app"];
       if (reserved.includes(cleanDomain)) throw new ConflictException("Este dominio está reservado para la plataforma.");
-      if (cleanDomain.endsWith(".icebergup.com") || cleanDomain.endsWith(".run.app") || cleanDomain.endsWith(".vercel.app")) throw new ConflictException("No puedes usar un subdominio de la plataforma como dominio de sitio.");
+      if (cleanDomain.endsWith(".klibix.com") || cleanDomain.endsWith(".run.app") || cleanDomain.endsWith(".vercel.app")) throw new ConflictException("No puedes usar un subdominio de la plataforma como dominio de sitio.");
       const existingDomain = await this.prisma.site.findUnique({ where: { domain: cleanDomain }, select: { id: true } });
       if (existingDomain) throw new ConflictException(`Domain "${cleanDomain}" is already in use`);
       dto.domain = cleanDomain;
@@ -159,13 +159,13 @@ export class SitesService {
       return site;
     });
 
-    let vercel: any = null;
+    let domainStatus: any = null;
     if (site.domain) {
-      vercel = await this.vercel.addDomain(site.domain);
+      domainStatus = await this.domains.addDomain(site.domain);
     }
 
     const fullSite = await this.findById(site.id, tenantId);
-    return { ...fullSite, url: resolvePublicSiteUrl(site), vercel };
+    return { ...fullSite, url: resolvePublicSiteUrl(site), domainStatus };
   }
 
   async findAll(tenantId: string, filters?: { page?: number; limit?: number }) {
@@ -313,9 +313,9 @@ export class SitesService {
 
     if (data.domain) {
       data.domain = data.domain.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "").trim();
-      const reserved = ["build.icebergup.com", "icebergup.com", "plataforma-api-rkav7vkxia-uc.a.run.app"];
+      const reserved = ["klibix.com", "www.klibix.com", "plataforma-api-rkav7vkxia-uc.a.run.app"];
       if (reserved.includes(data.domain)) throw new ConflictException("Este dominio está reservado para la plataforma.");
-      if (data.domain.endsWith(".icebergup.com") || data.domain.endsWith(".run.app") || data.domain.endsWith(".vercel.app")) throw new ConflictException("No puedes usar un subdominio de la plataforma como dominio de sitio.");
+      if (data.domain.endsWith(".klibix.com") || data.domain.endsWith(".run.app") || data.domain.endsWith(".vercel.app")) throw new ConflictException("No puedes usar un subdominio de la plataforma como dominio de sitio.");
       const existing = await this.prisma.site.findUnique({ where: { domain: data.domain }, select: { id: true } });
       if (existing && existing.id !== id) throw new ConflictException("Este dominio ya está en uso.");
     }
@@ -324,8 +324,8 @@ export class SitesService {
     const newDomain = data.domain || undefined;
 
     if (oldDomain !== newDomain) {
-      if (oldDomain) await this.vercel.removeDomain(oldDomain);
-      if (newDomain) await this.vercel.addDomain(newDomain);
+      if (oldDomain) await this.domains.removeDomain(oldDomain);
+      if (newDomain) await this.domains.addDomain(newDomain);
     }
 
     const allowed: (keyof NonNullable<typeof data>)[] = ["name", "domain", "primaryColor", "seoTitle", "seoDesc", "settings", "logoUrl", "faviconUrl"];
@@ -346,7 +346,7 @@ export class SitesService {
 
     return {
       ...site,
-      vercel: newDomain ? await this.vercel.getDomainConfig(newDomain) : null,
+      domainStatus: newDomain ? await this.domains.getDomainStatus(newDomain) : null,
     };
   }
 
@@ -357,7 +357,7 @@ export class SitesService {
     });
     if (!site) throw new NotFoundException("Sitio no encontrado.");
 
-    if (site.domain) await this.vercel.removeDomain(site.domain);
+    if (site.domain) await this.domains.removeDomain(site.domain);
 
     return this.prisma.site.update({
       where: { id },
@@ -375,23 +375,31 @@ export class SitesService {
 
     const cleanDomain = domain.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "").trim();
 
-    const vercel = await this.vercel.getDomainConfig(cleanDomain);
+    const hostingConfigured = this.domains.isConfigured;
+    const status = hostingConfigured ? await this.domains.getDomainStatus(cleanDomain) : null;
+    const hosting = status && !status.error ? status : null;
+    const expectedIp = this.domains.dnsTargets().a;
 
     let resolvedIps: string[] = [];
     try {
       resolvedIps = await dns.promises.resolve4(cleanDomain);
     } catch {}
 
-    const isMisconfigured = vercel && (vercel.misconfigured === true || vercel.verified === false);
-    const pointsToServer = Boolean(resolvedIps.length) && !isMisconfigured;
+    // Vercel informa si el DNS está bien; en Google Cloud además el dominio debe resolver
+    // a la IP del balanceador y su certificado debe estar activo.
+    const isMisconfigured = Boolean(hosting && (hosting.misconfigured === true || hosting.verified === false));
+    const resolvesToPlatform =
+      this.domains.provider.name === "gcp" && expectedIp ? resolvedIps.includes(expectedIp) : resolvedIps.length > 0;
+    const pointsToServer = resolvesToPlatform && !isMisconfigured;
 
     return {
       domain: cleanDomain,
       pointsToServer,
       resolvedIps,
-      serverIp: process.env.SERVER_IP || "IP del servidor",
-      vercel: vercel && !vercel.error ? vercel : null,
-      vercelConfigured: this.vercel.isConfigured,
+      serverIp: expectedIp || process.env.SERVER_IP || "IP del servidor",
+      hosting,
+      hostingProvider: this.domains.provider.name,
+      hostingConfigured,
     };
   }
 

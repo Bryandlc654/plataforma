@@ -4,7 +4,9 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../prisma/prisma.service";
 import { PlatformPaypalConfig, PlatformService } from "../platform/platform.service";
+import { PaypalClient } from "../../common/payments/paypal.client";
 import { SitesService } from "../sites/sites.service";
+import { CustomDomainsService } from "../sites/custom-domains.service";
 import { HostingerService, TldPrice } from "./hostinger.service";
 
 const DEFAULT_TLDS = "com,net,org,co,io,app,online,store,site,shop";
@@ -32,12 +34,14 @@ export class DomainsService {
     private hostinger: HostingerService,
     private platform: PlatformService,
     private sites: SitesService,
+    private paypal: PaypalClient,
+    private customDomains: CustomDomainsService,
   ) {}
 
   // ───────────────────────── Utilidades ─────────────────────────
 
   private frontendUrl(): string {
-    return this.config.get<string>("FRONTEND_URL") || this.config.get<string>("NEXT_PUBLIC_APP_URL") || "https://build.icebergup.com";
+    return this.config.get<string>("FRONTEND_URL") || this.config.get<string>("NEXT_PUBLIC_APP_URL") || "https://klibix.com";
   }
 
   /** Precio al cliente: costo de Hostinger + margen opcional (DOMAIN_MARKUP_PERCENT). */
@@ -139,33 +143,17 @@ export class DomainsService {
 
   // ───────────────────────── PayPal ─────────────────────────
 
-  private paypalBase(mode: string) {
-    return mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
-  }
-
-  private async paypalAuth(): Promise<{ paypal: PlatformPaypalConfig; token: string }> {
+  /** Credenciales de PayPal de la plataforma (los dominios se cobran a la cuenta de la plataforma). */
+  private async platformPaypal(): Promise<PlatformPaypalConfig> {
     const paypal = await this.platform.getPaypalCredentials();
     if (!paypal.enabled || !paypal.clientId || !paypal.secret) throw new ServiceUnavailableException("PayPal no está configurado para la plataforma.");
-    const basic = Buffer.from(`${paypal.clientId}:${paypal.secret}`).toString("base64");
-    const res = await fetch(`${this.paypalBase(paypal.mode)}/v1/oauth2/token`, {
-      method: "POST",
-      headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: "grant_type=client_credentials",
-    });
-    const data: any = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.access_token) throw new ServiceUnavailableException("No se pudo autenticar con PayPal.");
-    return { paypal, token: data.access_token };
+    return paypal;
   }
 
   private async refundCapture(captureId: string): Promise<boolean> {
     try {
-      const { paypal, token } = await this.paypalAuth();
-      const res = await fetch(`${this.paypalBase(paypal.mode)}/v2/payments/captures/${encodeURIComponent(captureId)}/refund`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ note_to_payer: "No se pudo registrar el dominio; reembolso automático." }),
-      });
-      return res.ok;
+      const paypal = await this.platform.getPaypalCredentials();
+      return await this.paypal.refundCapture(paypal, captureId, "No se pudo registrar el dominio; reembolso automático.");
     } catch (err: any) {
       this.logger.error(`Reembolso PayPal falló (${captureId}): ${err?.message}`);
       return false;
@@ -197,7 +185,8 @@ export class DomainsService {
     if (avail.restriction) throw new BadRequestException("Este dominio tiene restricciones de registro y no se puede comprar aquí.");
 
     const priceCents = this.customerPrice(info.firstYearCents);
-    const { paypal, token } = await this.paypalAuth();
+    const paypal = await this.platformPaypal();
+    await this.paypal.accessToken(paypal);
 
     const order = await this.prisma.domainOrder.create({
       data: { tenantId, siteId: site.id, domain, hostingerItemId: info.itemId, years: 1, priceCents, currency: info.currency, createdByUserId: user.id },
@@ -205,27 +194,19 @@ export class DomainsService {
 
     try {
       const frontend = this.frontendUrl();
-      const res = await fetch(`${this.paypalBase(paypal.mode)}/v2/checkout/orders`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          intent: "CAPTURE",
-          purchase_units: [{
-            reference_id: order.id,
-            description: `Dominio ${domain} (1 año)`,
-            amount: { currency_code: info.currency, value: (priceCents / 100).toFixed(2) },
-          }],
-          application_context: {
-            brand_name: "Plataforma",
-            user_action: "PAY_NOW",
-            return_url: `${frontend}/dashboard/domains/success?order=${order.id}`,
-            cancel_url: `${frontend}/dashboard/domains/cancel?order=${order.id}`,
-          },
-        }),
+      const created = await this.paypal.createOrder(paypal, {
+        referenceId: order.id,
+        description: `Dominio ${domain} (1 año)`,
+        amountCents: priceCents,
+        currency: info.currency,
+        brandName: "Plataforma",
+        noShipping: true,
+        returnUrl: `${frontend}/dashboard/domains/success?order=${order.id}`,
+        cancelUrl: `${frontend}/dashboard/domains/cancel?order=${order.id}`,
       });
-      const data: any = await res.json().catch(() => ({}));
-      const approveUrl = (data?.links || []).find((l: any) => l?.rel === "approve" || l?.rel === "payer-action")?.href;
-      if (!res.ok || !data?.id || !approveUrl) throw new Error(data?.message || `PayPal ${res.status}`);
+      if (!created.approveUrl) throw new Error("PayPal no devolvió el enlace de aprobación");
+      const data = { id: created.id };
+      const approveUrl = created.approveUrl;
 
       await this.prisma.domainOrder.update({ where: { id: order.id }, data: { paypalOrderId: String(data.id) } });
       return { orderId: order.id, paymentUrl: approveUrl as string, domain, priceCents, currency: info.currency };
@@ -252,17 +233,12 @@ export class DomainsService {
 
     let captureId: string | null = null;
     try {
-      const { paypal, token } = await this.paypalAuth();
-      const res = await fetch(`${this.paypalBase(paypal.mode)}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      });
-      const data: any = await res.json().catch(() => ({}));
-      const capture = data?.purchase_units?.[0]?.payments?.captures?.[0];
-      const paid = Math.round(Number(capture?.amount?.value) * 100);
-      if (!res.ok || data?.status !== "COMPLETED" || capture?.status !== "COMPLETED") throw new Error(data?.message || "El pago no se completó.");
-      captureId = String(capture.id);
-      if (!Number.isFinite(paid) || paid < order.priceCents || capture?.amount?.currency_code !== order.currency) {
+      const paypal = await this.platformPaypal();
+      const result = await this.paypal.captureOrder(paypal, paypalOrderId);
+      if (result.status !== "COMPLETED" || result.captureStatus !== "COMPLETED" || !result.captureId) throw new Error("El pago no se completó.");
+      captureId = result.captureId;
+      const referenceOk = !result.referenceId || result.referenceId === order.id;
+      if (!referenceOk || !Number.isFinite(result.amountCents) || result.amountCents !== order.priceCents || result.currency !== order.currency) {
         await this.refundCapture(captureId);
         throw new Error("El monto cobrado no coincide con el precio del dominio; se reembolsó.");
       }
@@ -321,7 +297,7 @@ export class DomainsService {
     return this.connect(order.id);
   }
 
-  /** Guarda el dominio en el sitio (y en Vercel) y apunta el DNS de Hostinger hacia la plataforma. */
+  /** Guarda el dominio en el sitio (y en el hosting del frontend) y apunta el DNS de Hostinger hacia la plataforma. */
   private async connect(orderId: string) {
     const order = await this.prisma.domainOrder.findUniqueOrThrow({ where: { id: orderId } });
     const notes: string[] = [];
@@ -336,11 +312,13 @@ export class DomainsService {
 
     let dnsConnected = false;
     try {
-      const a = process.env.DOMAIN_DNS_A || "76.76.21.21";
-      const cname = process.env.DOMAIN_DNS_CNAME || "cname.vercel-dns.com.";
+      const { a, wwwCname } = this.customDomains.dnsTargets();
+      if (!a) throw new Error("Falta DOMAIN_DNS_A (IP de la plataforma)");
       await this.hostinger.setDnsRecords(order.domain, [
         { name: "@", type: "A", ttl: 3600, records: [{ content: a }] },
-        { name: "www", type: "CNAME", ttl: 3600, records: [{ content: cname }] },
+        wwwCname
+          ? { name: "www", type: "CNAME", ttl: 3600, records: [{ content: wwwCname }] }
+          : { name: "www", type: "A", ttl: 3600, records: [{ content: a }] },
       ]);
       dnsConnected = true;
     } catch (err: any) {
@@ -369,9 +347,9 @@ export class DomainsService {
       }
       try {
         const check: any = await this.sites.checkDomainDns(order.siteId, tenantId, order.domain);
-        // Con Vercel configurado manda su verificación; si no, el dominio debe resolver a la IP que configuramos.
-        const expectedA = process.env.DOMAIN_DNS_A || "76.76.21.21";
-        const verified = check.vercelConfigured && check.vercel
+        // Con el hosting configurado manda su verificación; si no, el dominio debe resolver a la IP que configuramos.
+        const expectedA = this.customDomains.dnsTargets().a;
+        const verified = check.hostingConfigured && check.hosting
           ? check.pointsToServer
           : (check.resolvedIps || []).includes(expectedA);
         return { ...base, step: verified ? ("ready" as const) : ("verifying" as const), resolvedIps: check.resolvedIps };
