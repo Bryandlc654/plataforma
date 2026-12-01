@@ -102,6 +102,7 @@ module.exports = {
         "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
       },
       fontFamily: {
+        display: ["var(--font-display)", "Inter", "system-ui", "sans-serif"],
         "headline-md": ["var(--font-headline-md, 'Inter')"],
         "headline-lg": ["var(--font-headline-lg, 'Inter')"],
         "headline-lg-mobile": ["var(--font-headline-lg-mobile, 'Inter')"],
