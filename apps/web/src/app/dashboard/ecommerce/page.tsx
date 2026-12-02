@@ -139,7 +139,9 @@ export default function EcommercePage() {
         payphoneEnabled: !!ph.enabled,
         payphoneMode: ph.mode || "sandbox",
         payphoneToken: ph.token || "",
+        payphoneHasToken: !!ph.hasToken,
         payphoneStoreId: ph.storeId || "",
+        canEdit: cfg?.canEdit !== false,
       });
     } catch {
       // El estado previo se conserva si falla una carga.
@@ -783,7 +785,7 @@ export default function EcommercePage() {
               <div className="mt-4 grid gap-4 border-t border-[#f1f1f4] pt-4 sm:grid-cols-2">
                 <div><label className="label">Modo</label><select className="input-field" value={payForm.paypalMode} onChange={(e) => setPayForm({ ...payForm, paypalMode: e.target.value })}><option value="sandbox">Sandbox (pruebas)</option><option value="live">Producción (Live)</option></select></div>
                 <div><label className="label">Client ID</label><input className="input-field" value={payForm.paypalClientId || ""} onChange={(e) => setPayForm({ ...payForm, paypalClientId: e.target.value })} placeholder="AaB...TuClientId" /></div>
-                <div className="sm:col-span-2"><label className="label">Secret</label><input className="input-field" type="password" value={payForm.paypalSecret || ""} onChange={(e) => setPayForm({ ...payForm, paypalSecret: e.target.value })} placeholder={payForm.hasSecret ? "•••••••• (dejar vacío para conservar)" : "Tu secret"} /><p className="mt-1 text-xs text-[#8a8a8a]">{payForm.hasSecret ? "Ya tienes un secret guardado. Déjalo vacío si no quieres cambiarlo." : "El secret no se muestra de nuevo; se guarda en la configuración de tu negocio."}</p></div>
+                <div className="sm:col-span-2"><label className="label">Secret</label><input className="input-field" type="password" value={payForm.paypalSecret || ""} onChange={(e) => setPayForm({ ...payForm, paypalSecret: e.target.value })} placeholder={payForm.hasSecret ? "•••••••• (dejar vacío para conservar)" : "Tu secret"} /><p className="mt-1 text-xs text-[#8a8a8a]">{payForm.hasSecret ? "Ya tienes un secret guardado. Déjalo vacío si no quieres cambiarlo." : "El secret no se muestra de nuevo; se guarda cifrado."}</p></div>
               </div>
             )}
           </div>
@@ -794,6 +796,7 @@ export default function EcommercePage() {
                 <h3 className="font-semibold text-[#1f1f1f]">Payphone</h3>
                 <p className="mt-1 text-sm text-[#616161]">Acepta tarjetas y Saldo Payphone en el checkout. Configura tu Token y Store ID según el modo de la aplicación WEB.</p>
                 <p className="mt-2 text-xs text-[#8a8a8a]">La URL de respuesta debe apuntar al checkout de tu sitio para confirmar el pago al volver.</p>
+                <p className="mt-2 text-xs text-amber-700">Importante: la Cajita de Payphone funciona en el navegador del cliente, así que este token queda visible en tu checkout. Usa el token de una aplicación tipo <strong>WEB</strong> de Payphone, restringida al dominio de tu tienda, nunca el de una aplicación API/servidor.</p>
               </div>
               <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-[#303030]">
                 <input type="checkbox" checked={payForm.payphoneEnabled || false} onChange={(e) => setPayForm({ ...payForm, payphoneEnabled: e.target.checked })} className="h-4 w-4" />
@@ -804,7 +807,7 @@ export default function EcommercePage() {
             {payForm.payphoneEnabled && (
               <div className="mt-4 grid gap-4 border-t border-[#f1f1f4] pt-4 sm:grid-cols-2">
                 <div><label className="label">Modo</label><select className="input-field" value={payForm.payphoneMode} onChange={(e) => setPayForm({ ...payForm, payphoneMode: e.target.value })}><option value="sandbox">Pruebas (Sandbox)</option><option value="live">Producción (Live)</option></select><p className="mt-1 text-xs text-[#8a8a8a]">{payForm.payphoneMode === "live" ? "Usa tus credenciales de producción." : "Usa tus credenciales de pruebas; no se hacen cobros reales."}</p></div>
-                <div><label className="label">Token</label><input className="input-field" value={payForm.payphoneToken || ""} onChange={(e) => setPayForm({ ...payForm, payphoneToken: e.target.value })} placeholder="Bearer Token" /></div>
+                <div><label className="label">Token</label><input className="input-field" value={payForm.payphoneToken || ""} onChange={(e) => setPayForm({ ...payForm, payphoneToken: e.target.value })} placeholder={payForm.payphoneHasToken && !payForm.payphoneToken ? "•••••••• (solo el dueño lo ve)" : "Token de la aplicación WEB"} disabled={!payForm.canEdit} /></div>
                 <div><label className="label">Store ID</label><input className="input-field" value={payForm.payphoneStoreId || ""} onChange={(e) => setPayForm({ ...payForm, payphoneStoreId: e.target.value })} placeholder="Tienda Payphone" /></div>
               </div>
             )}
@@ -820,7 +823,11 @@ export default function EcommercePage() {
             <p className="mt-1 text-xs text-[#8a8a8a]">El cliente siempre puede elegir otro método disponible.</p>
           </div>
 
-          <button type="button" onClick={savePayConfig} className="rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--brand-primary-hover)]">Guardar cambios</button>
+          {payForm.canEdit ? (
+            <button type="button" onClick={savePayConfig} className="rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--brand-primary-hover)]">Guardar cambios</button>
+          ) : (
+            <p className="text-xs text-[#8a8a8a]">Solo el dueño del negocio puede cambiar las credenciales de pago.</p>
+          )}
         </div>
       )}
 

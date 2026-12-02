@@ -23,7 +23,7 @@ export const PRODUCTS: Array<{
 }> = [
   {
     id: "shop",
-    name: "Jeaz Shop",
+    name: "Klibix Shop",
     title: "Tu sitio web o tienda online",
     description: "Para negocios, marcas y profesionales que quieren una web propia para mostrarse y vender.",
     points: [
@@ -35,7 +35,7 @@ export const PRODUCTS: Array<{
   },
   {
     id: "food",
-    name: "Jeaz Food",
+    name: "Klibix Food",
     title: "Menú digital con pedidos",
     description: "Para restaurantes y negocios de comida que quieren recibir pedidos desde un menú en línea.",
     points: [
@@ -72,12 +72,7 @@ export function BrandMark({ className = "" }: { className?: string }) {
           className="h-12 w-auto max-w-[220px] object-contain"
         />
       ) : (
-        <>
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-secondary)] text-lg font-black text-[var(--color-on-secondary)]">
-            P
-          </span>
-          <span className="text-xl font-semibold tracking-tight">Plataforma</span>
-        </>
+        <img src="/images/brand/klibix-logo-white.png" alt="Klibix" className="h-10 w-auto" />
       )}
     </Link>
   );

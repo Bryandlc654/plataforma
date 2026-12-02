@@ -1,0 +1,75 @@
+# Frontend (Next.js) en Cloud Run, detrás del balanceador HTTPS global.
+# Ejecutar:  gcloud builds submit --config cloudbuild.web.yaml .
+# La infraestructura (IP, balanceador, certificados) se crea una vez con scripts/gcp-web-infra.sh.
+substitutions:
+  _REGION: us-central1
+  _SERVICE: plataforma-web
+  # Las NEXT_PUBLIC_* se graban al construir la imagen: cambiarlas exige reconstruir.
+  _NEXT_PUBLIC_API_URL: https://plataforma-api-rkav7vkxia-uc.a.run.app/api/v1
+  # Vacío = sitios en klibix.com/negocio (como hoy). "klibix.com" activa negocio.klibix.com.
+  _NEXT_PUBLIC_SITE_BASE_DOMAIN: ""
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'build-image'
+    args:
+      - 'build'
+      - '-f'
+      - 'docker/Dockerfile.web'
+      - '--target'
+      - 'production'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_API_URL=${_NEXT_PUBLIC_API_URL}'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_SITE_BASE_DOMAIN=${_NEXT_PUBLIC_SITE_BASE_DOMAIN}'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/${_SERVICE}:$BUILD_ID'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/${_SERVICE}:latest'
+      - '.'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'push-image'
+    args: ['push', '--all-tags', 'gcr.io/$PROJECT_ID/${_SERVICE}']
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_SERVICE}'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/${_SERVICE}:$BUILD_ID'
+      - '--region'
+      - '${_REGION}'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      # Solo recibe tráfico del balanceador (los dominios de clientes y klibix.com llegan por ahí).
+      - '--ingress'
+      - 'internal-and-cloud-load-balancing'
+      - '--port'
+      - '8080'
+      - '--memory'
+      - '512Mi'
+      - '--cpu'
+      - '1'
+      - '--timeout'
+      - '60'
+      - '--concurrency'
+      - '80'
+      - '--min-instances'
+      - '1'
+      - '--update-env-vars'
+      - 'NODE_ENV=production'
+      # Clave compartida con la API para que confíe en la IP del visitante que informa el proxy de sesión.
+      - '--update-secrets'
+      - 'SESSION_PROXY_KEY=SESSION_PROXY_KEY:latest'
+
+images:
+  - 'gcr.io/$PROJECT_ID/${_SERVICE}:$BUILD_ID'
+  - 'gcr.io/$PROJECT_ID/${_SERVICE}:latest'
+
+options:
+  logging: CLOUD_LOGGING_ONLY

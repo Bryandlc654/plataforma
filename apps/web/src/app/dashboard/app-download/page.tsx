@@ -103,7 +103,7 @@ export default function AppDownloadPage() {
       <p className="text-sm text-[#616161] mb-8">
         {isSuperAdmin
           ? "Sube y gestiona la APK de la plataforma para que todos los negocios puedan descargarla."
-          : "Descarga la app movil de Build Iceberg para gestionar tu negocio desde el celular."}
+          : "Descarga la app movil de Klibix para gestionar tu negocio desde el celular."}
       </p>
 
       {/* Download card - shown to all users when APK exists */}
@@ -116,7 +116,7 @@ export default function AppDownloadPage() {
               </svg>
             </div>
             <div className="flex-1 min-w-0">
-              <h2 className="text-lg font-bold">{apkInfo?.apkName || "Build Iceberg"}</h2>
+              <h2 className="text-lg font-bold">{apkInfo?.apkName || "Klibix"}</h2>
               <div className="flex items-center gap-3 mt-1 text-sm text-white/70">
                 {apkInfo?.apkVersion && <span>v{apkInfo.apkVersion}</span>}
                 {apkInfo?.apkSize && <span>{formatBytes(apkInfo.apkSize)}</span>}
@@ -168,7 +168,7 @@ export default function AppDownloadPage() {
                   className="w-full px-3.5 py-2.5 text-sm border border-[#e3e3e3] rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all"
                   value={appName}
                   onChange={e => setAppName(e.target.value)}
-                  placeholder="Build Iceberg"
+                  placeholder="Klibix"
                 />
               </div>
               <div>

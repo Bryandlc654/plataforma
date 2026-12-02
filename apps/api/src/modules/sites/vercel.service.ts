@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { CustomDomainProvider, DomainStatus } from "./custom-domain.provider";
 
 export interface VercelAddDomainResponse {  name?: string;
   apexName?: string;
@@ -19,7 +20,8 @@ export interface VercelDomainConfig {
 }
 
 @Injectable()
-export class VercelService {
+export class VercelService implements CustomDomainProvider {
+  readonly name = "vercel" as const;
   private readonly logger = new Logger(VercelService.name);
   private readonly apiBase = "https://api.vercel.com";
 
@@ -104,5 +106,10 @@ export class VercelService {
       this.logger.error(`Vercel getDomainConfig error: ${err.message}`);
       return { error: { code: "vercel_request_failed", message: err.message } };
     }
+  }
+
+  async getDomainStatus(domain: string): Promise<DomainStatus> {
+    const config = await this.getDomainConfig(domain);
+    return { ...config };
   }
 }

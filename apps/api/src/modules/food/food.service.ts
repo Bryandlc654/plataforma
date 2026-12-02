@@ -9,12 +9,16 @@ import {
   Fulfillment,
   PAYMENT_LABELS,
   PaymentMethod,
+  ONLINE_FOOD_PAYMENT_METHODS,
   firstImage,
   normalizeFoodSettings,
   normalizeProductExtras,
   openStatus,
 } from "./food-settings";
 import { starterFor } from "./food-starter";
+import { PayphoneClient } from "../../common/payments/payphone.client";
+import { payphoneReady, readTenantPaymentGateway } from "../payments/tenant-payment-gateway";
+import { FOOD_AWAITING_PAYMENT } from "../orders/orders.service";
 
 const ORDER_INCLUDE = { items: { include: { product: { select: { id: true, name: true, images: true } } } } } as const;
 
@@ -34,13 +38,17 @@ function slugify(value: string): string {
 export class FoodService {
   private readonly logger = new Logger(FoodService.name);
 
-  constructor(private prisma: PrismaService, private notifications: NotificationsService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+    private payphone: PayphoneClient,
+  ) {}
 
   /* ------------------------------------------------------------------ */
   /* Restaurante                                                          */
   /* ------------------------------------------------------------------ */
 
-  /** Todas las rutas del panel de Jeaz Food exigen que la empresa sea de ese producto. */
+  /** Todas las rutas del panel de Klibix Food exigen que la empresa sea de ese producto. */
   async assertFood(tenantId: string) {
     if (!tenantId) throw new ForbiddenException("Selecciona una empresa");
     const tenant = await this.prisma.tenant.findFirst({
@@ -48,7 +56,7 @@ export class FoodService {
       select: { id: true, name: true, slug: true, logoUrl: true, product: true, settings: true },
     });
     if (!tenant) throw new NotFoundException("Empresa no encontrada");
-    if (tenant.product !== "food") throw new ForbiddenException("Esta empresa no usa Jeaz Food");
+    if (tenant.product !== "food") throw new ForbiddenException("Esta empresa no usa Klibix Food");
     return tenant;
   }
 
@@ -61,6 +69,7 @@ export class FoodService {
       logoUrl: tenant.logoUrl,
       settings,
       status: openStatus(settings),
+      onlinePayments: { payphone: payphoneReady(readTenantPaymentGateway(tenant.settings).providers.payphone) },
     };
   }
 
@@ -68,6 +77,10 @@ export class FoodService {
     const tenant = await this.assertFood(tenantId);
     const current = (tenant.settings as any) || {};
     const food = normalizeFoodSettings({ ...(current.food || {}), ...(body?.settings || {}) });
+    const addsPayphone = food.paymentMethods.includes("payphone") && !normalizeFoodSettings(current.food).paymentMethods.includes("payphone");
+    if (addsPayphone && !payphoneReady(readTenantPaymentGateway(current).providers.payphone)) {
+      throw new BadRequestException("Para cobrar con tarjeta en línea primero configura y activa Payphone (Token y Store ID).");
+    }
     const data: any = { settings: { ...current, food } };
 
     const name = str(body?.name, 80);
@@ -367,7 +380,8 @@ export class FoodService {
 
   async listOrders(tenantId: string, query: { scope?: string; status?: string; search?: string }) {
     await this.assertFood(tenantId);
-    const where: any = { tenantId, source: "food" };
+    // Los pedidos que esperan el pago en línea no se muestran en cocina hasta que se pagan.
+    const where: any = { tenantId, source: "food", status: { not: FOOD_AWAITING_PAYMENT } };
     if (query.status && FOOD_STATUSES.includes(query.status)) where.status = query.status;
     else if (query.scope === "active") where.status = { in: ACTIVE_STATUSES };
     else if (query.scope === "history") where.status = { in: ["delivered", "cancelled"] };
@@ -391,15 +405,22 @@ export class FoodService {
 
   async getOrder(tenantId: string, id: string) {
     await this.assertFood(tenantId);
-    const o = await this.prisma.order.findFirst({ where: { id, tenantId, source: "food" }, include: ORDER_INCLUDE });
+    const o = await this.prisma.order.findFirst({ where: { id, tenantId, source: "food", status: { not: FOOD_AWAITING_PAYMENT } }, include: ORDER_INCLUDE });
     if (!o) throw new NotFoundException("Pedido no encontrado");
     return this.serializeOrder(o);
   }
 
   async updateOrder(tenantId: string, id: string, body: any) {
     await this.assertFood(tenantId);
-    const o = await this.prisma.order.findFirst({ where: { id, tenantId, source: "food" }, select: { id: true, paidAt: true } });
+    const o = await this.prisma.order.findFirst({
+      where: { id, tenantId, source: "food", status: { not: FOOD_AWAITING_PAYMENT } },
+      select: { id: true, paidAt: true, paymentMethod: true },
+    });
     if (!o) throw new NotFoundException("Pedido no encontrado");
+    // Un pago en línea confirmado por la pasarela no se puede desmarcar a mano.
+    if (body?.paid === false && o.paidAt && ONLINE_FOOD_PAYMENT_METHODS.includes(String(o.paymentMethod))) {
+      throw new BadRequestException("Este pedido se pagó en línea; no se puede marcar como no pagado.");
+    }
     const data: any = {};
     if (body?.status !== undefined) {
       if (!FOOD_STATUSES.includes(body.status)) throw new BadRequestException("Estado inválido");
@@ -430,7 +451,7 @@ export class FoodService {
 
     const [orders, activeCount, productCount, categoryCount] = await Promise.all([
       this.prisma.order.findMany({
-        where: { tenantId, source: "food", createdAt: { gte: since } },
+        where: { tenantId, source: "food", createdAt: { gte: since }, status: { not: FOOD_AWAITING_PAYMENT } },
         include: { items: { select: { productId: true, quantity: true, total: true, product: { select: { name: true, images: true } } } } },
         orderBy: { createdAt: "desc" },
         take: 3000,
@@ -469,7 +490,7 @@ export class FoodService {
     for (const o of week) byFulfillment[o.fulfillment || "pickup"] = (byFulfillment[o.fulfillment || "pickup"] || 0) + 1;
 
     const recent = await this.prisma.order.findMany({
-      where: { tenantId, source: "food" },
+      where: { tenantId, source: "food", status: { not: FOOD_AWAITING_PAYMENT } },
       include: ORDER_INCLUDE,
       orderBy: { createdAt: "desc" },
       take: 6,
@@ -526,12 +547,14 @@ export class FoodService {
 
     const status = openStatus(settings);
     const { timezone, ...publicSettings } = settings;
+    const payphoneOn = payphoneReady(readTenantPaymentGateway(tenant.settings).providers.payphone);
     return {
       restaurant: {
         name: tenant.name,
         slug: tenant.slug,
         logoUrl: tenant.logoUrl,
         ...publicSettings,
+        paymentMethods: publicSettings.paymentMethods.filter((m) => m !== "payphone" || payphoneOn),
         isOpen: status.isOpen,
         statusLabel: status.label,
         canOrder: settings.acceptingOrders && (status.isOpen || settings.ordersWhenClosed),
@@ -565,6 +588,11 @@ export class FoodService {
 
     const paymentMethod = String(body?.paymentMethod || "") as PaymentMethod;
     if (!settings.paymentMethods.includes(paymentMethod)) throw new BadRequestException("Elige un método de pago");
+    const payOnline = ONLINE_FOOD_PAYMENT_METHODS.includes(paymentMethod);
+    const payphone = readTenantPaymentGateway(tenant.settings).providers.payphone;
+    if (payOnline && !payphoneReady(payphone)) {
+      throw new BadRequestException("El pago con tarjeta en línea no está disponible ahora. Elige otro método.");
+    }
 
     const itemsRaw = Array.isArray(body?.items) ? body.items : [];
     if (!itemsRaw.length || itemsRaw.length > 50) throw new BadRequestException("Tu pedido está vacío");
@@ -620,7 +648,8 @@ export class FoodService {
           tenantId: tenant.id,
           source: "food",
           orderNumber: (last._max.orderNumber ?? 0) + 1,
-          status: "pending",
+          // Pago en línea: el pedido llega a cocina cuando Payphone confirma el cobro.
+          status: payOnline ? FOOD_AWAITING_PAYMENT : "pending",
           fulfillment,
           deliveryAddress: fulfillment === "delivery" ? address : fulfillment === "dine_in" && table ? `Mesa ${table}` : null,
           deliveryFee,
@@ -643,6 +672,54 @@ export class FoodService {
         },
       });
     });
+
+    if (payOnline) {
+      // clientTransactionId de Payphone (máx. 50) = id del pedido.
+      await this.prisma.order.update({ where: { id: order.id }, data: { paymentReference: order.id } });
+      return {
+        id: order.id,
+        number: order.orderNumber,
+        total,
+        whatsappUrl: null,
+        payment: {
+          provider: "payphone",
+          clientTransactionId: order.id,
+          amount: Math.round(total * 100),
+          currency: "USD",
+          reference: `Pedido #${order.orderNumber} · ${tenant.name}`.slice(0, 100),
+          // La Cajita de Payphone se inicializa en el navegador con el token (así funciona la integración).
+          token: payphone.token,
+          storeId: payphone.storeId,
+        },
+      };
+    }
+
+    return this.announceOrder(tenant, settings, order.id);
+  }
+
+  /** Avisa al restaurante (push) y arma el mensaje de WhatsApp de un pedido que ya va a cocina. */
+  private async announceOrder(tenant: { id: string; name: string }, settings: FoodSettings, orderId: string) {
+    const order = await this.prisma.order.findUniqueOrThrow({
+      where: { id: orderId },
+      include: { items: { include: { product: { select: { name: true } } } } },
+    });
+    const fulfillment = (order.fulfillment || "pickup") as Fulfillment;
+    const paymentMethod = (order.paymentMethod || "cash") as PaymentMethod;
+    const total = Number(order.totalAmount);
+    const deliveryFee = Number(order.deliveryFee || 0);
+    const subtotal = money(total - deliveryFee);
+    const customerName = order.customerName || "";
+    const customerPhone = order.customerPhone || "";
+    const notes = order.notes || "";
+    const address = fulfillment === "delivery" ? order.deliveryAddress || "" : "";
+    const tableLabel = fulfillment === "dine_in" && order.deliveryAddress ? order.deliveryAddress : "";
+    const lines = order.items.map((i: any) => ({
+      name: i.product?.name || "Plato",
+      quantity: i.quantity,
+      total: Number(i.total),
+      options: (Array.isArray(i.options) ? i.options : []) as Array<{ name: string; price: number }>,
+      notes: i.notes || "",
+    }));
 
     const sym = settings.currencySymbol;
     const fmt = (n: number) => `${sym}${n.toFixed(2)}`;
@@ -667,8 +744,8 @@ export class FoodService {
       `*Total: ${fmt(total)}*`,
       "",
       `👤 ${customerName} · ${customerPhone}`,
-      `🛵 ${FULFILLMENT_LABELS[fulfillment]}${fulfillment === "delivery" ? `: ${address}` : fulfillment === "dine_in" && table ? ` · Mesa ${table}` : ""}`,
-      `💳 ${PAYMENT_LABELS[paymentMethod]}`,
+      `🛵 ${FULFILLMENT_LABELS[fulfillment]}${fulfillment === "delivery" ? `: ${address}` : tableLabel ? ` · ${tableLabel}` : ""}`,
+      `💳 ${PAYMENT_LABELS[paymentMethod]}${order.paidAt ? " · PAGADO" : ""}`,
       ...(notes ? [`📝 ${notes}`] : []),
     ].join("\n");
 
@@ -678,6 +755,56 @@ export class FoodService {
       total,
       whatsappUrl: settings.whatsapp ? `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(message)}` : null,
     };
+  }
+
+  /**
+   * Confirma con Payphone el pago en línea de un pedido del menú (obligatorio: Payphone
+   * revierte el cobro si no se confirma en 5 minutos) y lo pasa a cocina.
+   */
+  async confirmPublicPayphone(slug: string, body: any) {
+    const { tenant, settings } = await this.publicTenant(slug);
+    const txId = Number(body?.id);
+    const clientTxId = str(body?.clientTransactionId, 50);
+    if (!txId || !clientTxId) throw new BadRequestException("Faltan datos del pago");
+
+    const order = await this.prisma.order.findFirst({
+      where: { id: clientTxId, tenantId: tenant.id, source: "food", paymentMethod: "payphone" },
+    });
+    if (!order) throw new NotFoundException("Pedido no encontrado");
+    if (order.paidAt) {
+      return { ...(await this.announceSummary(tenant, settings, order.id)), alreadyPaid: true };
+    }
+
+    const payphone = readTenantPaymentGateway(tenant.settings).providers.payphone;
+    // Aunque el restaurante haya desactivado Payphone después, un cobro hecho se confirma.
+    if (!payphone.token) throw new BadRequestException("El pago en línea no está configurado");
+
+    const confirmed = await this.payphone.confirmBox(payphone.token, txId, clientTxId, Math.round(Number(order.totalAmount) * 100));
+
+    const paidData = { paidAt: new Date(), paymentReference: confirmed.transactionId };
+    let claimed = await this.prisma.order.updateMany({
+      where: { id: order.id, status: FOOD_AWAITING_PAYMENT, paidAt: null },
+      data: { ...paidData, status: "pending" },
+    });
+    if (claimed.count === 0) {
+      // Se venció mientras pagaba: el dinero ya se cobró, así que el pedido se recupera.
+      const note = "Pago en línea recibido después del vencimiento: confirma con el cliente.";
+      claimed = await this.prisma.order.updateMany({
+        where: { id: order.id, status: "cancelled", paidAt: null },
+        data: { ...paidData, status: "pending", notes: order.notes ? `${order.notes}\n${note}` : note },
+      });
+    }
+    if (claimed.count === 0) {
+      // Otra petición lo confirmó en paralelo.
+      return { ...(await this.announceSummary(tenant, settings, order.id)), alreadyPaid: true };
+    }
+    return this.announceOrder(tenant, settings, order.id);
+  }
+
+  /** Resumen de un pedido ya anunciado (sin volver a mandar la notificación). */
+  private async announceSummary(tenant: { id: string }, settings: FoodSettings, orderId: string) {
+    const o = await this.prisma.order.findFirstOrThrow({ where: { id: orderId, tenantId: tenant.id } });
+    return { id: o.id, number: o.orderNumber, total: Number(o.totalAmount), whatsappUrl: null as string | null };
   }
 
   /** Seguimiento público del pedido (el id es un UUID imposible de adivinar). */

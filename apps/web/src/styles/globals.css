@@ -11,7 +11,7 @@
     --border: 226 232 240;
     --ring: 59 130 246;
 
-    /* Global Brand Colors for Build Iceberg Agency */
+    /* Global Brand Colors for Klibix */
     --color-primary-50: #f4f3f9;
     --color-primary-100: #e8e6f1;
     --color-primary-200: #d5cfdf;
@@ -347,4 +347,145 @@
     animation: none;
   }
   .reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* Palabra que rota en el hero de la landing: 3 palabras + la primera repetida al final (bucle sin salto). */
+@keyframes wordRotate3 {
+  0%, 27% { transform: translateY(0); }
+  33%, 60% { transform: translateY(-25%); }
+  66%, 93% { transform: translateY(-50%); }
+  100% { transform: translateY(-75%); }
+}
+.word-rotate-3 { animation: wordRotate3 7.5s cubic-bezier(0.7, 0, 0.3, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .word-rotate-3 { animation: none; }
+}
+
+/* Notificaciones del hero: aparecen de una en una (2 tarjetas, 4 s cada una). */
+@keyframes notifCycle {
+  0% { opacity: 0; transform: translateY(28px) scale(0.92); filter: blur(6px); }
+  6% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  9% { transform: translateY(0) scale(1.02); }
+  12% { transform: translateY(0) scale(1); }
+  44% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  50% { opacity: 0; transform: translateY(-18px) scale(0.96); filter: blur(6px); }
+  100% { opacity: 0; transform: translateY(-18px) scale(0.96); filter: blur(6px); }
+}
+@keyframes notifProgress {
+  0% { transform: scaleX(0); }
+  44% { transform: scaleX(1); }
+  100% { transform: scaleX(1); }
+}
+.notif-cycle { opacity: 0; animation: notifCycle 8s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+.notif-cycle .notif-progress { transform-origin: left; animation: notifProgress 8s linear infinite both; }
+.notif-delay-1, .notif-delay-1 .notif-progress { animation-delay: 4s; }
+@media (prefers-reduced-motion: reduce) {
+  .notif-cycle { animation: none; opacity: 1; }
+  .notif-cycle .notif-progress { animation: none; }
+  .notif-delay-1 { display: none; }
+}
+
+/* ===== Bloque "Todo en un solo lugar": animaciones de las tarjetas ===== */
+
+/* Estadísticas: barras que suben, insignia que late y pedido nuevo resaltado. */
+@keyframes barRise {
+  0% { transform: scaleY(0.12); opacity: 0.5; }
+  18%, 86% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0.12); opacity: 0.5; }
+}
+.bar-rise { transform-origin: bottom; animation: barRise 6s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+@keyframes badgePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+  50% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+}
+.badge-pulse { animation: badgePulse 2.4s ease-in-out infinite; }
+@keyframes orderFlash {
+  0% { background-color: rgba(242, 146, 0, 0.2); }
+  30%, 100% { background-color: transparent; }
+}
+.order-flash { animation: orderFlash 6s ease-out infinite; }
+
+/* SEO: se escribe la búsqueda y aparece tu negocio en el primer lugar. */
+@keyframes seoType {
+  0%, 6% { max-width: 0; }
+  36%, 92% { max-width: 24ch; }
+  100% { max-width: 0; }
+}
+.seo-type { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; animation: seoType 7s steps(23, end) infinite; }
+@keyframes caretBlink { 50% { opacity: 0; } }
+.seo-caret { display: inline-block; width: 1px; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: currentColor; animation: caretBlink 0.8s steps(1) infinite; }
+@keyframes seoResult {
+  0%, 40% { opacity: 0; transform: translateY(12px); }
+  48%, 92% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+.seo-result { animation: seoResult 7s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+@keyframes seoBadge {
+  0%, 48% { transform: scale(0); }
+  54% { transform: scale(1.4); }
+  58%, 92% { transform: scale(1); }
+  100% { transform: scale(0); }
+}
+.seo-badge { animation: seoBadge 7s ease-out infinite both; }
+
+/* WhatsApp: llega el pedido, "escribiendo…" y la respuesta con doble check azul. */
+@keyframes waIn {
+  0%, 6% { opacity: 0; transform: translateY(10px) scale(0.94); }
+  12%, 90% { opacity: 1; transform: translateY(0) scale(1); }
+  96%, 100% { opacity: 0; transform: translateY(0) scale(1); }
+}
+@keyframes waTyping {
+  0%, 22% { opacity: 0; transform: scale(0.9); }
+  26%, 44% { opacity: 1; transform: scale(1); }
+  48%, 100% { opacity: 0; transform: scale(0.9); }
+}
+@keyframes waOut {
+  0%, 46% { opacity: 0; transform: translateY(10px) scale(0.94); }
+  52%, 90% { opacity: 1; transform: translateY(0) scale(1); }
+  96%, 100% { opacity: 0; transform: translateY(0) scale(1); }
+}
+@keyframes waTicks { 0%, 62% { color: #94a3b8; } 66%, 100% { color: #0ea5e9; } }
+@keyframes waDot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-3px); opacity: 1; } }
+.wa-in { transform-origin: left bottom; animation: waIn 8s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+.wa-typing { transform-origin: right bottom; animation: waTyping 8s ease-out infinite both; }
+.wa-out { transform-origin: right bottom; animation: waOut 8s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+.wa-ticks { animation: waTicks 8s linear infinite both; }
+.wa-dot { display: inline-block; animation: waDot 1s ease-in-out infinite; }
+.wa-dot:nth-child(2) { animation-delay: 0.15s; }
+.wa-dot:nth-child(3) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-rise, .badge-pulse, .order-flash, .seo-result, .seo-badge, .wa-in, .wa-out, .wa-ticks, .wa-dot { animation: none; opacity: 1; transform: none; }
+  .seo-type { animation: none; max-width: none; }
+  .seo-caret, .wa-typing { display: none; }
+}
+
+/* ===== Bloque "Lista en minutos" ===== */
+@keyframes selectPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 146, 0, 0.55); }
+  50% { box-shadow: 0 0 0 9px rgba(242, 146, 0, 0); }
+}
+.select-pulse { animation: selectPulse 2.2s ease-in-out infinite; }
+@keyframes uploadBar {
+  0% { width: 0; }
+  55%, 88% { width: 100%; opacity: 1; }
+  100% { width: 100%; opacity: 0; }
+}
+.upload-bar { width: 0; animation: uploadBar 4.5s ease-in-out infinite; }
+@keyframes uploadDone {
+  0%, 55% { opacity: 0; }
+  62%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.upload-done { animation: uploadDone 4.5s ease-in-out infinite both; }
+@keyframes salePop {
+  0%, 12% { opacity: 0; transform: translateY(16px) scale(0.92); }
+  20% { opacity: 1; transform: translateY(0) scale(1.03); }
+  24%, 82% { opacity: 1; transform: translateY(0) scale(1); }
+  92%, 100% { opacity: 0; transform: translateY(-8px) scale(0.97); }
+}
+.sale-pop { animation: salePop 5s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+@media (prefers-reduced-motion: reduce) {
+  .select-pulse, .upload-done, .sale-pop { animation: none; opacity: 1; transform: none; }
+  .upload-bar { animation: none; width: 100%; }
 }

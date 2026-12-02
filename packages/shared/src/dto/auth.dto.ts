@@ -37,7 +37,7 @@ export class StartAuthDto {
   @IsEmail()
   email!: string;
 
-  /** Producto que contrata la cuenta nueva: Jeaz Shop (sitios web) o Jeaz Food (menú digital). */
+  /** Producto que contrata la cuenta nueva: Klibix Shop (sitios web) o Klibix Food (menú digital). */
   @IsOptional()
   @IsIn(["shop", "food"])
   product?: "shop" | "food";

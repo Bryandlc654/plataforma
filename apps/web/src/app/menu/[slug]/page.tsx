@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Bricolage_Grotesque, Nunito, Playfair_Display } from "next/font/google";
+import { Anton, Bricolage_Grotesque, Nunito, Permanent_Marker, Playfair_Display, Poppins } from "next/font/google";
 import { resolveApiBaseUrl } from "@/lib/api-config";
 import { MenuApp, type PublicMenu } from "./menu-app";
 
-// Tipografías de las plantillas (Urbano/Galería, Bistró y Café).
+// Tipografías de las plantillas (Urbano/Galería, Bistró, Café y Smash).
 const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: ["500", "700", "800"], variable: "--font-bricolage" });
 const playfair = Playfair_Display({ subsets: ["latin"], weight: ["500", "600", "700"], style: ["normal", "italic"], variable: "--font-playfair" });
 const nunito = Nunito({ subsets: ["latin"], weight: ["400", "600", "700", "800"], variable: "--font-nunito" });
+// Plantilla Smash: titulares gruesos, acentos a mano y texto redondo.
+const anton = Anton({ subsets: ["latin"], weight: "400", variable: "--font-anton" });
+const permanentMarker = Permanent_Marker({ subsets: ["latin"], weight: "400", variable: "--font-marker" });
+const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-poppins" });
 
 async function fetchMenu(slug: string): Promise<PublicMenu | null> {
   const apiBase = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
@@ -40,7 +44,7 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
   const menu = await fetchMenu(slug);
   if (!menu) notFound();
   return (
-    <div className={`${bricolage.variable} ${playfair.variable} ${nunito.variable}`}>
+    <div className={`${bricolage.variable} ${playfair.variable} ${nunito.variable} ${anton.variable} ${permanentMarker.variable} ${poppins.variable}`}>
       <MenuApp slug={slug} initial={menu} />
     </div>
   );

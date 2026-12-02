@@ -18,7 +18,7 @@ interface TenantInfo {
   name: string;
   slug: string;
   subdomain?: string;
-  /** "shop" (Jeaz Shop) o "food" (Jeaz Food). */
+  /** "shop" (Klibix Shop) o "food" (Klibix Food). */
   product?: "shop" | "food";
   isOwner: boolean;
 }

@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
+import { paypalReady, payphoneReady, readTenantPaymentGateway } from "../payments/tenant-payment-gateway";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../prisma/prisma.service";
 import { applyCatalogToContent, isCatalogSection, renderTemplateVariantHtml, renderGenericBlockHtml, genericPageBaseCss, sanitizeTemplateContent, THEMED_TEMPLATE_VARIANTS, getTemplateThemeColors, getTemplateThemeFonts } from "@plataforma/shared";
@@ -387,27 +388,30 @@ export class PublishingService {
         const headerBlock = defaultPage?.blocks?.find((b: any) => b.type === "header");
         const footerBlock = defaultPage?.blocks?.find((b: any) => b.type === "footer");
         const tenantSettings = (site.tenant?.settings as any) || {};
-        const paymentGateway = tenantSettings.paymentGateway || {};
-        const paypalCfg = paymentGateway.providers?.paypal || {};
-        const payphoneCfg = paymentGateway.providers?.payphone || {};
+        const gateway = readTenantPaymentGateway(tenantSettings);
+        const paypalCfg = gateway.providers.paypal;
+        const payphoneCfg = gateway.providers.payphone;
+        const paypalOn = paypalReady(paypalCfg);
+        const payphoneOn = payphoneReady(payphoneCfg);
         const paymentConfig = {
           defaultMethod:
-            paymentGateway.defaultMethod === "paypal"
+            gateway.defaultMethod === "paypal" && paypalOn
               ? "paypal"
-              : paymentGateway.defaultMethod === "payphone"
+              : gateway.defaultMethod === "payphone" && payphoneOn
                 ? "payphone"
                 : "cod",
           currency: "USD",
           paypal: {
-            enabled: paypalCfg.enabled === true && !!paypalCfg.clientId,
-            clientId: String(paypalCfg.clientId || ""),
-            mode: paypalCfg.mode === "live" ? "live" : "sandbox",
+            enabled: paypalOn,
+            clientId: paypalOn ? paypalCfg.clientId : "",
+            mode: paypalCfg.mode,
           },
           payphone: {
-            enabled: payphoneCfg.enabled === true && !!payphoneCfg.token && !!payphoneCfg.storeId,
-            token: String(payphoneCfg.token || ""),
-            storeId: String(payphoneCfg.storeId || ""),
-            mode: payphoneCfg.mode === "live" ? "live" : "sandbox",
+            enabled: payphoneOn,
+            // La Cajita de Payphone se inicializa en el navegador con el token: va al HTML solo si está activa.
+            token: payphoneOn ? payphoneCfg.token : "",
+            storeId: payphoneOn ? payphoneCfg.storeId : "",
+            mode: payphoneCfg.mode,
           },
         };
         const blocks: any[] = [

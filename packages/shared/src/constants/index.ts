@@ -155,7 +155,7 @@ export const DEFAULT_PLANS = [
   },
 ] as const;
 
-/** Planes de Jeaz Food (menú digital). La prueba usa el plan "free" común a ambos productos. */
+/** Planes de Klibix Food (menú digital). La prueba usa el plan "free" común a ambos productos. */
 export const DEFAULT_FOOD_PLANS = [
   {
     name: "Food Básico",

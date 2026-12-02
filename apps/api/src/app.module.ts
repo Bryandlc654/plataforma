@@ -45,6 +45,7 @@ import { BlogModule } from './modules/blog/blog.module';
 import { KnowledgeBaseModule } from "./modules/knowledge-base/knowledge-base.module";
 import { PlatformModule } from "./modules/platform/platform.module";
 import { DomainsModule } from "./modules/domains/domains.module";
+import { PaymentGatewaysModule } from "./common/payments/payment-gateways.module";
 
 import { RedisThrottlerStorage, createRedisFromEnv } from "./common/throttler/redis-throttler.storage";
 import { ClientIpThrottlerGuard } from "./common/throttler/client-ip";
@@ -82,6 +83,7 @@ if (!throttlerRedis && process.env.NODE_ENV === "production") {
       ...(throttlerRedis ? { storage: new RedisThrottlerStorage(throttlerRedis) } : {}),
     }),
     PrismaModule,
+    PaymentGatewaysModule,
     AuthModule,
     UsersModule,
     TenantsModule,

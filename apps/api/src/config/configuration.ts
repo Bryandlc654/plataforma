@@ -32,7 +32,7 @@ export default () => ({
   cors: {
     origin:
       process.env.CORS_ORIGIN ||
-      "https://build.icebergup.com,https://*.icebergup.com",
+      "https://klibix.com,https://*.klibix.com",
   },
 
   smtp: {
@@ -41,7 +41,7 @@ export default () => ({
     secure: process.env.SMTP_SECURE === "true" || process.env.SMTP_PORT === "465",
     user: process.env.SMTP_USER,
     password: process.env.SMTP_PASSWORD,
-    from: process.env.MAIL_FROM || "noreply@icebergup.com",
+    from: process.env.MAIL_FROM || "noreply@klibix.com",
   },
 
   storage: {

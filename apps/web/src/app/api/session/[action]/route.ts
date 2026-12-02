@@ -15,9 +15,18 @@ const COOKIE = "pf_refresh";
 const COOKIE_PATH = "/api/session";
 const REFRESH_MAX_AGE = 7 * 24 * 60 * 60;
 
+/**
+ * IP real del visitante, que la API usa para el límite de intentos del login.
+ * - Vercel reemplaza x-forwarded-for y pone x-real-ip: ambos son confiables.
+ * - En Google Cloud (balanceador HTTPS + Cloud Run) el balanceador AGREGA al final
+ *   "<ip del cliente>, <ip del balanceador>" a lo que mande el navegador, así que el primer
+ *   valor se puede falsificar: la IP real es la penúltima.
+ */
 function clientIp(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for") || "";
-  return (fwd.split(",")[0] || req.headers.get("x-real-ip") || "").trim();
+  const fwd = (req.headers.get("x-forwarded-for") || "").split(",").map((p) => p.trim()).filter(Boolean);
+  if (process.env.VERCEL) return (req.headers.get("x-real-ip") || fwd[0] || "").trim();
+  if (fwd.length >= 2) return fwd[fwd.length - 2];
+  return fwd[0] || "";
 }
 
 function setRefreshCookie(res: NextResponse, token: string) {

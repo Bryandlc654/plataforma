@@ -6,8 +6,8 @@
  * destacados y la forma de mostrar los platos.
  */
 
-import type { CSSProperties, ReactNode, RefObject } from "react";
-import type { FoodProduct, MenuTemplate } from "@/lib/food";
+import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { DAY_LABELS, type FoodProduct, type MenuTemplate } from "@/lib/food";
 import type { PublicMenu } from "./menu-app";
 
 type R = PublicMenu["restaurant"];
@@ -35,6 +35,12 @@ const PALETTES: Record<MenuTemplate, { light: Record<string, string>; dark: Reco
     body: "var(--font-inter), system-ui, sans-serif",
     light: { bg: "#f6f0e6", card: "#fbf7f0", sheet: "#fbf7f0", soft: "#ece3d4", line: "#d9ccb6", ink: "#2a2017", muted: "#7a6a58" },
     dark: { bg: "#17130f", card: "#1f1a15", sheet: "#1f1a15", soft: "#2a231c", line: "#3a3127", ink: "#efe6d8", muted: "#a8998a" },
+  },
+  smash: {
+    font: "var(--font-anton), Impact, sans-serif",
+    body: "var(--font-poppins), system-ui, sans-serif",
+    light: { bg: "#fdf6d0", card: "#fffbe6", sheet: "#fffbe6", soft: "#f3e9b8", line: "#e6d99c", ink: "#0d0d0d", muted: "#5c573f" },
+    dark: { bg: "#0d0d0d", card: "#1c1c1c", sheet: "#161616", soft: "#2a2a2a", line: "#2a2a2a", ink: "#fdf6d0", muted: "#918d78" },
   },
   cafe: {
     font: "var(--font-nunito), system-ui, sans-serif",
@@ -267,6 +273,9 @@ export function CategoryTabs({
   search: string;
   onSearch: (v: string) => void;
 }) {
+  if (template === "smash") {
+    return <SmashTabs categories={categories} active={active} searching={searching} onPick={onPick} tabsRef={tabsRef} search={search} onSearch={onSearch} />;
+  }
   const width = template === "gallery" ? "max-w-[960px]" : "max-w-[720px]";
   const radius = template === "bistro" ? "rounded-none border-x-0 border-t-0 bg-transparent" : "rounded-full";
   const tab = (on: boolean) => {
@@ -311,6 +320,8 @@ export function CategoryTabs({
 
 export function Featured({ template, products, fmt, onSelect }: { template: MenuTemplate; products: FoodProduct[]; fmt: Fmt; onSelect: (p: FoodProduct) => void }) {
   if (!products.length) return null;
+
+  if (template === "smash") return <SmashFeatured products={products} fmt={fmt} onSelect={onSelect} />;
 
   if (template === "bistro") {
     return (
@@ -384,6 +395,7 @@ export function MenuSection({
   fmt: Fmt;
   onSelect: (p: FoodProduct) => void;
 }) {
+  if (template === "smash") return <SmashSection id={id} name={name} products={products} fmt={fmt} onSelect={onSelect} />;
   const pick = (p: FoodProduct) => !p.soldOut && onSelect(p);
   let heading: ReactNode;
   let body: ReactNode;
@@ -516,5 +528,431 @@ export function MenuSection({
 }
 
 export function containerWidth(template: MenuTemplate) {
+  if (template === "smash") return "max-w-[448px]";
   return template === "gallery" ? "max-w-[960px]" : "max-w-[720px]";
+}
+
+/* ------------------------------------------------------------------ */
+/* Plantilla "Smash": comida callejera, letras gruesas, look de app     */
+/* ------------------------------------------------------------------ */
+
+const SMASH_YELLOW = "#f5c542";
+const SMASH_RED = "#e3342f";
+const SMASH_GREEN = "#1c2e28";
+const marker: CSSProperties = { fontFamily: "var(--font-marker), cursive" };
+
+function Icon({ d, className = "h-6 w-6" }: { d: string; className?: string }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+const ICONS = {
+  menu: "M4 6h16M4 12h16M4 18h16",
+  bag: "M6 8h12l-1 12H7L6 8zm3 0V6a3 3 0 016 0v2",
+  home: "M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1v-9z",
+  book: "M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5m0-14.5c2-1.5 5-2 8-1.5V19c-3-.5-6 0-8 1.5m0-14.5v14.5",
+  flame: "M12 3c1 3 4 4.5 4 9a4 4 0 01-8 0c0-2 1-3 1-3s.5 2 2 2c0-3-1-5 1-8z",
+  info: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 110-18 9 9 0 010 18z",
+  pin: "M12 21s-7-6.2-7-12a7 7 0 0114 0c0 5.8-7 12-7 12zm0-9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
+  clock: "M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z",
+  arrow: "M5 12h14m-6-6l6 6-6 6",
+};
+
+/** Barra superior fija: info, logo (o nombre) y carrito. */
+export function SmashTopBar({ r, count, onCart, onInfo }: { r: R; count: number; onCart: () => void; onInfo: () => void }) {
+  return (
+    <div className="sticky top-0 z-40 border-b border-[var(--jf-line)] bg-[color-mix(in_srgb,var(--jf-bg)_94%,transparent)] backdrop-blur-md">
+      <div className="mx-auto flex h-[60px] max-w-[720px] items-center justify-between px-4">
+        <button onClick={onInfo} className="flex h-10 w-10 items-center justify-center text-[var(--jf-ink)]" aria-label="Información del local">
+          <Icon d={ICONS.menu} className="h-7 w-7" />
+        </button>
+        {r.logoUrl ? (
+          <img src={r.logoUrl} alt={r.name} className="h-10 max-w-[160px] object-contain" />
+        ) : (
+          <span className="max-w-[200px] truncate text-[26px] leading-none text-[var(--jf-ink)]" style={marker}>{r.name}</span>
+        )}
+        <button onClick={onCart} className="relative flex h-10 w-10 items-center justify-center text-[var(--jf-ink)]" aria-label="Ver mi pedido">
+          <Icon d={ICONS.bag} className="h-7 w-7" />
+          {count > 0 && (
+            <span className="absolute -right-0.5 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--jf-accent)] px-1 text-[11px] font-bold text-white">{count}</span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Portada en carrusel: los platos destacados (con foto) o la portada del local. */
+function SmashHero({ r, fmt, featured, onSelect, onMenu }: { r: R; fmt: Fmt; featured: FoodProduct[]; onSelect: (p: FoodProduct) => void; onMenu: () => void }) {
+  const slides = featured.filter((p) => p.image && !p.soldOut).slice(0, 4);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (slides.length < 2) return;
+    const t = setInterval(() => setI((x) => (x + 1) % slides.length), 5000);
+    return () => clearInterval(t);
+  }, [slides.length]);
+  const p = slides[i % Math.max(1, slides.length)];
+  const image = p?.image || r.coverUrl;
+
+  return (
+    <section className="relative h-[440px] overflow-hidden bg-[var(--jf-soft)]">
+      {image ? (
+        <img key={image} src={image} alt="" className="jf-fade absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <div className="absolute inset-0" style={{ background: "radial-gradient(120% 90% at 30% 10%, var(--jf-accent), transparent 60%), #111" }} />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/5" />
+      <div className="absolute inset-x-0 bottom-0 mx-auto max-w-[720px] px-5 pb-14">
+        {p ? (
+          <>
+            <p className="text-[15px] lowercase leading-none" style={{ ...marker, color: SMASH_YELLOW }}>{p.tags[0] || "Favorito de la casa"}</p>
+            <h1 className="jf-display mt-2 text-[44px] uppercase leading-[0.95] text-[#fdf6d0]">
+              {p.name} <span className="text-[var(--jf-accent)]">{fmt(p.price)}</span>
+            </h1>
+            {p.description && <p className="mt-2 line-clamp-2 max-w-[460px] text-[14px] text-[#fdf6d0]/80">{p.description}</p>}
+            <button onClick={() => onSelect(p)} className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--jf-accent)] px-5 py-3 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(232,100,30,0.45)]">
+              Pedir ahora <Icon d={ICONS.arrow} className="h-4 w-4" />
+            </button>
+          </>
+        ) : (
+          <>
+            {r.tagline && <p className="text-[15px] lowercase leading-none" style={{ ...marker, color: SMASH_YELLOW }}>{r.tagline}</p>}
+            <h1 className="jf-display mt-2 text-[48px] uppercase leading-[0.95] text-[#fdf6d0]">{r.name}</h1>
+            {r.description && <p className="mt-2 line-clamp-2 max-w-[460px] text-[14px] text-[#fdf6d0]/80">{r.description}</p>}
+            <button onClick={onMenu} className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--jf-accent)] px-5 py-3 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(232,100,30,0.45)]">
+              Ver el menú <Icon d={ICONS.arrow} className="h-4 w-4" />
+            </button>
+          </>
+        )}
+      </div>
+      {slides.length > 1 && (
+        <div className="absolute bottom-10 right-5 flex items-center gap-1.5">
+          {slides.map((s, k) => (
+            <button key={s.id} onClick={() => setI(k)} aria-label={`Ver ${s.name}`} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-[var(--jf-accent)]" : "w-1.5 bg-white/50"}`} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Cintillo diagonal en movimiento. */
+function SmashTicker({ words }: { words: string[] }) {
+  const list = words.filter(Boolean);
+  if (!list.length) return null;
+  const run = Array.from({ length: 6 }).flatMap(() => list);
+  return (
+    <div className="relative z-10 -mt-5 -rotate-2 overflow-hidden bg-[var(--jf-accent)] py-2 shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+      <div className="jf-marquee flex w-max whitespace-nowrap">
+        {[0, 1].map((half) => (
+          <span key={half} className="flex">
+            {run.map((w, k) => (
+              <span key={`${half}-${k}`} className="jf-display px-3 text-[20px] uppercase tracking-wide text-[#0d0d0d]">
+                {w} <span className="pl-3">✦</span>
+              </span>
+            ))}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SmashHeader({
+  r,
+  fmt,
+  featured,
+  categories,
+  onSelect,
+  onInfo,
+  onMenu,
+}: {
+  r: R;
+  fmt: Fmt;
+  featured: FoodProduct[];
+  categories: string[];
+  onSelect: (p: FoodProduct) => void;
+  onInfo: () => void;
+  onMenu: () => void;
+}) {
+  const open = r.isOpen && r.acceptingOrders;
+  const words = r.announcement ? r.announcement.split(/[·|•,]/).map((w) => w.trim()) : [r.name, ...categories.slice(0, 4)];
+  return (
+    <header>
+      <SmashHero r={r} fmt={fmt} featured={featured} onSelect={onSelect} onMenu={onMenu} />
+      <SmashTicker words={words} />
+      <div className="mx-auto mt-6 flex max-w-[720px] items-center justify-between gap-3 px-4 text-[13px]">
+        <span className="flex items-center gap-2 font-semibold text-[var(--jf-ink)]">
+          <span className={`h-2 w-2 rounded-full ${open ? "bg-emerald-500" : "bg-[#e3342f]"}`} />
+          {r.acceptingOrders ? r.statusLabel : "Pedidos en pausa"}
+        </span>
+        {r.address && (
+          <button onClick={onInfo} className="flex min-w-0 items-center gap-1 text-[var(--jf-muted)]">
+            <Icon d={ICONS.pin} className="h-4 w-4 flex-shrink-0" />
+            <span className="truncate">{r.address}</span>
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/** Tarjetas de colores, como "promos de la semana". */
+function SmashFeatured({ products, fmt, onSelect }: { products: FoodProduct[]; fmt: Fmt; onSelect: (p: FoodProduct) => void }) {
+  const colors = [
+    { bg: SMASH_RED, ink: "#ffffff" },
+    { bg: "var(--jf-accent)", ink: "#ffffff" },
+    { bg: SMASH_YELLOW, ink: "#0d0d0d" },
+    { bg: SMASH_GREEN, ink: "#fdf6d0" },
+  ];
+  return (
+    <section id="jf-featured" className="scroll-mt-24 pt-6">
+      <div className="flex items-end justify-between">
+        <h2 className="jf-display pt-1 text-[30px] uppercase leading-[1.1]">Los favoritos</h2>
+        <span className="-rotate-3 text-[13px] lowercase" style={{ ...marker, color: SMASH_YELLOW }}>imperdibles</span>
+      </div>
+      <div className="jf-noscroll -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1">
+        {products.map((p, k) => {
+          const c = colors[k % colors.length];
+          return (
+            <button
+              key={p.id}
+              onClick={() => !p.soldOut && onSelect(p)}
+              className="flex h-[132px] w-[150px] flex-shrink-0 flex-col justify-between rounded-2xl p-3.5 text-left shadow-[0_8px_20px_rgba(0,0,0,0.35)] transition-transform hover:-translate-y-0.5"
+              style={{ background: c.bg, color: c.ink }}
+            >
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] opacity-80">{p.tags[0] || "Favorito"}</span>
+              <span className="jf-display line-clamp-2 pt-1 text-[24px] uppercase leading-[1.05]">{p.name}</span>
+              <span className="text-[13px] font-semibold opacity-90">{fmt(p.price)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function SmashTabs({
+  categories,
+  active,
+  searching,
+  onPick,
+  tabsRef,
+  search,
+  onSearch,
+}: {
+  categories: Array<{ id: string; name: string }>;
+  active: string;
+  searching: boolean;
+  onPick: (id: string) => void;
+  tabsRef: RefObject<HTMLDivElement | null>;
+  search: string;
+  onSearch: (v: string) => void;
+}) {
+  return (
+    <nav className="sticky top-[60px] z-30 mt-6 bg-[color-mix(in_srgb,var(--jf-bg)_94%,transparent)] backdrop-blur-md">
+      <div className="mx-auto max-w-[720px] px-4 pt-3">
+        <label className="relative block">
+          <span className="sr-only">Buscar en el menú</span>
+          <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--jf-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeWidth={2} d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" />
+          </svg>
+          <input
+            value={search}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder="¿Qué se te antoja hoy?"
+            className="h-11 w-full rounded-xl border border-[var(--jf-line)] bg-[var(--jf-card)] pl-10 pr-4 text-[15px] text-[var(--jf-ink)] placeholder:text-[var(--jf-muted)] focus:border-[var(--jf-accent)] focus:outline-none"
+          />
+        </label>
+        <div ref={tabsRef} className="jf-noscroll -mx-4 flex gap-2 overflow-x-auto px-4 py-3">
+          {categories.map((c) => {
+            const on = active === c.id && !searching;
+            return (
+              <button
+                key={c.id}
+                data-cat={c.id}
+                onClick={() => onPick(c.id)}
+                className={`whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold transition-colors ${
+                  on
+                    ? "bg-[var(--jf-accent)] text-white shadow-[0_6px_18px_rgba(232,100,30,0.4)]"
+                    : "border border-[var(--jf-line)] bg-[var(--jf-card)] text-[var(--jf-ink)]/75 hover:text-[var(--jf-ink)]"
+                }`}
+              >
+                {c.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+function SmashSection({ id, name, products, fmt, onSelect }: { id: string; name: string; products: FoodProduct[]; fmt: Fmt; onSelect: (p: FoodProduct) => void }) {
+  return (
+    <section id={`sec-${id}`} className="scroll-mt-44 pt-8">
+      <div className="flex items-end justify-between">
+        <h2 className="jf-display pt-1 text-[32px] uppercase leading-[1.1]">{name}</h2>
+        <span className="text-[13px] font-semibold text-[var(--jf-muted)]">
+          {products.length} {products.length === 1 ? "producto" : "productos"}
+        </span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {products.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => !p.soldOut && onSelect(p)}
+            disabled={p.soldOut}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-[var(--jf-line)] bg-[var(--jf-card)] text-left disabled:cursor-not-allowed disabled:opacity-55"
+          >
+            <div className="relative overflow-hidden bg-[var(--jf-soft)]">
+              {p.image ? (
+                <img src={p.image} alt="" className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" loading="lazy" />
+              ) : (
+                <Initial p={p} className="aspect-square w-full text-[56px]" />
+              )}
+              {(p.tags[0] || p.soldOut) && (
+                <span className="absolute left-2 top-2 -rotate-3 rounded-sm bg-[#fdf6d0] px-2 py-0.5 text-[10px] font-bold text-[#0d0d0d] shadow">
+                  {p.soldOut ? "Agotado" : p.tags[0]}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-1 flex-col p-3">
+              <p className="jf-display line-clamp-2 pt-0.5 text-[19px] uppercase leading-[1.15]">{p.name}</p>
+              {p.description && <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-[var(--jf-muted)]">{p.description}</p>}
+              <div className="mt-auto flex items-center justify-between pt-3">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="jf-display text-[22px] text-[var(--jf-accent)]">{fmt(p.price)}</span>
+                  {p.comparePrice ? <span className="text-[11px] text-[var(--jf-muted)] line-through">{fmt(p.comparePrice)}</span> : null}
+                </span>
+                {!p.soldOut && <Plus className="h-9 w-9 text-[22px] shadow-[0_6px_16px_rgba(232,100,30,0.45)]" />}
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Agrupa días seguidos con el mismo horario: "Lunes a jueves · 13:00 – 23:00". */
+function hoursRows(r: R): Array<{ days: string; time: string }> {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const rows: Array<{ from: number; to: number; time: string }> = [];
+  for (const d of order) {
+    const h = r.hours?.[d];
+    const time = h?.open ? `${h.from} – ${h.to}` : "Cerrado";
+    const last = rows[rows.length - 1];
+    if (last && last.time === time) last.to = d;
+    else rows.push({ from: d, to: d, time });
+  }
+  return rows.map((x) => ({
+    days: x.from === x.to ? DAY_LABELS[x.from] : `${DAY_LABELS[x.from]} a ${DAY_LABELS[x.to].toLowerCase()}`,
+    time: x.time,
+  }));
+}
+
+export function SmashFooter({ r }: { r: R }) {
+  const ig = r.instagram ? r.instagram.replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/.*$/, "") : "";
+  return (
+    <footer className="mt-14 space-y-4 pb-6">
+      {(r.description || r.tagline) && (
+        <div className="flex items-center gap-4 rounded-2xl p-5" style={{ background: SMASH_GREEN }}>
+          <span className="flex h-20 w-20 flex-shrink-0 -rotate-6 items-center justify-center rounded-full border-2 border-dashed border-[#fdf6d0]/60 text-center text-[13px] leading-tight text-[#fdf6d0]" style={marker}>
+            puro<br />sabor
+          </span>
+          <div className="min-w-0 text-[#fdf6d0]">
+            <p className="jf-display text-[24px] uppercase leading-none">{r.tagline || r.name}</p>
+            {r.description && <p className="mt-1.5 text-[13px] leading-snug text-[#fdf6d0]/80">{r.description}</p>}
+          </div>
+        </div>
+      )}
+      <div className="space-y-3 rounded-2xl border border-[var(--jf-line)] bg-[var(--jf-card)] p-5 text-[14px]">
+        {r.address && (
+          <a href={r.mapsUrl || undefined} target="_blank" rel="noreferrer" className="flex items-start gap-3">
+            <Icon d={ICONS.pin} className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--jf-accent)]" />
+            <span>{r.address}</span>
+          </a>
+        )}
+        {hoursRows(r).map((h) => (
+          <div key={h.days} className="flex items-center gap-3">
+            <Icon d={ICONS.clock} className="h-5 w-5 flex-shrink-0 text-[var(--jf-accent)]" />
+            <span className="flex-1">{h.days}</span>
+            <span className="font-bold tabular-nums">{h.time}</span>
+          </div>
+        ))}
+        {(r.whatsapp || ig) && (
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            {r.whatsapp ? (
+              <a href={`https://wa.me/${r.whatsapp}`} target="_blank" rel="noreferrer" className={`flex h-11 items-center justify-center rounded-xl bg-[#25D366] text-[14px] font-bold text-[#0b2e17] ${ig ? "" : "col-span-2"}`}>
+                WhatsApp
+              </a>
+            ) : null}
+            {ig ? (
+              <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer" className={`flex h-11 items-center justify-center truncate rounded-xl bg-[#fdf6d0] px-2 text-[14px] font-bold text-[#0d0d0d] ${r.whatsapp ? "" : "col-span-2"}`}>
+                @{ig}
+              </a>
+            ) : null}
+          </div>
+        )}
+      </div>
+      <div className="pt-6 text-center">
+        {r.logoUrl ? (
+          <img src={r.logoUrl} alt="" className="mx-auto h-14 max-w-[160px] object-contain opacity-60 grayscale" />
+        ) : (
+          <p className="text-[34px] text-[var(--jf-muted)]" style={marker}>{r.name}</p>
+        )}
+        <p className="mt-2 text-[12px] text-[var(--jf-muted)]">{r.name} © {new Date().getFullYear()} · Menú digital con Klibix Food</p>
+      </div>
+    </footer>
+  );
+}
+
+/** Barra inferior tipo app, con el carrito al centro. */
+export function SmashBottomNav({
+  count,
+  total,
+  onHome,
+  onMenu,
+  onFeatured,
+  onInfo,
+  onCart,
+  hasFeatured,
+}: {
+  count: number;
+  total: string;
+  onHome: () => void;
+  onMenu: () => void;
+  onFeatured: () => void;
+  onInfo: () => void;
+  onCart: () => void;
+  hasFeatured: boolean;
+}) {
+  const item = (label: string, icon: string, onClick: () => void, active = false) => (
+    <button onClick={onClick} className={`flex w-16 flex-col items-center gap-0.5 text-[11px] font-semibold ${active ? "text-[var(--jf-accent)]" : "text-[var(--jf-muted)]"}`}>
+      <Icon d={icon} className="h-[22px] w-[22px]" />
+      {label}
+    </button>
+  );
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--jf-line)] bg-[color-mix(in_srgb,var(--jf-bg)_94%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+      <div className="mx-auto flex h-[68px] max-w-[480px] items-center justify-around px-2">
+        {item("Inicio", ICONS.home, onHome, true)}
+        {item("Menú", ICONS.book, onMenu)}
+        <button onClick={onCart} className="relative -mt-8 flex flex-col items-center gap-1" aria-label={count ? `Ver mi pedido: ${count} productos, ${total}` : "Ver mi pedido"}>
+          <span className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[var(--jf-accent)] text-white shadow-[0_10px_26px_rgba(232,100,30,0.55)] ring-4 ring-[var(--jf-bg)]">
+            <Icon d={ICONS.bag} className="h-7 w-7" />
+          </span>
+          {count > 0 && (
+            <span className="absolute right-0 top-0 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#fdf6d0] px-1 text-[12px] font-extrabold text-[#0d0d0d]">{count}</span>
+          )}
+          <span className="text-[11px] font-bold text-[var(--jf-accent)]">{count ? total : "Pedido"}</span>
+        </button>
+        {hasFeatured ? item("Favoritos", ICONS.flame, onFeatured) : item("Buscar", ICONS.book, onMenu)}
+        {item("Info", ICONS.info, onInfo)}
+      </div>
+    </nav>
+  );
 }

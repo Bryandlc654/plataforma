@@ -154,7 +154,7 @@ export class SeedService implements OnModuleInit {
     this.logger.log(`Seeded ${DEFAULT_PLANS.length} plans`);
   }
 
-  /** Planes de Jeaz Food: se crean una vez, si aún no existe ninguno de ese producto. */
+  /** Planes de Klibix Food: se crean una vez, si aún no existe ninguno de ese producto. */
   private async seedFoodPlans() {
     const existing = await this.prisma.plan.count({ where: { product: "food" } });
     if (existing > 0) return;
@@ -170,7 +170,7 @@ export class SeedService implements OnModuleInit {
       })) as any,
       skipDuplicates: true,
     });
-    this.logger.log(`Seeded ${DEFAULT_FOOD_PLANS.length} Jeaz Food plans`);
+    this.logger.log(`Seeded ${DEFAULT_FOOD_PLANS.length} Klibix Food plans`);
   }
 
   async seedEcommerceTemplate() {

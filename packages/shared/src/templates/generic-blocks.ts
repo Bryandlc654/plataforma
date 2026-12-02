@@ -631,7 +631,7 @@ ${lt.description ? `<p style="font-size:.95rem;color:${descColor};line-height:1.
 ${socialsHtml ? `<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;margin-bottom:2.5rem">${socialsHtml}</div>` : ""}
 ${linksHtml ? `<div style="display:flex;flex-direction:column;gap:.875rem">${linksHtml}</div>` : ""}
 <div style="margin-top:3.5rem;text-align:center">
-<a href="https://icebergup.com" target="_blank" rel="noopener noreferrer" style="font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:${isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)"};transition:color .3s" onmouseover="this.style.color='${isDark ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.5)"}'" onmouseout="this.style.color='${isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)"}'">Hecho por Iceberg Agency</a>
+<a href="https://klibix.com" target="_blank" rel="noopener noreferrer" style="font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:${isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)"};transition:color .3s" onmouseover="this.style.color='${isDark ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.5)"}'" onmouseout="this.style.color='${isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)"}'">Hecho con Klibix</a>
 </div>
 </div>
 ${relativeClose}

@@ -71,7 +71,7 @@ function fixedLinks(html, content) {
     const label = norm(m[2]).slice(0, 30) || "(ícono)";
     if (/^(mailto:|tel:|https:\/\/wa\.me)/i.test(href)) continue; // se arman con teléfono/correo editables
     if (/^(\/demo\/?|https:\/\/api\.x\/p\/demo\/?)$/.test(href)) continue; // inicio del sitio
-    if (/\/dejar-opinion$/.test(href) || /icebergup\.com/.test(href)) continue; // rutas del sistema
+    if (/\/dejar-opinion$/.test(href) || /klibix.com/.test(href)) continue; // rutas del sistema
     const raw = href.replace(/^\/demo(?=\/)/, "");
     if (values.has(href) || values.has(raw)) continue;
     out.push(`${label} → ${href || "(vacío)"}`);

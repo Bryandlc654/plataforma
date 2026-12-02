@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { resolveApiBaseUrl } from "@/lib/api-config";
 
-const PLATFORM_HOSTNAMES = ["localhost", "build.icebergup.com", "127.0.0.1"];
+const PLATFORM_HOSTNAMES = ["localhost", "klibix.com", "127.0.0.1"];
 
 // Sufijos de hosts donde vive la propia app de la plataforma (no son dominios
 // de sitios de clientes).
-const PLATFORM_HOST_SUFFIXES = [".icebergup.com", ".vercel.app", ".onrender.com"];
+const PLATFORM_HOST_SUFFIXES = [".klibix.com", ".run.app", ".vercel.app", ".onrender.com"];
 
 // Subdominios reales de sitios (negocio.plataforma.com). Solo se activan si se define el dominio base.
 const SITE_BASE_DOMAIN = (process.env.NEXT_PUBLIC_SITE_BASE_DOMAIN || "").trim().toLowerCase().replace(/^\.+|\.+$/g, "");

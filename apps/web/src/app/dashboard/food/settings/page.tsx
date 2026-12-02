@@ -21,6 +21,102 @@ interface Data {
   logoUrl: string | null;
   settings: FoodSettings;
   status: { isOpen: boolean; label: string };
+  onlinePayments?: { payphone: boolean };
+}
+
+/**
+ * Credenciales de Payphone del restaurante (el dinero va a SU cuenta de Payphone).
+ * Usa la misma configuración de pagos del negocio que la tienda (/payments/config).
+ */
+function PayphoneSettings({ slug, onReadyChange }: { slug: string; onReadyChange: (ready: boolean) => void }) {
+  const [cfg, setCfg] = useState<any>(null);
+  const [form, setForm] = useState({ enabled: false, mode: "sandbox", token: "", storeId: "" });
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = async () => {
+    try {
+      const c = unwrap<any>(await api.get("/payments/config"));
+      setCfg(c);
+      const ph = c?.providers?.payphone || {};
+      setForm({ enabled: !!ph.enabled, mode: ph.mode || "sandbox", token: ph.token || "", storeId: ph.storeId || "" });
+      onReadyChange(!!ph.enabled && !!ph.hasToken && !!ph.storeId);
+    } catch {
+      setCfg(false);
+    }
+  };
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (cfg === null) return <div className="h-24 animate-pulse rounded-lg bg-[#f1f1f1]" />;
+  if (cfg === false) return null;
+  const canEdit = cfg.canEdit !== false;
+  const responseUrl = menuUrl(slug);
+
+  const save = async () => {
+    setSaving(true);
+    setNote(null);
+    try {
+      const pp = cfg?.providers?.paypal || {};
+      await api.put("/payments/config", {
+        defaultMethod: cfg?.defaultMethod || "cod",
+        providers: {
+          paypal: { enabled: !!pp.enabled, mode: pp.mode || "sandbox", clientId: pp.clientId || "" },
+          payphone: { enabled: form.enabled, mode: form.mode, token: form.token.trim(), storeId: form.storeId.trim() },
+        },
+      });
+      await load();
+      setNote({ ok: true, text: "Payphone guardado." });
+    } catch (err: any) {
+      setNote({ ok: false, text: err.response?.data?.message || "No se pudo guardar Payphone." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border border-[#e3e3e3] p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-semibold text-[#303030]">Cobro con tarjeta en línea (Payphone)</p>
+          <p className="mt-0.5 text-[12px] text-[#616161]">El cliente paga al hacer el pedido y el dinero entra a tu cuenta de Payphone. El pedido llega a cocina cuando el pago se confirma.</p>
+        </div>
+        <label className="flex items-center gap-2 whitespace-nowrap text-[13px] text-[#303030]">
+          <input type="checkbox" className="h-4 w-4 accent-[#303030]" disabled={!canEdit} checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+          Activar
+        </label>
+      </div>
+      {form.enabled && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label">Modo</label>
+            <select className="input-field" disabled={!canEdit} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
+              <option value="sandbox">Pruebas</option>
+              <option value="live">Producción</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Store ID</label>
+            <input className="input-field" disabled={!canEdit} value={form.storeId} onChange={(e) => setForm({ ...form, storeId: e.target.value })} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="label">Token (aplicación WEB)</label>
+            <input className="input-field font-mono" disabled={!canEdit} value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} placeholder={!canEdit ? "•••••••• (solo el dueño lo ve)" : "Token de la aplicación WEB de Payphone"} />
+          </div>
+          <div className="sm:col-span-2 rounded-lg bg-[#f7f7f7] p-3 text-[12px] text-[#616161]">
+            En Payphone Developer, en tu aplicación <strong>WEB</strong>, configura el dominio y esta <strong>URL de respuesta</strong>:
+            <code className="mt-1 block break-all rounded bg-white px-2 py-1 text-[#303030]">{responseUrl}</code>
+            El token queda visible en el navegador de tus clientes (así funciona la Cajita de Payphone): usa siempre el de una aplicación WEB restringida a tu dominio.
+          </div>
+        </div>
+      )}
+      {note && <p className={`text-[12px] ${note.ok ? "text-[#0c5132]" : "text-[#8e0b21]"}`}>{note.text}</p>}
+      {canEdit ? (
+        <button type="button" onClick={save} disabled={saving} className="btn-secondary text-[13px] disabled:opacity-60">{saving ? "Guardando..." : "Guardar Payphone"}</button>
+      ) : (
+        <p className="text-[12px] text-[#8a8a8a]">Solo el dueño del negocio puede cambiar las credenciales de pago.</p>
+      )}
+    </div>
+  );
 }
 
 /** Boceto de cada plantilla para elegir de un vistazo. */
@@ -105,6 +201,32 @@ function TemplateSketch({ id, accent, dark }: { id: MenuTemplate; accent: string
           </div>
         </div>
       )}
+      {id === "smash" && (
+        <div className="relative h-full" style={{ background: dark ? "#0d0d0d" : "#fdf6d0" }}>
+          <div className="relative h-[58px]" style={{ background: `linear-gradient(160deg, #3a2a1c, #0d0d0d)` }}>
+            <span className="absolute bottom-2 left-2 block h-2 w-14 rounded-sm" style={{ background: "#fdf6d0" }} />
+            <span className="absolute bottom-2 left-[66px] block h-2 w-6 rounded-sm" style={{ background: accent }} />
+          </div>
+          <div className="-mt-1 -rotate-2 py-[3px]" style={{ background: accent }}>
+            <span className="mx-2 block h-1 rounded-full bg-black/70" />
+          </div>
+          <div className="mt-1.5 flex gap-1 px-2">
+            {["#e3342f", accent, "#f5c542"].map((c) => <span key={c} className="h-5 w-8 rounded" style={{ background: c }} />)}
+          </div>
+          <div className="mt-1.5 grid grid-cols-2 gap-1 px-2">
+            {[0, 1].map((i) => (
+              <div key={i} className="rounded" style={{ background: dark ? "#1c1c1c" : "#fffbe6", border: `1px solid ${dark ? "#2a2a2a" : "#e6d99c"}` }}>
+                <span className="block h-5 rounded-t" style={{ background: "#3a2a1c" }} />
+                <div className="flex items-center justify-between p-1">
+                  <span className="block h-1.5 w-6 rounded-sm" style={{ background: accent }} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: accent }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <span className="absolute bottom-1 left-1/2 h-4 w-4 -translate-x-1/2 rounded-full" style={{ background: accent }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -139,6 +261,7 @@ export default function FoodSettingsPage() {
   const [initial, setInitial] = useState("");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+  const [payphoneReady, setPayphoneReady] = useState(false);
   const [picker, setPicker] = useState<"logo" | "cover" | null>(null);
   const [qr, setQr] = useState("");
   const [table, setTable] = useState("");
@@ -373,12 +496,17 @@ export default function FoodSettingsPage() {
         {noFulfillment && <p className="text-[12px] text-[#8e0b21]">Activa al menos una forma de entrega o nadie podrá pedir.</p>}
       </Section>
 
-      <Section title="Pagos" description="Los pedidos se pagan al recibir o por transferencia; tú confirmas el pago en el panel.">
+      <Section title="Pagos" description="Cobra en línea con tarjeta (Payphone) o al recibir / por transferencia; estos últimos los confirmas tú en el panel.">
         <div className="grid gap-2 sm:grid-cols-2">
-          {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((m) => (
-            <Check key={m} on={s.paymentMethods.includes(m)} onChange={() => togglePayment(m)} label={PAYMENT_LABELS[m]} />
-          ))}
+          {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((m) =>
+            m === "payphone" && !payphoneReady && !s.paymentMethods.includes(m) ? (
+              <Check key={m} on={false} onChange={() => setMsg({ type: "error", text: "Primero configura y activa Payphone (abajo) para cobrar con tarjeta en línea." })} label={PAYMENT_LABELS[m]} hint="Requiere configurar Payphone" />
+            ) : (
+              <Check key={m} on={s.paymentMethods.includes(m)} onChange={() => togglePayment(m)} label={PAYMENT_LABELS[m]} />
+            )
+          )}
         </div>
+        <PayphoneSettings slug={data.slug} onReadyChange={setPayphoneReady} />
         {(s.paymentMethods.includes("transfer") || s.paymentMethods.includes("deuna")) && (
           <div>
             <label className="label">Datos para transferir</label>

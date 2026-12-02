@@ -9,15 +9,26 @@ const allDay = () => {
   return s;
 };
 
-function makePrisma(settings = allDay(), products: any[] = []) {
+function makePrisma(settings = allDay(), products: any[] = [], extraSettings: any = {}) {
+  let created: any = null;
   const prisma: any = {
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ id: "t1", name: "Brasa", slug: "brasa", logoUrl: null, product: "food", settings: { food: settings } }),
+      findFirst: jest.fn().mockResolvedValue({ id: "t1", name: "Brasa", slug: "brasa", logoUrl: null, product: "food", settings: { food: settings, ...extraSettings } }),
     },
     product: { findMany: jest.fn().mockResolvedValue(products) },
     order: {
       aggregate: jest.fn().mockResolvedValue({ _max: { orderNumber: 41 } }),
-      create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: "o1", ...data })),
+      create: jest.fn().mockImplementation(({ data }: any) => {
+        created = { id: "o1", ...data };
+        return Promise.resolve(created);
+      }),
+      update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest.fn(),
+      findFirstOrThrow: jest.fn().mockImplementation(() => Promise.resolve(created)),
+      findUniqueOrThrow: jest.fn().mockImplementation(() =>
+        Promise.resolve({ ...created, items: (created?.items?.create || []).map((i: any) => ({ ...i, product: { name: "Burger" } })) })
+      ),
     },
   };
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
@@ -25,7 +36,9 @@ function makePrisma(settings = allDay(), products: any[] = []) {
 }
 
 const notifications = { sendPushNotificationToTenant: jest.fn().mockResolvedValue(undefined) };
-const service = (prisma: any) => new FoodService(prisma, notifications as any);
+const payphoneClient = { confirmBox: jest.fn() };
+const service = (prisma: any) => new FoodService(prisma, notifications as any, payphoneClient as any);
+const payphoneGateway = { paymentGateway: { providers: { payphone: { enabled: true, mode: "sandbox", token: "tok", storeId: "st" } } } };
 
 const burger = {
   id: "p1",
@@ -133,8 +146,69 @@ describe("FoodService.createPublicOrder", () => {
   });
 });
 
+describe("FoodService pago en línea (Payphone)", () => {
+  beforeEach(() => {
+    notifications.sendPushNotificationToTenant.mockClear();
+    payphoneClient.confirmBox.mockReset();
+  });
+
+  const withPayphone = () => {
+    const s = allDay();
+    s.paymentMethods = ["cash", "payphone"];
+    return s;
+  };
+
+  it("rechaza pagar en línea si el restaurante no configuró Payphone", async () => {
+    const prisma = makePrisma(withPayphone(), [burger]);
+    await expect(service(prisma).createPublicOrder("brasa", order({ paymentMethod: "payphone" }))).rejects.toThrow(/no está disponible/);
+    expect(prisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("crea el pedido esperando el pago, sin avisar a cocina, y devuelve los datos de la Cajita", async () => {
+    const prisma = makePrisma(withPayphone(), [burger], payphoneGateway);
+    const res: any = await service(prisma).createPublicOrder("brasa", order({ paymentMethod: "payphone" }));
+    expect(prisma.order.create.mock.calls[0][0].data.status).toBe("awaiting_payment");
+    expect(res.payment).toMatchObject({ provider: "payphone", clientTransactionId: "o1", amount: 1900, token: "tok", storeId: "st" });
+    expect(res.whatsappUrl).toBeNull();
+    expect(notifications.sendPushNotificationToTenant).not.toHaveBeenCalled();
+  });
+
+  it("al confirmar el pago pasa el pedido a cocina y avisa al restaurante", async () => {
+    const prisma = makePrisma(withPayphone(), [burger], payphoneGateway);
+    await service(prisma).createPublicOrder("brasa", order({ paymentMethod: "payphone" }));
+    prisma.order.findFirst.mockResolvedValue({ id: "o1", tenantId: "t1", paidAt: null, totalAmount: 19, notes: null });
+    payphoneClient.confirmBox.mockResolvedValue({ transactionId: "999", authorizationCode: "A", transactionStatus: "Approved", amountCents: 1900 });
+
+    const res: any = await service(prisma).confirmPublicPayphone("brasa", { id: 999, clientTransactionId: "o1" });
+    expect(payphoneClient.confirmBox).toHaveBeenCalledWith("tok", 999, "o1", 1900);
+    expect(prisma.order.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "o1", status: "awaiting_payment", paidAt: null }, data: expect.objectContaining({ status: "pending" }) })
+    );
+    expect(res.number).toBe(42);
+    expect(notifications.sendPushNotificationToTenant).toHaveBeenCalledTimes(1);
+  });
+
+  it("no confirma ni avisa si Payphone rechaza la transacción", async () => {
+    const prisma = makePrisma(withPayphone(), [burger], payphoneGateway);
+    prisma.order.findFirst.mockResolvedValue({ id: "o1", tenantId: "t1", paidAt: null, totalAmount: 19, notes: null });
+    payphoneClient.confirmBox.mockRejectedValue(new BadRequestException("El monto confirmado por Payphone no coincide con el cobro"));
+    await expect(service(prisma).confirmPublicPayphone("brasa", { id: 1, clientTransactionId: "o1" })).rejects.toThrow(/monto/);
+    expect(prisma.order.updateMany).not.toHaveBeenCalled();
+    expect(notifications.sendPushNotificationToTenant).not.toHaveBeenCalled();
+  });
+
+  it("es idempotente si el pedido ya estaba pagado", async () => {
+    const prisma = makePrisma(withPayphone(), [burger], payphoneGateway);
+    await service(prisma).createPublicOrder("brasa", order({ paymentMethod: "payphone" }));
+    prisma.order.findFirst.mockResolvedValue({ id: "o1", tenantId: "t1", paidAt: new Date(), totalAmount: 19 });
+    const res: any = await service(prisma).confirmPublicPayphone("brasa", { id: 1, clientTransactionId: "o1" });
+    expect(res.alreadyPaid).toBe(true);
+    expect(payphoneClient.confirmBox).not.toHaveBeenCalled();
+  });
+});
+
 describe("FoodService.assertFood", () => {
-  it("bloquea el panel de Food a empresas de Jeaz Shop", async () => {
+  it("bloquea el panel de Food a empresas de Klibix Shop", async () => {
     const prisma = makePrisma();
     prisma.tenant.findFirst.mockResolvedValue({ id: "t1", product: "shop", settings: {} });
     await expect(service(prisma).getMenu("t1")).rejects.toThrow(ForbiddenException);

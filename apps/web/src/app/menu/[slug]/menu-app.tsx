@@ -14,7 +14,53 @@ import {
   PAYMENT_LABELS,
   PaymentMethod,
 } from "@/lib/food";
-import { CategoryTabs, Featured, MenuHeader, MenuSection, containerWidth, templateVars } from "./templates";
+import { CategoryTabs, Featured, MenuHeader, MenuSection, SmashBottomNav, SmashFooter, SmashHeader, SmashTopBar, containerWidth, templateVars } from "./templates";
+
+const PAYPHONE_CSS = "https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.css";
+const PAYPHONE_JS = "https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.js";
+
+interface PlacedOrder {
+  id: string;
+  number: number;
+  total: number;
+  whatsappUrl: string | null;
+}
+
+interface OnlinePayment {
+  provider: "payphone";
+  clientTransactionId: string;
+  amount: number;
+  currency: string;
+  reference: string;
+  token: string;
+  storeId: string;
+}
+
+/** Carga (una sola vez) el SDK de la Cajita de Pagos de Payphone. */
+function loadPayphoneSdk(): Promise<void> {
+  const w = window as any;
+  if (typeof w.PPaymentButtonBox === "function") return Promise.resolve();
+  if (!document.querySelector(`link[href="${PAYPHONE_CSS}"]`)) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = PAYPHONE_CSS;
+    document.head.appendChild(link);
+  }
+  if (!document.querySelector(`script[src="${PAYPHONE_JS}"]`)) {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = PAYPHONE_JS;
+    document.head.appendChild(script);
+  }
+  return new Promise((resolve, reject) => {
+    let tries = 0;
+    const t = setInterval(() => {
+      tries++;
+      if (typeof w.PPaymentButtonBox === "function") { clearInterval(t); resolve(); }
+      else if (tries > 40) { clearInterval(t); reject(new Error("No se pudo cargar el pago con tarjeta. Revisa tu conexión e inténtalo de nuevo.")); }
+    }, 250);
+  });
+}
 
 export interface PublicMenu {
   restaurant: Omit<FoodSettings, "timezone"> & {
@@ -133,7 +179,12 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
   const [activeCat, setActiveCat] = useState(menu.categories[0]?.id || "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [placed, setPlaced] = useLocal<{ id: string; number: number; total: number; whatsappUrl: string | null } | null>(`jf:last:${slug}`, null);
+  const [placed, setPlaced] = useLocal<PlacedOrder | null>(`jf:last:${slug}`, null);
+  // Pedido creado que espera el pago en línea (Payphone redirige fuera y vuelve aquí).
+  const [pendingPay, setPendingPay] = useLocal<(PlacedOrder & { payment: OnlinePayment }) | null>(`jf:pay:${slug}`, null);
+  const [payOpen, setPayOpen] = useState(false);
+  const [payNote, setPayNote] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [tracking, setTracking] = useState<{ status: string } | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<{ template?: MenuTemplate; theme?: "dark" | "light" }>({});
@@ -153,6 +204,68 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
       setCustomer((c) => ({ ...c, fulfillment: "dine_in", table: mesa }));
     }
   }, [initial.restaurant.dineIn.enabled, setCustomer]);
+
+  // Vuelta desde Payphone: ?id=<transacción>&clientTransactionId=<pedido>. La confirmación es
+  // obligatoria (Payphone revierte el cobro si no se confirma en 5 minutos).
+  useEffect(() => {
+    const qs = new URLSearchParams(window.location.search);
+    const id = qs.get("id");
+    const clientTransactionId = qs.get("clientTransactionId");
+    if (!id || !clientTransactionId) return;
+    const clean = () => {
+      qs.delete("id");
+      qs.delete("clientTransactionId");
+      const rest = qs.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    };
+    setConfirming(true);
+    post<PlacedOrder>(`${API_BASE_URL}/food/public/${encodeURIComponent(slug)}/orders/payphone/confirm`, { id: Number(id), clientTransactionId })
+      .then((res) => {
+        setPlaced(res);
+        setTracking({ status: "pending" });
+        setCart([]);
+        setPendingPay(null);
+        setCustomer((c) => ({ ...c, notes: "" }));
+        setPayNote(null);
+      })
+      .catch((e: any) => setPayNote(e.message || "No pudimos confirmar el pago. Si se te cobró, escríbele al restaurante."))
+      .finally(() => { setConfirming(false); clean(); window.scrollTo({ top: 0 }); });
+    // Solo al abrir la página.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Muestra la Cajita de Payphone del pedido pendiente.
+  useEffect(() => {
+    if (!payOpen || !pendingPay) return;
+    let cancelled = false;
+    setPayNote("Cargando el pago con tarjeta...");
+    loadPayphoneSdk()
+      .then(() => {
+        if (cancelled) return;
+        const box = document.getElementById("jf-pp-button");
+        if (!box) return;
+        box.innerHTML = "";
+        const p = pendingPay.payment;
+        const cfg: Record<string, unknown> = {
+          token: p.token,
+          clientTransactionId: p.clientTransactionId,
+          amount: p.amount,
+          amountWithoutTax: p.amount,
+          currency: p.currency || "USD",
+          storeId: p.storeId,
+          reference: p.reference,
+          lang: "es",
+          defaultMethod: "card",
+        };
+        const phone = customer.phone.replace(/[^\d+]/g, "");
+        if (phone.startsWith("+")) cfg.phoneNumber = phone;
+        new (window as any).PPaymentButtonBox(cfg).render("jf-pp-button");
+        setPayNote(null);
+      })
+      .catch((e: any) => !cancelled && setPayNote(e.message));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payOpen, pendingPay]);
 
   // Mantiene el menú al día (precios, agotados, horario, diseño). La primera carga llega
   // del servidor (con caché, para que abra rápido) y aquí se actualiza enseguida: así el
@@ -240,8 +353,11 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
   const scrollTo = (id: string) => {
     setSearch("");
     const el = document.getElementById(`sec-${id}`);
-    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 118, behavior: "smooth" });
+    // Smash tiene además la barra superior fija (60 px).
+    const offset = (preview.template || r.template) === "smash" ? 178 : 118;
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: "smooth" });
   };
+  const openCart = () => { setStep("cart"); setCartOpen(true); setError(null); };
 
   const addToCart = (line: Omit<CartLine, "key">) => {
     const key = `${line.productId}|${JSON.stringify(line.options)}|${line.notes}`;
@@ -255,10 +371,12 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
     if (fulfillment === "delivery" && customer.address.trim().length < 5) return setError("Escribe la dirección de entrega");
     if (fulfillment === "dine_in" && !(customer.table || "").trim()) return setError("Escribe el número de tu mesa");
     setSending(true);
+    const payOnline = payment === "payphone";
     // La pestaña se abre antes de esperar la respuesta para que el navegador no la bloquee.
-    const wa = r.whatsapp ? window.open("", "_blank") : null;
+    // Con pago en línea el pedido se envía a cocina recién cuando se confirma el pago.
+    const wa = r.whatsapp && !payOnline ? window.open("", "_blank") : null;
     try {
-      const res = await post<{ id: string; number: number; total: number; whatsappUrl: string | null }>(
+      const res = await post<PlacedOrder & { payment?: OnlinePayment }>(
         `${API_BASE_URL}/food/public/${encodeURIComponent(slug)}/orders`,
         {
           customerName: customer.name,
@@ -271,6 +389,13 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
           items: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, options: l.options, notes: l.notes })),
         }
       );
+      if (payOnline) {
+        if (!res.payment) throw new Error("No se pudo iniciar el pago con tarjeta. Elige otro método.");
+        setPendingPay({ id: res.id, number: res.number, total: res.total, whatsappUrl: null, payment: res.payment });
+        setPayOpen(true);
+        setCartOpen(false);
+        return;
+      }
       if (wa && res.whatsappUrl) wa.location.href = res.whatsappUrl;
       else wa?.close();
       setPlaced(res);
@@ -293,9 +418,10 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
   const width = containerWidth(template);
 
   return (
-    <div style={vars} className="min-h-screen bg-[var(--jf-bg)] pb-28 text-[var(--jf-ink)] antialiased">
+    <div className={template === "smash" ? "min-h-screen bg-[#070707]" : ""}>
+    <div style={vars} className={`min-h-screen bg-[var(--jf-bg)] pb-28 text-[var(--jf-ink)] antialiased ${template === "smash" ? "mx-auto max-w-[448px] shadow-[0_0_80px_rgba(0,0,0,0.7)]" : ""}`}>
       <style>{`
-        .jf-display{font-family:var(--jf-font);letter-spacing:${template === "bistro" ? "0" : "-.02em"}}
+        .jf-display{font-family:var(--jf-font);letter-spacing:${template === "bistro" ? "0" : template === "smash" ? ".015em" : "-.02em"}}
         .jf-fade{animation:jfFade .2s ease-out}
         .jf-up{animation:jfUp .28s cubic-bezier(.2,.8,.2,1)}
         .jf-marquee{animation:jfMarquee 22s linear infinite}
@@ -306,9 +432,24 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
         @media (prefers-reduced-motion:reduce){.jf-marquee,.jf-up,.jf-fade{animation:none}}
       `}</style>
 
-      <MenuHeader template={template} r={r} fmt={fmt} onInfo={() => setInfoOpen(true)} />
+      {template === "smash" ? (
+        <>
+          <SmashTopBar r={r} count={count} onCart={openCart} onInfo={() => setInfoOpen(true)} />
+          <SmashHeader
+            r={r}
+            fmt={fmt}
+            featured={featured}
+            categories={menu.categories.map((c) => c.name)}
+            onSelect={setProduct}
+            onInfo={() => setInfoOpen(true)}
+            onMenu={() => menu.categories[0] && scrollTo(menu.categories[0].id)}
+          />
+        </>
+      ) : (
+        <MenuHeader template={template} r={r} fmt={fmt} onInfo={() => setInfoOpen(true)} />
+      )}
 
-      {r.announcement && template === "bistro" ? (
+      {template === "smash" ? null : r.announcement && template === "bistro" ? (
         <p className="mx-auto mt-6 max-w-[720px] px-6 text-center text-[13px] font-semibold uppercase tracking-[0.2em] text-[var(--jf-accent)]">
           {r.announcement}
         </p>
@@ -326,6 +467,29 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
         </div>
       )}
 
+      {(confirming || payNote || (pendingPay && !payOpen)) && (
+        <div className={`mx-auto mt-6 ${width} px-4`}>
+          <div className="rounded-2xl border border-[var(--jf-line)] bg-[var(--jf-card)] p-4 text-[14px]">
+            {confirming ? (
+              <p className="font-semibold">Confirmando tu pago... no cierres esta página.</p>
+            ) : (
+              <>
+                {payNote && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-[13px] text-red-500">{payNote}</p>}
+                {pendingPay && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p>Pedido #{pendingPay.number} · {fmt(pendingPay.total)} pendiente de pago.</p>
+                    <div className="flex gap-2">
+                      <button onClick={() => { setPayNote(null); setPayOpen(true); }} className="rounded-full bg-[var(--jf-accent)] px-4 py-2 text-[13px] font-bold text-white">Pagar ahora</button>
+                      <button onClick={() => { setPendingPay(null); setPayNote(null); }} className="rounded-full border border-[var(--jf-line)] px-4 py-2 text-[13px] text-[var(--jf-muted)]">Descartar</button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Seguimiento del último pedido */}
       {placed && (
         <div className={`mx-auto mt-6 ${width} px-4`}>
@@ -337,7 +501,9 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
               </div>
               <button onClick={() => { setPlaced(null); setTracking(null); }} className="text-[13px] text-[var(--jf-muted)] underline">Cerrar</button>
             </div>
-            {tracking?.status === "cancelled" ? (
+            {tracking?.status === "awaiting_payment" ? (
+              <p className="mt-3 rounded-xl bg-[var(--jf-soft)] px-3 py-2 text-[13px]">Esperando la confirmación del pago.</p>
+            ) : tracking?.status === "cancelled" ? (
               <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-[13px] text-red-500">El restaurante canceló este pedido. Escríbeles si tienes dudas.</p>
             ) : (
               <ol className="mt-4 grid grid-cols-4 gap-1.5">
@@ -366,6 +532,12 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
         </div>
       )}
 
+      {template === "smash" && !q && featured.length > 0 && (
+        <div className={`mx-auto ${width} px-4`}>
+          <Featured template={template} products={featured} fmt={fmt} onSelect={setProduct} />
+        </div>
+      )}
+
       <CategoryTabs
         template={template}
         categories={menu.categories}
@@ -378,7 +550,7 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
       />
 
       <main className={`mx-auto ${width} px-4`}>
-        {!q && <Featured template={template} products={featured} fmt={fmt} onSelect={setProduct} />}
+        {!q && template !== "smash" && <Featured template={template} products={featured} fmt={fmt} onSelect={setProduct} />}
 
         {sections.length === 0 && (
           <p className="py-16 text-center text-[15px] text-[var(--jf-muted)]">{q ? `No encontramos “${search}” en el menú.` : "El menú se está preparando. Vuelve pronto."}</p>
@@ -388,15 +560,36 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
           <MenuSection key={c.id} template={template} id={c.id} name={c.name} products={c.products} fmt={fmt} onSelect={setProduct} />
         ))}
 
-        <footer className="mt-14 border-t border-[var(--jf-line)] py-8 text-center text-[12px] text-[var(--jf-muted)]">
-          <p className="jf-display text-[18px] font-bold text-[var(--jf-ink)]">{r.name}</p>
-          {r.address && <p className="mt-1">{r.address}</p>}
-          <p className="mt-4">Menú digital con Jeaz Food</p>
-        </footer>
+        {template === "smash" ? (
+          <SmashFooter r={r} />
+        ) : (
+          <footer className="mt-14 border-t border-[var(--jf-line)] py-8 text-center text-[12px] text-[var(--jf-muted)]">
+            <p className="jf-display text-[18px] font-bold text-[var(--jf-ink)]">{r.name}</p>
+            {r.address && <p className="mt-1">{r.address}</p>}
+            <p className="mt-4">Menú digital con Klibix Food</p>
+          </footer>
+        )}
       </main>
 
+      {/* Barra inferior tipo app (plantilla Smash) */}
+      {template === "smash" && !cartOpen && !product && (
+        <SmashBottomNav
+          count={count}
+          total={fmt(subtotal)}
+          hasFeatured={featured.length > 0 && !q}
+          onHome={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          onMenu={() => menu.categories[0] && scrollTo(menu.categories[0].id)}
+          onFeatured={() => {
+            const el = document.getElementById("jf-featured");
+            if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, behavior: "smooth" });
+          }}
+          onInfo={() => setInfoOpen(true)}
+          onCart={openCart}
+        />
+      )}
+
       {/* Barra del carrito */}
-      {count > 0 && !cartOpen && !product && (
+      {template !== "smash" && count > 0 && !cartOpen && !product && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             onClick={() => { setStep("cart"); setCartOpen(true); setError(null); }}
@@ -494,6 +687,9 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
                     </button>
                   ))}
                 </div>
+                {payment === "payphone" && (
+                  <p className="mt-2 rounded-xl bg-[var(--jf-soft)] p-3 text-[13px]">Pagas ahora con tarjeta de forma segura (Payphone). Tu pedido llega a la cocina apenas se confirma el pago.</p>
+                )}
                 {(payment === "transfer" || payment === "deuna") && r.transferInfo && (
                   <p className="mt-2 whitespace-pre-line rounded-xl bg-[var(--jf-soft)] p-3 text-[13px]">{r.transferInfo}</p>
                 )}
@@ -526,12 +722,24 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
               <>
                 {belowMin && <p className="mb-2 text-center text-[13px] text-[var(--jf-muted)]">El pedido mínimo para delivery es {fmt(r.delivery.minOrder)}.</p>}
                 <button onClick={submit} disabled={sending || belowMin || !fulfillment || !payment} className="w-full rounded-full bg-[var(--jf-accent)] py-3.5 text-[16px] font-bold text-white disabled:opacity-50">
-                  {sending ? "Enviando..." : r.whatsapp ? "Confirmar y enviar por WhatsApp" : "Confirmar pedido"}
+                  {sending ? "Enviando..." : payment === "payphone" ? `Pagar ${fmt(subtotal + deliveryFee)} con tarjeta` : r.whatsapp ? "Confirmar y enviar por WhatsApp" : "Confirmar pedido"}
                 </button>
               </>
             )}
           </div>
         )}
+      </Sheet>
+
+      <Sheet open={payOpen && !!pendingPay} onClose={() => setPayOpen(false)} label="Pago con tarjeta">
+        <div className="flex items-center justify-between border-b border-[var(--jf-line)] px-5 py-4">
+          <h2 className="jf-display text-[22px] font-extrabold">Pagar pedido #{pendingPay?.number}</h2>
+          <button onClick={() => setPayOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--jf-soft)]" aria-label="Cerrar">✕</button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-5">
+          <p className="mb-4 text-[14px] text-[var(--jf-muted)]">Total: <strong className="text-[var(--jf-ink)]">{fmt(pendingPay?.total || 0)}</strong>. Al terminar volverás a este menú y confirmaremos tu pago.</p>
+          {payNote && <p className="mb-3 rounded-xl bg-[var(--jf-soft)] px-3 py-2 text-[13px]">{payNote}</p>}
+          <div id="jf-pp-button" className="min-h-[200px] rounded-xl bg-white p-2" />
+        </div>
       </Sheet>
 
       <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} label="Información">
@@ -568,6 +776,7 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
           </div>
         </div>
       </Sheet>
+    </div>
     </div>
   );
 }
