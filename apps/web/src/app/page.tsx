@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, CreditCard, LayoutDashboard, MessageCircle, Search, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
 import Reveal from "@/components/landing/reveal";
+import { CountUp } from "@/components/landing/count-up";
 import {
   FaqList,
   JsonLd,
@@ -75,6 +76,40 @@ const PLANS = [
   { product: "Shop", name: "Pro", price: "29.99", points: ["Tienda y 3 sitios web", "Dominio propio y SEO", "Pagos en línea"], href: REGISTER_SHOP, highlight: true },
   { product: "Shop", name: "Business", price: "79.99", points: ["10 sitios web", "Roles y API", "Marca blanca"], href: REGISTER_SHOP },
 ];
+
+/** Tarjetas de "Elige cómo quieres vender". */
+const PRODUCTS = [
+  {
+    tone: "light",
+    icon: Store,
+    name: "Klibix Shop",
+    title: "Página web y tienda online",
+    points: ["Catálogo con variantes y stock", "Carrito, cupones y pagos en línea", "Tu dominio propio y SEO"],
+    cta: { href: REGISTER_SHOP, label: "Crear mi tienda" },
+    more: "/tienda-online",
+    photos: [
+      { img: `${IMG}/producto-reloj.jpg`, label: "Reloj", price: "$89.00" },
+      { img: `${IMG}/moda-producto.jpg`, label: "Conjunto", price: "$39.90" },
+      { img: `${IMG}/producto-audifonos.jpg`, label: "Audífonos", price: "$59.00" },
+    ],
+    badge: { icon: Check, color: "bg-emerald-400 text-[#201b51]", title: "Pago aprobado", sub: "Pedido #1042 · $98.90" },
+  },
+  {
+    tone: "dark",
+    icon: UtensilsCrossed,
+    name: "Klibix Food",
+    title: "Menú digital con pedidos",
+    points: ["Tu carta con fotos en un código QR", "Delivery, retiro o pedidos en mesa", "Cada pedido llega a tu WhatsApp"],
+    cta: { href: REGISTER_FOOD, label: "Crear mi menú" },
+    more: "/menu-digital",
+    photos: [
+      { img: `${IMG}/pizza-pedido-online.jpg`, label: "Pizza", price: "$12.00" },
+      { img: `${IMG}/hamburguesa-papas.jpg`, label: "Hamburguesa", price: "$8.50" },
+      { img: `${IMG}/bowl-saludable-delivery.jpg`, label: "Bowl", price: "$7.25" },
+    ],
+    badge: { icon: MessageCircle, color: "bg-[#25d366] text-white", title: "Nuevo pedido", sub: "Mesa 4 · $27.75" },
+  },
+] as const;
 
 const FAQ: FaqItem[] = [
   {
@@ -229,15 +264,21 @@ export default function HomePage() {
                     <div className="flex items-start justify-between">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ventas de hoy</p>
-                        <p className="mt-1 font-display text-3xl font-extrabold">$1,248.50</p>
+                        <p className="mt-1 font-display text-3xl font-extrabold">
+                          <CountUp to={1248.5} prefix="$" decimals={2} />
+                        </p>
                       </div>
-                      <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-600">
+                      <span className="badge-pulse flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-600">
                         <TrendingUp className="h-3.5 w-3.5" /> 18%
                       </span>
                     </div>
                     <div className="mt-4 flex h-16 items-end gap-1.5">
                       {[35, 55, 42, 68, 50, 82, 100].map((h, i) => (
-                        <span key={i} className={`flex-1 rounded-t-md ${i === 6 ? "bg-[#f29200]" : "bg-[#201b51]/15"}`} style={{ height: `${h}%` }} />
+                        <span
+                          key={i}
+                          className={`bar-rise flex-1 rounded-t-md ${i === 6 ? "bg-[#f29200]" : "bg-[#201b51]/15"}`}
+                          style={{ height: `${h}%`, animationDelay: `${i * 90}ms` }}
+                        />
                       ))}
                     </div>
                     <ul className="mt-4 divide-y divide-slate-100 text-sm">
@@ -246,7 +287,7 @@ export default function HomePage() {
                         { id: "#1041", via: "WhatsApp", total: "$27.75", s: "En cocina", c: "bg-amber-50 text-amber-700" },
                         { id: "#1040", via: "Retiro", total: "$15.00", s: "Listo", c: "bg-sky-50 text-sky-700" },
                       ].map((o) => (
-                        <li key={o.id} className="flex items-center gap-3 py-2.5">
+                        <li key={o.id} className={`-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 ${o.id === "#1042" ? "order-flash" : ""}`}>
                           <span className="font-semibold">{o.id}</span>
                           <span className="text-slate-400">{o.via}</span>
                           <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${o.c}`}>{o.s}</span>
@@ -284,12 +325,20 @@ export default function HomePage() {
                       </p>
                       <h3 className="mt-2 max-w-[16rem] font-display text-3xl font-bold leading-tight">Cobra con tarjeta, al instante.</h3>
                     </div>
-                    <div className="mt-8 inline-flex w-fit flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-white px-5 py-3.5 shadow-xl">
-                      <span className="text-xs font-semibold text-slate-500">Cobra en línea con</span>
+                    <div className="mt-8 w-fit rounded-2xl bg-white px-5 py-4 shadow-xl">
+                      <p className="text-xs font-semibold text-slate-500">Cobra en línea con</p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-6 gap-y-3">
                       {PAYMENT_LOGOS.map((l) => (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img key={l.name} src={l.src} alt={l.name} width={l.w} height={l.h} className={`w-auto ${l.cls}`} />
                       ))}
+                      {/* Mercado Pago: ícono oficial + nombre (su logo horizontal no está publicado para descarga) */}
+                      <span className="flex items-center gap-1.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src="/images/brand/mercadopago-icon.svg" alt="" width={32} height={32} className="h-7 w-7" />
+                        <span className="text-sm font-extrabold leading-none tracking-tight text-[#0a0080]">Mercado Pago</span>
+                      </span>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -304,11 +353,15 @@ export default function HomePage() {
                   <h3 className="mt-2 font-display text-2xl font-bold leading-tight text-[#201b51]">Aparece en Google.</h3>
                   <div className="mt-auto pt-6" aria-hidden>
                     <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3.5 py-2 text-xs text-slate-600">
-                      <Search className="h-3.5 w-3.5 text-slate-400" /> tienda de ropa en quito
+                      <Search className="h-3.5 w-3.5 text-slate-400" />
+                      <span>
+                        <span className="seo-type">tienda de ropa en quito</span>
+                        <span className="seo-caret" />
+                      </span>
                     </div>
-                    <div className="mt-3 rounded-xl border border-slate-200 p-3">
+                    <div className="seo-result mt-3 rounded-xl border border-slate-200 p-3">
                       <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#201b51] text-[8px] font-bold text-white">1</span>
+                        <span className="seo-badge flex h-4 w-4 items-center justify-center rounded-full bg-[#201b51] text-[8px] font-bold text-white">1</span>
                         tunegocio.com
                       </p>
                       <p className="mt-1 text-sm font-semibold text-[#1a0dab]">Tu Negocio | Tienda online</p>
@@ -328,13 +381,21 @@ export default function HomePage() {
                     <h3 className="mt-2 font-display text-2xl font-bold leading-tight">Pedidos directo a tu chat.</h3>
                   </div>
                   <div className="mt-auto space-y-2 p-5 text-[13px]" aria-hidden>
-                    <div className="w-fit max-w-[90%] rounded-xl rounded-tl-sm bg-white px-3 py-2 text-slate-700 shadow-sm">
+                    <div className="wa-in w-fit max-w-[90%] rounded-xl rounded-tl-sm bg-white px-3 py-2 text-slate-700 shadow-sm">
                       Pedido #1041 · Mesa 4
                       <br />
                       1x Hamburguesa doble, 1x Limonada
                     </div>
-                    <div className="ml-auto w-fit rounded-xl rounded-tr-sm bg-[#d9fdd3] px-3 py-2 text-slate-700 shadow-sm">
-                      ¡Recibido! Sale en 15 min <span className="text-[11px] text-sky-500">✓✓</span>
+                    {/* Mismo espacio para "escribiendo…" y la respuesta: el chat no salta */}
+                    <div className="relative flex min-h-[36px] justify-end">
+                      <div className="wa-typing absolute right-0 top-0 flex gap-1 rounded-xl rounded-tr-sm bg-[#d9fdd3] px-3 py-2.5 text-slate-500 shadow-sm">
+                        <span className="wa-dot">•</span>
+                        <span className="wa-dot">•</span>
+                        <span className="wa-dot">•</span>
+                      </div>
+                      <div className="wa-out w-fit rounded-xl rounded-tr-sm bg-[#d9fdd3] px-3 py-2 text-slate-700 shadow-sm">
+                        ¡Recibido! Sale en 15 min <span className="wa-ticks text-[11px]">✓✓</span>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -346,48 +407,100 @@ export default function HomePage() {
         {/* Dos productos */}
         <section id="soluciones" className="scroll-mt-20 py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="max-w-2xl font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">
-              Elige cómo quieres vender
-            </h2>
-            <div className="mt-12 grid gap-5 lg:grid-cols-2">
-              {[
-                {
-                  icon: Store,
-                  name: "Klibix Shop",
-                  title: "Página web y tienda online",
-                  line: "Catálogo, carrito y pagos en línea con tu dominio.",
-                  img: `${IMG}/tienda-ropa.jpg`,
-                  alt: "Tienda de ropa que vende en línea con su tienda online",
-                  href: "/tienda-online",
-                },
-                {
-                  icon: UtensilsCrossed,
-                  name: "Klibix Food",
-                  title: "Menú digital con pedidos",
-                  line: "Tu carta en un QR. Los pedidos llegan a tu WhatsApp.",
-                  img: `${IMG}/hamburguesa-menu-digital.jpg`,
-                  alt: "Hamburguesa en el menú digital de un restaurante",
-                  href: "/menu-digital",
-                },
-              ].map((p, i) => (
-                <Reveal key={p.name} delay={i * 120}>
-                  <Link href={p.href} className="group relative block h-[440px] overflow-hidden rounded-[2rem] sm:h-[520px]">
-                    <Image src={p.img} alt={p.alt} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#120f33] via-[#120f33]/40 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-8 text-white sm:p-10">
-                      <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold backdrop-blur">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">Elige cómo quieres vender</h2>
+              <p className="max-w-sm text-lg text-slate-600">Dos productos, un solo panel. Empieza con uno y suma el otro cuando quieras.</p>
+            </div>
+
+            <div className="mt-12 grid gap-6 lg:grid-cols-2">
+              {PRODUCTS.map((p, i) => {
+                const dark = p.tone === "dark";
+                return (
+                  <Reveal key={p.name} delay={i * 120} className="h-full">
+                    <article
+                      className={`group relative flex h-full flex-col overflow-hidden rounded-[2.5rem] p-8 sm:p-10 ${
+                        dark ? "bg-[#201b51] text-white" : "bg-[#f4f1ec] text-[#201b51]"
+                      }`}
+                    >
+                      <div
+                        className={`pointer-events-none absolute -bottom-40 left-1/2 h-[420px] w-[420px] -translate-x-1/2 rounded-full blur-3xl ${
+                          dark ? "bg-[#f29200]/30" : "bg-[#b5aacf]/50"
+                        }`}
+                      />
+
+                      <span
+                        className={`relative inline-flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                          dark ? "bg-white/10 text-white ring-1 ring-white/15" : "bg-[#201b51] text-white"
+                        }`}
+                      >
                         <p.icon className="h-4 w-4 text-[#f29200]" aria-hidden />
                         {p.name}
                       </span>
-                      <h3 className="mt-4 font-display text-3xl font-extrabold sm:text-4xl">{p.title}</h3>
-                      <p className="mt-2 text-white/75">{p.line}</p>
-                      <span className="mt-6 inline-flex items-center gap-2 font-semibold text-[#f29200]">
-                        Conocer más <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" aria-hidden />
-                      </span>
-                    </div>
-                  </Link>
-                </Reveal>
-              ))}
+                      <h3 className="relative mt-5 font-display text-3xl font-extrabold leading-tight sm:text-4xl">{p.title}</h3>
+                      <ul className="relative mt-5 space-y-2.5">
+                        {p.points.map((pt) => (
+                          <li key={pt} className={`flex items-center gap-2.5 ${dark ? "text-white/80" : "text-slate-700"}`}>
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f29200] text-[#201b51]">
+                              <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+                            </span>
+                            {pt}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="relative mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <Link
+                          href={p.cta.href}
+                          className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 font-semibold transition hover:-translate-y-0.5 ${
+                            dark ? "bg-[#f29200] text-[#201b51] hover:bg-[#f7a41a]" : "bg-[#201b51] text-white hover:bg-[#120f33]"
+                          }`}
+                        >
+                          {p.cta.label} <ArrowRight className="h-4 w-4" aria-hidden />
+                        </Link>
+                        <Link href={p.more} className={`font-semibold underline-offset-4 hover:underline ${dark ? "text-white" : "text-[#201b51]"}`}>
+                          Ver más
+                        </Link>
+                      </div>
+
+                      {/* Abanico de fotos: se abre al pasar el mouse */}
+                      <div className="relative mt-12 h-60 sm:h-72" aria-hidden>
+                        {p.photos.map((ph, k) => (
+                          <div
+                            key={ph.label}
+                            className={`absolute bottom-0 w-[38%] max-w-[200px] rounded-2xl p-2 shadow-2xl transition duration-500 ease-out ${dark ? "bg-white" : "bg-white"} ${
+                              k === 0
+                                ? "left-[4%] -rotate-[9deg] group-hover:-translate-x-3 group-hover:-rotate-[15deg]"
+                                : k === 1
+                                  ? "left-1/2 z-10 -translate-x-1/2 group-hover:-translate-y-5"
+                                  : "right-[4%] rotate-[9deg] group-hover:translate-x-3 group-hover:rotate-[15deg]"
+                            }`}
+                          >
+                            <div className="relative aspect-square overflow-hidden rounded-xl">
+                              <Image src={ph.img} alt="" fill sizes="200px" className="object-cover" />
+                            </div>
+                            <div className="flex items-center justify-between px-1 pb-0.5 pt-2 text-[#201b51]">
+                              <span className="truncate text-xs font-bold">{ph.label}</span>
+                              <span className="text-xs font-bold text-[#b36b00]">{ph.price}</span>
+                            </div>
+                          </div>
+                        ))}
+
+                        {/* Aviso flotante */}
+                        <div className="absolute right-0 top-0 z-20 sm:right-4">
+                          <div className="anim-float flex items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-slate-900 shadow-2xl ring-1 ring-black/5">
+                            <span className={`flex h-8 w-8 items-center justify-center rounded-full ${p.badge.color}`}>
+                              <p.badge.icon className="h-4 w-4" strokeWidth={2.5} />
+                            </span>
+                            <div>
+                              <p className="text-xs font-bold">{p.badge.title}</p>
+                              <p className="text-[11px] text-slate-500">{p.badge.sub}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  </Reveal>
+                );
+              })}
             </div>
           </div>
         </section>
