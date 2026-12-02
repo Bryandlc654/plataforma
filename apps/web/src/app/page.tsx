@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, MessageCircle, ShoppingBag, Store, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Check, CreditCard, LayoutDashboard, MessageCircle, Search, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
 import Reveal from "@/components/landing/reveal";
 import {
   FaqList,
@@ -205,18 +205,141 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Pasarelas de pago */}
-        <section className="border-b border-slate-100 py-8">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-center gap-5 px-4 sm:flex-row sm:gap-12 sm:px-6 lg:px-8">
-            <p className="text-sm font-medium text-slate-500">Cobra en línea con</p>
-            <ul className="flex items-center gap-10 sm:gap-14">
-              {PAYMENT_LOGOS.map((l) => (
-                <li key={l.name}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={l.src} alt={l.name} width={l.w} height={l.h} className={`w-auto ${l.cls}`} />
-                </li>
-              ))}
-            </ul>
+        {/* Todo en un solo lugar (justo debajo del hero) */}
+        <section id="funciones" className="scroll-mt-20 bg-[#f4f1ec] py-20 sm:py-24">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">
+                Todo en un solo lugar
+              </h2>
+              <p className="max-w-sm text-lg text-slate-600">Vende, cobra y atiende pedidos desde un panel.</p>
+            </div>
+
+            <div className="mt-12 grid gap-5 lg:grid-cols-4 lg:grid-rows-[repeat(2,minmax(270px,auto))]">
+              {/* Panel de ventas */}
+              <Reveal className="lg:col-span-2 lg:row-span-2">
+                <article className="relative flex h-full flex-col overflow-hidden rounded-[2rem] bg-[#201b51] p-7 text-white sm:p-9">
+                  <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#f29200]/25 blur-3xl" />
+                  <p className="relative flex items-center gap-2 text-sm font-semibold text-[#f29200]">
+                    <LayoutDashboard className="h-4 w-4" aria-hidden /> Tu panel
+                  </p>
+                  <h3 className="relative mt-2 max-w-sm font-display text-3xl font-bold leading-tight">Controla tu negocio de un vistazo.</h3>
+
+                  <div className="relative mt-7 rounded-2xl bg-white p-5 text-[#201b51] shadow-2xl" aria-hidden>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ventas de hoy</p>
+                        <p className="mt-1 font-display text-3xl font-extrabold">$1,248.50</p>
+                      </div>
+                      <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-600">
+                        <TrendingUp className="h-3.5 w-3.5" /> 18%
+                      </span>
+                    </div>
+                    <div className="mt-4 flex h-16 items-end gap-1.5">
+                      {[35, 55, 42, 68, 50, 82, 100].map((h, i) => (
+                        <span key={i} className={`flex-1 rounded-t-md ${i === 6 ? "bg-[#f29200]" : "bg-[#201b51]/15"}`} style={{ height: `${h}%` }} />
+                      ))}
+                    </div>
+                    <ul className="mt-4 divide-y divide-slate-100 text-sm">
+                      {[
+                        { id: "#1042", via: "Tarjeta", total: "$98.90", s: "Pagado", c: "bg-emerald-50 text-emerald-700" },
+                        { id: "#1041", via: "WhatsApp", total: "$27.75", s: "En cocina", c: "bg-amber-50 text-amber-700" },
+                        { id: "#1040", via: "Retiro", total: "$15.00", s: "Listo", c: "bg-sky-50 text-sky-700" },
+                      ].map((o) => (
+                        <li key={o.id} className="flex items-center gap-3 py-2.5">
+                          <span className="font-semibold">{o.id}</span>
+                          <span className="text-slate-400">{o.via}</span>
+                          <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${o.c}`}>{o.s}</span>
+                          <span className="w-16 text-right font-semibold">{o.total}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <ul className="relative mt-auto flex flex-wrap gap-2 pt-7">
+                    {CHIPS.map((c) => (
+                      <li key={c} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 ring-1 ring-white/15">
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              </Reveal>
+
+              {/* Cobros */}
+              <Reveal delay={100} className="lg:col-span-2">
+                <article className="group relative h-full min-h-[300px] overflow-hidden rounded-[2rem]">
+                  <Image
+                    src={`${IMG}/cliente-pago-celular.jpg`}
+                    alt="Cliente pagando su compra desde el celular"
+                    fill
+                    sizes="(min-width: 1024px) 50vw, 100vw"
+                    className="object-cover transition duration-700 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#120f33]/85 via-[#120f33]/40 to-transparent" />
+                  <div className="relative flex h-full flex-col justify-between p-7 text-white sm:p-9">
+                    <div>
+                      <p className="flex items-center gap-2 text-sm font-semibold text-[#f29200]">
+                        <CreditCard className="h-4 w-4" aria-hidden /> Pagos en línea
+                      </p>
+                      <h3 className="mt-2 max-w-[16rem] font-display text-3xl font-bold leading-tight">Cobra con tarjeta, al instante.</h3>
+                    </div>
+                    <div className="mt-8 inline-flex w-fit flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-white px-5 py-3.5 shadow-xl">
+                      <span className="text-xs font-semibold text-slate-500">Cobra en línea con</span>
+                      {PAYMENT_LOGOS.map((l) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img key={l.name} src={l.src} alt={l.name} width={l.w} height={l.h} className={`w-auto ${l.cls}`} />
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              </Reveal>
+
+              {/* Google */}
+              <Reveal delay={150}>
+                <article className="flex h-full flex-col rounded-[2rem] bg-white p-7 shadow-sm ring-1 ring-black/5 transition hover:-translate-y-1 hover:shadow-xl">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-[#b36b00]">
+                    <Search className="h-4 w-4" aria-hidden /> SEO
+                  </p>
+                  <h3 className="mt-2 font-display text-2xl font-bold leading-tight text-[#201b51]">Aparece en Google.</h3>
+                  <div className="mt-auto pt-6" aria-hidden>
+                    <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3.5 py-2 text-xs text-slate-600">
+                      <Search className="h-3.5 w-3.5 text-slate-400" /> tienda de ropa en quito
+                    </div>
+                    <div className="mt-3 rounded-xl border border-slate-200 p-3">
+                      <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#201b51] text-[8px] font-bold text-white">1</span>
+                        tunegocio.com
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-[#1a0dab]">Tu Negocio | Tienda online</p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-slate-500">Envíos a todo el país. Paga con tarjeta…</p>
+                    </div>
+                  </div>
+                </article>
+              </Reveal>
+
+              {/* WhatsApp */}
+              <Reveal delay={200}>
+                <article className="flex h-full flex-col overflow-hidden rounded-[2rem] bg-[#efeae2] shadow-sm ring-1 ring-black/5 transition hover:-translate-y-1 hover:shadow-xl">
+                  <div className="bg-[#075e54] px-7 pb-5 pt-7 text-white">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-[#25d366]">
+                      <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp
+                    </p>
+                    <h3 className="mt-2 font-display text-2xl font-bold leading-tight">Pedidos directo a tu chat.</h3>
+                  </div>
+                  <div className="mt-auto space-y-2 p-5 text-[13px]" aria-hidden>
+                    <div className="w-fit max-w-[90%] rounded-xl rounded-tl-sm bg-white px-3 py-2 text-slate-700 shadow-sm">
+                      Pedido #1041 · Mesa 4
+                      <br />
+                      1x Hamburguesa doble, 1x Limonada
+                    </div>
+                    <div className="ml-auto w-fit rounded-xl rounded-tr-sm bg-[#d9fdd3] px-3 py-2 text-slate-700 shadow-sm">
+                      ¡Recibido! Sale en 15 min <span className="text-[11px] text-sky-500">✓✓</span>
+                    </div>
+                  </div>
+                </article>
+              </Reveal>
+            </div>
           </div>
         </section>
 
@@ -265,63 +388,6 @@ export default function HomePage() {
                   </Link>
                 </Reveal>
               ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Bento: todo en un lugar */}
-        <section id="funciones" className="scroll-mt-20 bg-[#f4f1ec] py-20 sm:py-28">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="max-w-2xl font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">
-              Todo en un solo lugar
-            </h2>
-            <div className="mt-12 grid auto-rows-[minmax(240px,auto)] gap-5 md:grid-cols-3">
-              {/* Chips */}
-              <div className="flex flex-col justify-between rounded-[2rem] bg-[#201b51] p-8 text-white md:col-span-2">
-                <p className="max-w-md font-display text-2xl font-bold sm:text-3xl">Controla tu negocio desde un panel.</p>
-                <ul className="mt-8 flex flex-wrap gap-2.5">
-                  {CHIPS.map((c, i) => (
-                    <li
-                      key={c}
-                      className={`rounded-full px-4 py-2 text-sm font-semibold ${i % 4 === 0 ? "bg-[#f29200] text-[#201b51]" : "bg-white/10 text-white ring-1 ring-white/15"}`}
-                    >
-                      {c}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Foto pago */}
-              <div className="relative overflow-hidden rounded-[2rem]">
-                <Image src={`${IMG}/cliente-pago-celular.jpg`} alt="Cliente pagando desde el celular" fill sizes="(min-width: 768px) 33vw, 100vw" className="object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                <p className="absolute bottom-6 left-6 right-6 font-display text-2xl font-bold text-white">Cobra con tarjeta, al instante.</p>
-              </div>
-
-              {/* Google */}
-              <div className="rounded-[2rem] bg-white p-8">
-                <p className="font-display text-2xl font-bold text-[#201b51]">Aparece en Google.</p>
-                <div className="mt-6 rounded-2xl border border-slate-200 p-4" aria-hidden>
-                  <p className="text-xs text-slate-500">tunegocio.com</p>
-                  <p className="mt-0.5 font-semibold text-[#1a0dab]">Tu Negocio | Tienda online</p>
-                  <p className="mt-1 text-xs text-slate-600">Compra en línea con envío a domicilio…</p>
-                </div>
-              </div>
-
-              {/* WhatsApp */}
-              <div className="rounded-[2rem] bg-[#25d366] p-8 text-[#0b3d20]">
-                <p className="font-display text-2xl font-bold">Pedidos directo a WhatsApp.</p>
-                <div className="mt-6 rounded-2xl rounded-tl-sm bg-white p-4 text-sm text-slate-700 shadow-lg" aria-hidden>
-                  1x Hamburguesa doble, 1x Limonada
-                  <p className="mt-1 text-right text-xs font-semibold text-slate-400">Total $11.75 ✓✓</p>
-                </div>
-              </div>
-
-              {/* Celular */}
-              <div className="relative overflow-hidden rounded-[2rem] bg-[#f29200] p-8 text-[#201b51]">
-                <p className="font-display text-2xl font-bold">Y desde tu celular.</p>
-                <ShoppingBag className="absolute -bottom-6 -right-6 h-40 w-40 text-[#201b51]/15" aria-hidden />
-              </div>
             </div>
           </div>
         </section>
