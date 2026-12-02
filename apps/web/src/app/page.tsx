@@ -87,10 +87,10 @@ const PRODUCTS = [
     points: ["Catálogo con variantes y stock", "Carrito, cupones y pagos en línea", "Tu dominio propio y SEO"],
     cta: { href: REGISTER_SHOP, label: "Crear mi tienda" },
     more: "/tienda-online",
-    photos: [
-      { img: `${IMG}/producto-reloj.jpg`, label: "Reloj", price: "$89.00" },
-      { img: `${IMG}/moda-producto.jpg`, label: "Conjunto", price: "$39.90" },
-      { img: `${IMG}/producto-audifonos.jpg`, label: "Audífonos", price: "$59.00" },
+    screens: [
+      { img: `${IMG}/plantillas/pagina-web-graduate.webp`, alt: "Plantilla de página web Graduate en el celular" },
+      { img: `${IMG}/plantillas/tienda-online-urban-noir.webp`, alt: "Plantilla de tienda online Urban Noir en el celular" },
+      { img: `${IMG}/plantillas/pagina-web-prestige.webp`, alt: "Plantilla de página web Prestige en el celular" },
     ],
     badge: { icon: Check, color: "bg-emerald-400 text-[#201b51]", title: "Pago aprobado", sub: "Pedido #1042 · $98.90" },
   },
@@ -102,10 +102,10 @@ const PRODUCTS = [
     points: ["Tu carta con fotos en un código QR", "Delivery, retiro o pedidos en mesa", "Cada pedido llega a tu WhatsApp"],
     cta: { href: REGISTER_FOOD, label: "Crear mi menú" },
     more: "/menu-digital",
-    photos: [
-      { img: `${IMG}/pizza-pedido-online.jpg`, label: "Pizza", price: "$12.00" },
-      { img: `${IMG}/hamburguesa-papas.jpg`, label: "Hamburguesa", price: "$8.50" },
-      { img: `${IMG}/bowl-saludable-delivery.jpg`, label: "Bowl", price: "$7.25" },
+    screens: [
+      { img: `${IMG}/plantillas/menu-digital-urbano.webp`, alt: "Menú digital estilo Urbano en el celular" },
+      { img: `${IMG}/plantillas/menu-digital-smash.webp`, alt: "Menú digital estilo Smash en el celular" },
+      { img: `${IMG}/plantillas/menu-digital-bistro.webp`, alt: "Menú digital estilo Bistró en el celular" },
     ],
     badge: { icon: MessageCircle, color: "bg-[#25d366] text-white", title: "Nuevo pedido", sub: "Mesa 4 · $27.75" },
   },
@@ -461,25 +461,24 @@ export default function HomePage() {
                         </Link>
                       </div>
 
-                      {/* Abanico de fotos: se abre al pasar el mouse */}
-                      <div className="relative mt-12 h-60 sm:h-72" aria-hidden>
-                        {p.photos.map((ph, k) => (
+                      {/* Abanico de celulares con plantillas reales: se abre al pasar el mouse */}
+                      <div className="relative mt-12 h-[300px] sm:h-[360px]">
+                        {p.screens.map((sc, k) => (
                           <div
-                            key={ph.label}
-                            className={`absolute bottom-0 w-[38%] max-w-[200px] rounded-2xl p-2 shadow-2xl transition duration-500 ease-out ${dark ? "bg-white" : "bg-white"} ${
+                            key={sc.img}
+                            className={`absolute top-6 w-[40%] max-w-[210px] transition duration-500 ease-out ${
                               k === 0
-                                ? "left-[4%] -rotate-[9deg] group-hover:-translate-x-3 group-hover:-rotate-[15deg]"
+                                ? "left-[3%] -rotate-[8deg] group-hover:-translate-x-3 group-hover:-rotate-[13deg]"
                                 : k === 1
-                                  ? "left-1/2 z-10 -translate-x-1/2 group-hover:-translate-y-5"
-                                  : "right-[4%] rotate-[9deg] group-hover:translate-x-3 group-hover:rotate-[15deg]"
+                                  ? "left-1/2 top-0 z-10 -translate-x-1/2 group-hover:-translate-y-4"
+                                  : "right-[3%] rotate-[8deg] group-hover:translate-x-3 group-hover:rotate-[13deg]"
                             }`}
                           >
-                            <div className="relative aspect-square overflow-hidden rounded-xl">
-                              <Image src={ph.img} alt="" fill sizes="200px" className="object-cover" />
-                            </div>
-                            <div className="flex items-center justify-between px-1 pb-0.5 pt-2 text-[#201b51]">
-                              <span className="truncate text-xs font-bold">{ph.label}</span>
-                              <span className="text-xs font-bold text-[#b36b00]">{ph.price}</span>
+                            <div className="relative overflow-hidden rounded-[1.9rem] border-[7px] border-[#0d0a26] bg-[#0d0a26] shadow-[0_30px_60px_-15px_rgba(18,15,51,0.55)]">
+                              <span className="absolute left-1/2 top-1.5 z-10 h-[14px] w-[34%] -translate-x-1/2 rounded-full bg-[#0d0a26]" aria-hidden />
+                              <div className="relative aspect-[390/844] overflow-hidden rounded-[1.4rem] bg-white">
+                                <Image src={sc.img} alt={sc.alt} fill sizes="210px" className="object-cover object-top" />
+                              </div>
                             </div>
                           </div>
                         ))}
