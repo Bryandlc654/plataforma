@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, CreditCard, LayoutDashboard, MessageCircle, Search, ShoppingBag, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Check, CreditCard, Gift, LayoutDashboard, MessageCircle, Plus, Search, ShieldCheck, ShoppingBag, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
 import Reveal from "@/components/landing/reveal";
 import { CountUp } from "@/components/landing/count-up";
+import { PricingTabs, type PricingGroup } from "@/components/landing/pricing-tabs";
 import {
-  FaqList,
   JsonLd,
   PrimaryCta,
   REGISTER_FOOD,
@@ -74,11 +74,49 @@ const STEPS = [
   { title: "Empieza a vender", line: "Publica con tu dominio y recibe pedidos." },
 ];
 
-const PLANS = [
-  { product: "Food", name: "Básico", price: "14.99", points: ["Menú digital QR", "Pedidos por WhatsApp", "Panel en vivo"], href: REGISTER_FOOD },
-  { product: "Food", name: "Pro", price: "29.99", points: ["Todo lo de Básico", "Hasta 5 usuarios", "Reportes de ventas"], href: REGISTER_FOOD },
-  { product: "Shop", name: "Pro", price: "29.99", points: ["Tienda y 3 sitios web", "Dominio propio y SEO", "Pagos en línea"], href: REGISTER_SHOP, highlight: true },
-  { product: "Shop", name: "Business", price: "79.99", points: ["10 sitios web", "Roles y API", "Marca blanca"], href: REGISTER_SHOP },
+const PRICING: PricingGroup[] = [
+  {
+    id: "shop",
+    label: "Tienda online",
+    plans: [
+      {
+        name: "Pro",
+        price: "29.99",
+        tagline: "Para vender en línea y aparecer en Google.",
+        features: ["3 sitios web", "Dominio personalizado", "SEO avanzado", "Formularios y leads ilimitados", "Integración con WhatsApp", "Google Analytics y Meta Pixel"],
+        href: REGISTER_SHOP,
+        highlight: true,
+      },
+      {
+        name: "Business",
+        price: "79.99",
+        tagline: "Para empresas con varias marcas o equipos.",
+        features: ["10 sitios web", "Dominio personalizado", "Roles avanzados para tu equipo", "API pública y webhooks", "Marca blanca", "Soporte prioritario"],
+        href: REGISTER_SHOP,
+      },
+    ],
+  },
+  {
+    id: "food",
+    label: "Menú digital",
+    plans: [
+      {
+        name: "Básico",
+        price: "14.99",
+        tagline: "Todo para empezar a recibir pedidos.",
+        features: ["Menú digital ilimitado", "Código QR", "Pedidos por WhatsApp", "Delivery, retiro y mesa", "Panel de pedidos en vivo", "Hasta 2 usuarios"],
+        href: REGISTER_FOOD,
+      },
+      {
+        name: "Pro",
+        price: "29.99",
+        tagline: "Para restaurantes con más movimiento.",
+        features: ["Todo lo de Básico", "Hasta 5 usuarios", "Reportes de ventas", "Notificaciones en la app móvil", "Soporte prioritario"],
+        href: REGISTER_FOOD,
+        highlight: true,
+      },
+    ],
+  },
 ];
 
 /** Tarjetas de "Elige cómo quieres vender". */
@@ -650,74 +688,127 @@ export default function HomePage() {
         </section>
 
         {/* Precios */}
-        <section id="precios" className="scroll-mt-20 bg-[#201b51] py-20 text-white sm:py-28">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <section id="precios" className="relative scroll-mt-20 overflow-hidden bg-[#201b51] py-20 text-white sm:py-28">
+          <div className="pointer-events-none absolute -left-40 top-20 h-[460px] w-[460px] rounded-full bg-[#f29200]/15 blur-3xl" />
+          <div className="pointer-events-none absolute -right-40 bottom-0 h-[460px] w-[460px] rounded-full bg-[#715ba4]/30 blur-3xl" />
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-2xl text-center">
               <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight sm:text-6xl">Precios simples</h2>
-              <p className="text-white/70">3 días gratis · Sin tarjeta · En dólares</p>
+              <p className="mt-4 text-lg text-white/70">Un pago mensual en dólares. Sin comisión por venta.</p>
             </div>
-            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {PLANS.map((p) => (
-                <div
-                  key={`${p.product}-${p.name}`}
-                  className={`relative flex flex-col rounded-[1.75rem] p-7 ${p.highlight ? "bg-[#f29200] text-[#201b51]" : "bg-white text-[#201b51]"}`}
-                >
-                  {p.highlight ? (
-                    <span className="absolute -top-3 right-6 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#201b51] shadow">Más elegido</span>
-                  ) : null}
-                  <p className="text-sm font-semibold opacity-70">Klibix {p.product}</p>
-                  <p className="font-display text-2xl font-bold">{p.name}</p>
-                  <p className="mt-5 font-display">
-                    <span className="text-5xl font-extrabold">${p.price}</span>
-                    <span className="opacity-60">/mes</span>
-                  </p>
-                  <ul className="mt-6 space-y-2 text-sm">
-                    {p.points.map((pt) => (
-                      <li key={pt} className="flex gap-2">
-                        <Check className="h-4 w-4 shrink-0" aria-hidden />
-                        {pt}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    href={p.href}
-                    className={`mt-8 rounded-xl px-4 py-3 text-center text-sm font-semibold transition ${p.highlight ? "bg-[#201b51] text-white hover:bg-[#120f33]" : "bg-[#201b51]/5 hover:bg-[#201b51]/10"}`}
-                  >
-                    Probar gratis
-                  </Link>
-                </div>
+            <div className="mt-10">
+              <PricingTabs groups={PRICING} />
+            </div>
+            <ul className="mx-auto mt-12 grid max-w-4xl gap-4 text-sm text-white/80 sm:grid-cols-3">
+              {[
+                { icon: Gift, t: "3 días gratis", d: "Pruébalo todo sin pagar" },
+                { icon: CreditCard, t: "Sin tarjeta", d: "No pedimos datos de pago" },
+                { icon: ShieldCheck, t: "HTTPS incluido", d: "Tu sitio siempre seguro" },
+              ].map((b) => (
+                <li key={b.t} className="flex items-center gap-3 rounded-2xl bg-white/5 px-4 py-3 ring-1 ring-white/10">
+                  <b.icon className="h-5 w-5 shrink-0 text-[#f29200]" aria-hidden />
+                  <span>
+                    <span className="block font-semibold text-white">{b.t}</span>
+                    <span className="text-xs text-white/60">{b.d}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="preguntas" className="scroll-mt-20 bg-[#f4f1ec] py-20 sm:py-28">
+          <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:px-8">
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">Preguntas frecuentes</h2>
+              <p className="mt-4 text-lg text-slate-600">Lo que más nos preguntan antes de empezar.</p>
+              <div className="mt-8 hidden rounded-[2rem] bg-[#201b51] p-7 text-white lg:block">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f29200] text-[#201b51]">
+                  <MessageCircle className="h-5 w-5" aria-hidden />
+                </span>
+                <p className="mt-4 font-display text-2xl font-bold leading-tight">¿Todavía con dudas?</p>
+                <p className="mt-1 text-sm text-white/65">Pruébalo 3 días gratis y descubre si Klibix es para ti.</p>
+                <Link href={REGISTER_SHOP} className="mt-5 inline-flex items-center gap-2 font-semibold text-[#f29200] hover:underline">
+                  Crear cuenta gratis <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+            </div>
+            <div className="space-y-3">
+              {FAQ.map((f) => (
+                <details key={f.q} className="group rounded-2xl bg-white px-6 shadow-sm ring-1 ring-black/5 transition open:shadow-lg">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left font-semibold text-[#201b51] [&::-webkit-details-marker]:hidden">
+                    <h3 className="text-lg">{f.q}</h3>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f4f1ec] text-[#201b51] transition duration-300 group-open:rotate-45 group-open:bg-[#f29200]">
+                      <Plus className="h-4 w-4" aria-hidden />
+                    </span>
+                  </summary>
+                  <p className="pb-6 pr-12 leading-relaxed text-slate-600">{f.a}</p>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="preguntas" className="scroll-mt-20 py-20 sm:py-28">
-          <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:px-8">
-            <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">Preguntas frecuentes</h2>
-            <FaqList items={FAQ} />
-          </div>
-        </section>
-
         {/* CTA final */}
-        <section className="px-4 pb-20 sm:px-6 lg:px-8">
-          <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2.5rem] bg-[#f29200] px-6 py-20 text-center sm:py-28">
-            <h2 className="mx-auto max-w-3xl font-display text-5xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-7xl">Tu negocio, en línea. Hoy.</h2>
-            <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                href={REGISTER_SHOP}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#201b51] px-7 py-4 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#120f33]"
-              >
-                Crear mi tienda <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-              <Link
-                href={REGISTER_FOOD}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/60 px-7 py-4 font-semibold text-[#201b51] transition hover:bg-white"
-              >
-                Crear mi menú digital
-              </Link>
+        <section className="px-4 py-20 sm:px-6 lg:px-8">
+          <div className="relative mx-auto grid max-w-7xl items-center overflow-hidden rounded-[2.5rem] bg-[#201b51] lg:grid-cols-[1.1fr_1fr]">
+            <div className="pointer-events-none absolute -bottom-40 -left-20 h-[420px] w-[420px] rounded-full bg-[#f29200]/30 blur-3xl" />
+            <div className="pointer-events-none absolute -right-20 -top-32 h-[380px] w-[380px] rounded-full bg-[#715ba4]/40 blur-3xl" />
+            <div className="relative px-8 py-16 sm:px-14 sm:py-20">
+              <h2 className="font-display text-5xl font-extrabold leading-[0.95] tracking-tight text-white sm:text-6xl xl:text-7xl">
+                Tu negocio,
+                <span className="block">en línea.</span>
+                <span className="block text-[#f29200]">Hoy.</span>
+              </h2>
+              <p className="mt-5 max-w-md text-lg text-white/70">Crea tu tienda online o tu menú digital en minutos.</p>
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                <PrimaryCta href={REGISTER_SHOP}>Crear mi tienda</PrimaryCta>
+                <Link
+                  href={REGISTER_FOOD}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10"
+                >
+                  <UtensilsCrossed className="h-4 w-4" aria-hidden /> Crear mi menú digital
+                </Link>
+              </div>
+              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/65">
+                {["3 días gratis", "Sin tarjeta", "Desde $14.99/mes"].map((t) => (
+                  <li key={t} className="flex items-center gap-1.5">
+                    <Check className="h-4 w-4 text-[#f29200]" aria-hidden />
+                    {t}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="mt-6 text-sm font-medium text-[#201b51]/70">3 días gratis. Sin tarjeta.</p>
+
+            {/* Celulares con plantillas reales */}
+            <div className="relative hidden h-full min-h-[460px] lg:block" aria-hidden>
+              <div className="absolute bottom-[-80px] left-[8%] w-[46%] -rotate-[8deg]">
+                <div className="overflow-hidden rounded-[2rem] border-[7px] border-[#0d0a26] bg-[#0d0a26] shadow-2xl">
+                  <div className="relative aspect-[390/844] overflow-hidden rounded-[1.5rem]">
+                    <Image src={`${IMG}/plantillas/menu-digital-smash.webp`} alt="" fill sizes="260px" className="object-cover object-top" />
+                  </div>
+                </div>
+              </div>
+              <div className="absolute bottom-[-40px] right-[6%] w-[46%] rotate-[6deg]">
+                <div className="overflow-hidden rounded-[2rem] border-[7px] border-[#0d0a26] bg-[#0d0a26] shadow-2xl">
+                  <div className="relative aspect-[390/844] overflow-hidden rounded-[1.5rem]">
+                    <Image src={`${IMG}/plantillas/tienda-online-urban-noir.webp`} alt="" fill sizes="260px" className="object-cover object-top" />
+                  </div>
+                </div>
+              </div>
+              <div className="absolute left-1/2 top-16 z-10 -translate-x-1/2">
+                <div className="anim-float flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate-900 shadow-2xl">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400 text-[#201b51]">
+                    <Check className="h-5 w-5" strokeWidth={3} />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold">Tu tienda está en línea</p>
+                    <p className="text-xs text-slate-500">tunegocio.com</p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </main>

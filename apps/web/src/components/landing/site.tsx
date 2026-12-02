@@ -130,44 +130,91 @@ export function SiteHeader({
   );
 }
 
+const FOOTER_COLUMNS = [
+  {
+    title: "Productos",
+    links: [
+      { href: "/tienda-online", label: "Crear tienda online" },
+      { href: "/menu-digital", label: "Menú digital para restaurantes" },
+      { href: "/", label: "Página web para negocios" },
+    ],
+  },
+  {
+    title: "Klibix",
+    links: [
+      { href: "/#funciones", label: "Funciones" },
+      { href: "/#precios", label: "Precios" },
+      { href: "/#preguntas", label: "Preguntas frecuentes" },
+    ],
+  },
+  {
+    title: "Cuenta",
+    links: [
+      { href: "/login", label: "Iniciar sesión" },
+      { href: REGISTER_SHOP, label: "Crear cuenta" },
+      { href: REGISTER_FOOD, label: "Crear menú digital" },
+    ],
+  },
+];
+
 export function SiteFooter() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 text-sm text-slate-500 sm:px-6 md:grid-cols-4 lg:px-8">
-        <div className="md:col-span-2">
-          <Wordmark dark />
-          <p className="mt-3 max-w-sm">
-            Páginas web, tiendas online y menús digitales para negocios que
-            quieren vender en internet.
-          </p>
+    <footer className="relative overflow-hidden bg-[#120f33] text-white/65">
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[720px] -translate-x-1/2 rounded-full bg-[#f29200]/10 blur-3xl" />
+      <div className="relative mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
+        <div className="grid gap-10 pb-14 text-sm md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div>
+            <Link href="/" aria-label="Klibix, inicio">
+              <Wordmark className="h-9" />
+            </Link>
+            <p className="mt-4 max-w-xs leading-relaxed">Páginas web, tiendas online y menús digitales para negocios que quieren vender en internet.</p>
+            <div className="mt-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-white/40">Pagos seguros con</p>
+              <ul className="mt-3 flex flex-wrap items-center gap-2">
+                <li className="flex h-9 items-center rounded-xl bg-white px-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/brand/payphone.svg" alt="Payphone" width={175} height={24} className="h-3.5 w-auto" />
+                </li>
+                <li className="flex h-9 items-center rounded-xl bg-white px-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/brand/paypal.svg" alt="PayPal" width={124} height={33} className="h-4 w-auto" />
+                </li>
+                <li className="flex h-9 items-center gap-1 rounded-xl bg-white px-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/brand/mercadopago-icon.svg" alt="" width={32} height={32} className="h-5 w-5" />
+                  <span className="text-xs font-extrabold text-[#0a0080]">Mercado Pago</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          {FOOTER_COLUMNS.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <p className="font-semibold text-white">{col.title}</p>
+              <ul className="mt-4 space-y-3">
+                {col.links.map((l) => (
+                  <li key={l.label}>
+                    <Link href={l.href} className="transition hover:text-[#f29200]">
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
-        <nav aria-label="Productos" className="space-y-2">
-          <p className="font-semibold text-[#201b51]">Productos</p>
-          <Link href="/tienda-online" className="block hover:text-[#201b51]">
-            Crear tienda online
-          </Link>
-          <Link href="/menu-digital" className="block hover:text-[#201b51]">
-            Menú digital para restaurantes
-          </Link>
-          <Link href="/" className="block hover:text-[#201b51]">
-            Página web para negocios
-          </Link>
-        </nav>
-        <nav aria-label="Cuenta" className="space-y-2">
-          <p className="font-semibold text-[#201b51]">Cuenta</p>
-          <Link href="/login" className="block hover:text-[#201b51]">
-            Iniciar sesión
-          </Link>
-          <Link href={REGISTER_SHOP} className="block hover:text-[#201b51]">
-            Crear cuenta
-          </Link>
-          <Link href="/#precios" className="block hover:text-[#201b51]">
-            Precios
-          </Link>
-        </nav>
+
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 py-6 text-xs text-white/45 sm:flex-row">
+          <p>© {new Date().getFullYear()} Klibix. Todos los derechos reservados.</p>
+          <p>Precios en dólares (USD).</p>
+        </div>
       </div>
-      <p className="border-t border-slate-100 py-5 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} Klibix
+
+      {/* Marca gigante de fondo */}
+      <p
+        className="pointer-events-none select-none text-center font-display text-[24vw] font-extrabold leading-[0.75] tracking-tighter text-white/[0.04]"
+        aria-hidden
+      >
+        klibix
       </p>
     </footer>
   );
