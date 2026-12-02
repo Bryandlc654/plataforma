@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Bricolage_Grotesque } from "next/font/google";
 import { ArrowRight, ChevronDown, Menu } from "lucide-react";
+import { HeaderShell } from "./header-shell";
 
 /** Piezas compartidas de las páginas públicas de klibix.com (inicio y landings de producto). */
 
@@ -59,11 +60,14 @@ export function PrimaryCta({
 /** Cabecera fija. `cta` cambia el botón principal según la página (Shop o Food). */
 export function SiteHeader({
   cta = { href: REGISTER_SHOP, label: "Prueba gratis" },
+  transparent = false,
 }: {
   cta?: { href: string; label: string };
+  /** Flota transparente sobre el hero y se vuelve sólida al hacer scroll. */
+  transparent?: boolean;
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#201b51]/95 backdrop-blur">
+    <HeaderShell transparent={transparent}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" aria-label="Klibix, inicio">
           <Wordmark />
@@ -122,7 +126,7 @@ export function SiteHeader({
           </details>
         </div>
       </div>
-    </header>
+    </HeaderShell>
   );
 }
 

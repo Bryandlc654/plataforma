@@ -59,7 +59,11 @@ const IMG = "/images/landing";
 /** Palabras que rotan en el titular. La primera se repite al final para que el bucle no salte. */
 const ROTATING = ["página web", "tienda online", "menú digital"];
 
-const WORKS_WITH = ["Payphone", "PayPal", "Deuna", "WhatsApp", "Google", "Meta Pixel"];
+/** Pasarelas de pago integradas (logos oficiales en public/images/brand). */
+const PAYMENT_LOGOS = [
+  { name: "Payphone", src: "/images/brand/payphone.svg", w: 175, h: 24, cls: "h-5 sm:h-6" },
+  { name: "PayPal", src: "/images/brand/paypal.svg", w: 124, h: 33, cls: "h-7 sm:h-8" },
+];
 
 const CHIPS = ["Pagos en línea", "Dominio propio", "SEO", "WhatsApp", "Cupones", "Stock", "Reservas", "Blog", "Leads", "Analítica", "App móvil", "Equipo"];
 
@@ -117,11 +121,11 @@ export default function HomePage() {
   return (
     <div className={`${display.variable} bg-white text-slate-800`}>
       <JsonLd data={JSON_LD} />
-      <SiteHeader />
+      <SiteHeader transparent />
 
       <main className="overflow-x-clip">
         {/* Hero a pantalla completa */}
-        <section className="relative isolate min-h-[640px] overflow-hidden bg-[#201b51] text-white lg:min-h-[720px]">
+        <section className="relative isolate min-h-[700px] overflow-hidden bg-[#201b51] text-white lg:min-h-[780px]">
           <Image
             src={`${IMG}/emprendedora-caja.jpg`}
             alt="Emprendedora gestionando las ventas de su negocio"
@@ -132,8 +136,10 @@ export default function HomePage() {
           />
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#201b51] via-[#201b51]/85 to-[#201b51]/10" />
           <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-[#201b51]/80 to-transparent lg:hidden" />
+          {/* Oscurece la parte superior para que el menú transparente se lea sobre la foto */}
+          <div className="absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-[#201b51]/80 to-transparent" />
 
-          <div className="mx-auto flex max-w-7xl flex-col justify-center px-4 pb-16 pt-16 sm:px-6 lg:min-h-[720px] lg:px-8 lg:pb-24">
+          <div className="relative mx-auto flex max-w-7xl flex-col justify-center px-4 pb-16 pt-32 sm:px-6 lg:min-h-[780px] lg:px-8 lg:pb-24 lg:pt-28">
             <h1 className="max-w-3xl font-display text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl lg:text-8xl">
               <span className="sr-only">Crea la página web, tienda online o menú digital de tu negocio</span>
               <span aria-hidden>
@@ -166,40 +172,48 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
-          </div>
 
-          {/* Tarjetas flotantes */}
-          <div className="pointer-events-none absolute bottom-10 right-6 hidden flex-col items-end gap-3 lg:flex xl:right-16" aria-hidden>
-            <div className="anim-float-slow flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate-900 shadow-2xl">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400 text-[#201b51]">
-                <Check className="h-5 w-5" strokeWidth={3} />
-              </span>
-              <div>
-                <p className="text-sm font-bold">Pago aprobado</p>
-                <p className="text-xs text-slate-500">Pedido #1042</p>
+            {/* Notificaciones: aparecen de una en una */}
+            <div className="relative mt-12 h-[76px] w-full max-w-[340px] lg:absolute lg:bottom-24 lg:right-8 lg:mt-0" aria-hidden>
+              <div className="notif-cycle absolute inset-x-0 bottom-0 overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl shadow-black/30">
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-[#201b51]">
+                    <Check className="h-5 w-5" strokeWidth={3} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold">Pago aprobado</p>
+                    <p className="text-xs text-slate-500">Pedido #1042 · ahora</p>
+                  </div>
+                  <span className="font-display text-xl font-extrabold text-[#201b51]">$98.90</span>
+                </div>
+                <span className="notif-progress block h-1 bg-emerald-400" />
               </div>
-              <span className="ml-4 font-display text-xl font-extrabold text-[#201b51]">$98.90</span>
-            </div>
-            <div className="anim-float mr-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate-900 shadow-2xl">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25d366] text-white">
-                <MessageCircle className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-sm font-bold">Nuevo pedido por WhatsApp</p>
-                <p className="text-xs text-slate-500">Mesa 4 · $27.75</p>
+              <div className="notif-cycle notif-delay-1 absolute inset-x-0 bottom-0 overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl shadow-black/30">
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-white">
+                    <MessageCircle className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold">Nuevo pedido por WhatsApp</p>
+                    <p className="text-xs text-slate-500">Mesa 4 · ahora</p>
+                  </div>
+                  <span className="font-display text-xl font-extrabold text-[#201b51]">$27.75</span>
+                </div>
+                <span className="notif-progress block h-1 bg-[#25d366]" />
               </div>
             </div>
           </div>
         </section>
 
-        {/* Funciona con */}
+        {/* Pasarelas de pago */}
         <section className="border-b border-slate-100 py-8">
-          <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 sm:px-6 md:flex-row md:justify-between lg:px-8">
-            <p className="text-sm font-medium text-slate-500">Funciona con</p>
-            <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
-              {WORKS_WITH.map((w) => (
-                <li key={w} className="font-display text-xl font-bold text-slate-400">
-                  {w}
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-center gap-5 px-4 sm:flex-row sm:gap-12 sm:px-6 lg:px-8">
+            <p className="text-sm font-medium text-slate-500">Cobra en línea con</p>
+            <ul className="flex items-center gap-10 sm:gap-14">
+              {PAYMENT_LOGOS.map((l) => (
+                <li key={l.name}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={l.src} alt={l.name} width={l.w} height={l.h} className={`w-auto ${l.cls}`} />
                 </li>
               ))}
             </ul>

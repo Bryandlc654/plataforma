@@ -360,3 +360,27 @@
 @media (prefers-reduced-motion: reduce) {
   .word-rotate-3 { animation: none; }
 }
+
+/* Notificaciones del hero: aparecen de una en una (2 tarjetas, 4 s cada una). */
+@keyframes notifCycle {
+  0% { opacity: 0; transform: translateY(28px) scale(0.92); filter: blur(6px); }
+  6% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  9% { transform: translateY(0) scale(1.02); }
+  12% { transform: translateY(0) scale(1); }
+  44% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  50% { opacity: 0; transform: translateY(-18px) scale(0.96); filter: blur(6px); }
+  100% { opacity: 0; transform: translateY(-18px) scale(0.96); filter: blur(6px); }
+}
+@keyframes notifProgress {
+  0% { transform: scaleX(0); }
+  44% { transform: scaleX(1); }
+  100% { transform: scaleX(1); }
+}
+.notif-cycle { opacity: 0; animation: notifCycle 8s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+.notif-cycle .notif-progress { transform-origin: left; animation: notifProgress 8s linear infinite both; }
+.notif-delay-1, .notif-delay-1 .notif-progress { animation-delay: 4s; }
+@media (prefers-reduced-motion: reduce) {
+  .notif-cycle { animation: none; opacity: 1; }
+  .notif-cycle .notif-progress { animation: none; }
+  .notif-delay-1 { display: none; }
+}
