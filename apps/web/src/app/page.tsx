@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, CreditCard, LayoutDashboard, MessageCircle, Search, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Check, CreditCard, LayoutDashboard, MessageCircle, Search, ShoppingBag, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
 import Reveal from "@/components/landing/reveal";
 import { CountUp } from "@/components/landing/count-up";
 import {
@@ -68,7 +68,11 @@ const PAYMENT_LOGOS = [
 
 const CHIPS = ["Pagos en línea", "Dominio propio", "SEO", "WhatsApp", "Cupones", "Stock", "Reservas", "Blog", "Leads", "Analítica", "App móvil", "Equipo"];
 
-const STEPS = ["Elige una plantilla", "Sube tus productos", "Empieza a vender"];
+const STEPS = [
+  { title: "Elige tu plantilla", line: "Diseños listos para tu tipo de negocio." },
+  { title: "Sube tus productos", line: "Fotos, precios y variantes desde el panel." },
+  { title: "Empieza a vender", line: "Publica con tu dominio y recibe pedidos." },
+];
 
 const PLANS = [
   { product: "Food", name: "Básico", price: "14.99", points: ["Menú digital QR", "Pedidos por WhatsApp", "Panel en vivo"], href: REGISTER_FOOD },
@@ -151,6 +155,25 @@ const JSON_LD = {
     faqJsonLd(FAQ),
   ],
 };
+
+/** Número + título + una línea de cada paso de "Lista en minutos". */
+function StepHead({ n, title, line, dark = false, accent = false }: { n: number; title: string; line: string; dark?: boolean; accent?: boolean }) {
+  return (
+    <div className="flex items-start gap-4">
+      <span
+        className={`relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl font-display text-xl font-extrabold shadow-lg ${
+          dark ? "bg-[#f29200] text-[#201b51]" : accent ? "bg-[#201b51] text-[#f29200]" : "bg-[#201b51] text-white"
+        }`}
+      >
+        {n}
+      </span>
+      <div>
+        <h3 className="font-display text-2xl font-bold leading-tight">{title}</h3>
+        <p className={`mt-1 text-sm ${dark ? "text-white/65" : accent ? "text-[#201b51]/75" : "text-slate-600"}`}>{line}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function HomePage() {
   return (
@@ -504,29 +527,124 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Pasos con fotos */}
-        <section className="py-20 sm:py-28">
+        {/* Lista en minutos: 3 pasos con mini pantallas */}
+        <section className="relative overflow-hidden py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4" aria-hidden>
-              {["moda-producto", "pizza-pedido-online", "producto-audifonos", "cafe-cafeteria"].map((f, i) => (
-                <div key={f} className={`relative aspect-[3/4] overflow-hidden rounded-[1.75rem] ${i % 2 ? "md:mt-12" : ""}`}>
-                  <Image src={`${IMG}/${f}.jpg`} alt="" fill sizes="(min-width: 768px) 25vw, 50vw" className="object-cover" />
-                </div>
-              ))}
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">
+                Lista en <span className="relative inline-block">minutos<svg viewBox="0 0 300 20" className="absolute -bottom-2 left-0 h-3 w-full text-[#f29200]" preserveAspectRatio="none" aria-hidden><path d="M3 14 C 60 3, 120 3, 180 9 S 270 16, 297 6" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" /></svg></span>
+              </h2>
+              <p className="max-w-sm text-lg text-slate-600">Tres pasos y tu negocio ya está en línea. Sin programar.</p>
             </div>
-            <div className="mt-16 grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-center">
-              <h2 className="font-display text-4xl font-extrabold leading-none tracking-tight text-[#201b51] sm:text-6xl">Lista en minutos</h2>
-              <ol className="grid gap-6 sm:grid-cols-3">
-                {STEPS.map((s, i) => (
-                  <li key={s} className="border-t-2 border-[#201b51] pt-4">
-                    <span className="font-display text-sm font-bold text-[#b36b00]">0{i + 1}</span>
-                    <p className="mt-1 font-display text-xl font-bold text-[#201b51]">{s}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div className="mt-12">
+
+            <ol className="relative mt-14 grid gap-6 lg:grid-cols-3">
+              {/* Línea de recorrido entre pasos */}
+              <div className="pointer-events-none absolute left-[16%] right-[16%] top-11 hidden border-t-2 border-dashed border-[#201b51]/20 lg:block" aria-hidden />
+
+              {/* Paso 1: plantilla */}
+              <li className="relative">
+                <Reveal className="h-full">
+                  <div className="flex h-full flex-col rounded-[2rem] bg-[#f4f1ec] p-7">
+                    <StepHead n={1} title={STEPS[0].title} line={STEPS[0].line} />
+                    <div className="mt-8 grid grid-cols-3 items-end gap-3" aria-hidden>
+                      {["pagina-web-graduate", "tienda-online-urban-noir", "menu-digital-smash"].map((t, k) => (
+                        <div
+                          key={t}
+                          className={`relative overflow-hidden rounded-xl bg-white shadow-md transition ${k === 1 ? "select-pulse -translate-y-2 ring-[3px] ring-[#f29200]" : "opacity-70"}`}
+                        >
+                          <div className="relative aspect-[3/4]">
+                            <Image src={`${IMG}/plantillas/${t}.webp`} alt="" fill sizes="120px" className="object-cover object-top" />
+                          </div>
+                          {k === 1 ? (
+                            <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#f29200] text-[#201b51] shadow">
+                              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                            </span>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-4 text-center text-xs font-semibold text-slate-500" aria-hidden>
+                      Plantilla <span className="text-[#201b51]">Urban Noir</span> seleccionada
+                    </p>
+                  </div>
+                </Reveal>
+              </li>
+
+              {/* Paso 2: productos */}
+              <li className="relative">
+                <Reveal delay={120} className="h-full">
+                  <div className="flex h-full flex-col rounded-[2rem] bg-[#201b51] p-7 text-white">
+                    <StepHead n={2} title={STEPS[1].title} line={STEPS[1].line} dark />
+                    <div className="mt-8 rounded-2xl bg-white p-4 text-[#201b51] shadow-2xl" aria-hidden>
+                      <div className="flex gap-3">
+                        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl">
+                          <Image src={`${IMG}/hamburguesa-menu-digital.jpg`} alt="" fill sizes="80px" className="object-cover" />
+                          <span className="upload-done absolute inset-0 flex items-center justify-center bg-[#201b51]/55">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-400 text-[#201b51]">
+                              <Check className="h-4 w-4" strokeWidth={3} />
+                            </span>
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold">Hamburguesa doble</div>
+                          <div className="flex gap-2">
+                            <div className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold">$8.50</div>
+                            <div className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-400">Stock 24</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <span className="upload-bar block h-full rounded-full bg-[#f29200]" />
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                          <span className="relative inline-flex h-4 w-7 items-center rounded-full bg-emerald-400">
+                            <span className="absolute right-0.5 h-3 w-3 rounded-full bg-white" />
+                          </span>
+                          Visible en tu tienda
+                        </span>
+                        <span className="rounded-lg bg-[#201b51] px-3 py-1.5 text-xs font-bold text-white">Guardar</span>
+                      </div>
+                    </div>
+                  </div>
+                </Reveal>
+              </li>
+
+              {/* Paso 3: vender */}
+              <li className="relative">
+                <Reveal delay={240} className="h-full">
+                  <div className="flex h-full flex-col rounded-[2rem] bg-[#f29200] p-7 text-[#201b51]">
+                    <StepHead n={3} title={STEPS[2].title} line={STEPS[2].line} accent />
+                    <div className="relative mt-8 flex-1" aria-hidden>
+                      <div className="flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-lg">
+                        <span className="relative flex h-2.5 w-2.5">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                        </span>
+                        tunegocio.com
+                        <span className="ml-auto rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">En línea</span>
+                      </div>
+                      <div className="sale-pop mt-4 rounded-2xl bg-[#201b51] p-4 text-white shadow-2xl">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f29200] text-[#201b51]">
+                            <ShoppingBag className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold">¡Primera venta!</p>
+                            <p className="text-xs text-white/60">Pedido #0001 · Tarjeta</p>
+                          </div>
+                          <span className="font-display text-xl font-extrabold text-[#f29200]">$39.90</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </Reveal>
+              </li>
+            </ol>
+
+            <div className="mt-12 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <PrimaryCta href={REGISTER_SHOP}>Empieza gratis</PrimaryCta>
+              <p className="text-sm text-slate-500">3 días gratis · Sin tarjeta</p>
             </div>
           </div>
         </section>
