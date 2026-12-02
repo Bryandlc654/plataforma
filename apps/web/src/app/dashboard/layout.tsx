@@ -312,10 +312,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {platformLogo ? (
             <img src={platformLogo} alt="Logo de la plataforma" className="h-7 w-auto max-w-[150px] object-contain" />
           ) : (
-            <>
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--color-secondary)] text-sm font-black text-[var(--color-on-secondary)]">P</span>
-              <span className="font-semibold tracking-tight">Plataforma</span>
-            </>
+            <img src="/images/brand/klibix-logo-white.png" alt="Klibix" className="h-6 w-auto" />
           )}
         </Link>
 

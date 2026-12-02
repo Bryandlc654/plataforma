@@ -72,12 +72,7 @@ export function BrandMark({ className = "" }: { className?: string }) {
           className="h-12 w-auto max-w-[220px] object-contain"
         />
       ) : (
-        <>
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-secondary)] text-lg font-black text-[var(--color-on-secondary)]">
-            P
-          </span>
-          <span className="text-xl font-semibold tracking-tight">Plataforma</span>
-        </>
+        <img src="/images/brand/klibix-logo-white.png" alt="Klibix" className="h-10 w-auto" />
       )}
     </Link>
   );
