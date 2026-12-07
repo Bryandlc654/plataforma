@@ -43,7 +43,7 @@ const LABELS: Record<string, string> = {
   // Comunes en las plantillas de diseño
   hideLogoText: "Ocultar el texto junto al logo", searchUrl: "Enlace del botón Buscar",
   autoplaySeconds: "Cambiar de diapositiva cada (segundos)", watermark: "Texto de fondo", newsletter: "Mostrar como formulario de suscripción",
-  imageAlt: "Texto alternativo de la imagen", currency: "Símbolo de moneda", addToCartText: "Texto del botón «Añadir al carrito»",
+  imageAlt: "Texto alternativo de la imagen", currency: "Símbolo de moneda", addToCartText: "Texto del botón «Añadir al carrito»", soldOutText: "Texto de producto agotado",
   compareAt: "Precio anterior (tachado)", social: "Redes sociales", legalLinks: "Enlaces legales", socialTitle: "Título de redes sociales",
   id: "Código del producto", newsletterLabel: "Etiqueta del correo", scrollText: "Texto «Desplázate»", exploreText: "Texto del botón explorar",
   emptyText: "Texto cuando no hay reseñas", emptyTitle: "Título cuando no hay reseñas", ratingLabel: "Etiqueta de calificación",
@@ -51,6 +51,7 @@ const LABELS: Record<string, string> = {
   // Checkout (Urban Noir)
   coTitle: "Título", coSubtitle: "Subtítulo", coEmptyText: "Texto de carrito vacío", coBackText: "Texto «Volver a la tienda»",
   coTotalLabel: "Etiqueta del total", coDeliveryTitle: "Título de datos de entrega", coPaymentTitle: "Título de método de pago",
+  coCouponApply: "Texto del botón aplicar cupón", coSubtotalLabel: "Etiqueta del subtotal", coDiscountLabel: "Etiqueta del descuento",
   coCodTitle: "Nombre del pago contra entrega", coCodDesc: "Descripción del pago contra entrega", coPaypalTitle: "Título del pago con PayPal",
   coPaypalDesc: "Descripción de PayPal", coPaypalNote: "Nota de PayPal", coPayphoneTitle: "Título del pago con Payphone",
   coPayphoneDesc: "Descripción de Payphone", coPayphoneNote: "Nota de Payphone", coConfirmText: "Texto del botón confirmar",

@@ -3593,6 +3593,15 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "coBackText": {
         "default": "Volver a la tienda"
       },
+      "coCouponApply": {
+        "default": "Aplicar"
+      },
+      "coSubtotalLabel": {
+        "default": "Subtotal"
+      },
+      "coDiscountLabel": {
+        "default": "Descuento"
+      },
       "coTotalLabel": {
         "default": "Total a pagar"
       },
@@ -3843,6 +3852,9 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "subtitle": {},
       "addToCartText": {
         "default": "Añadir al carrito"
+      },
+      "soldOutText": {
+        "default": "Agotado"
       },
       "buttonText": {},
       "buttonUrl": {

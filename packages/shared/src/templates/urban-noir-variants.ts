@@ -135,13 +135,13 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
             <div id="un-co-coupon" class="mb-5">
               <div class="flex gap-2">
                 <input id="un-coupon-input" maxlength="40" autocomplete="off" placeholder="¿Tienes un cupón?" class="flex-1 min-w-0 border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50">
-                <button type="button" id="un-coupon-apply" class="border border-black bg-black text-white px-5 text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors">Aplicar</button>
+                <button type="button" id="un-coupon-apply" class="border border-black bg-black text-white px-5 text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors"><span data-ed="coCouponApply">${c.coCouponApply || "Aplicar"}</span></button>
               </div>
               <p id="un-coupon-msg" class="hidden text-xs mt-2" role="status"></p>
             </div>
             <div class="space-y-1 mb-3 text-sm">
-              <div class="flex justify-between"><span class="uppercase tracking-widest text-gray-500">Subtotal</span><span id="un-co-subtotal" class="font-bold">${sym}0.00</span></div>
-              <div id="un-co-discount-row" class="flex justify-between text-green-700" style="display:none"><span class="uppercase tracking-widest">Descuento <span id="un-co-discount-code"></span></span><span id="un-co-discount" class="font-bold"></span></div>
+              <div class="flex justify-between"><span class="uppercase tracking-widest text-gray-500" data-ed="coSubtotalLabel">${c.coSubtotalLabel || "Subtotal"}</span><span id="un-co-subtotal" class="font-bold">${sym}0.00</span></div>
+              <div id="un-co-discount-row" class="flex justify-between text-green-700" style="display:none"><span class="uppercase tracking-widest"><span data-ed="coDiscountLabel">${c.coDiscountLabel || "Descuento"}</span> <span id="un-co-discount-code"></span></span><span id="un-co-discount" class="font-bold"></span></div>
               <div id="un-co-ship-row" class="flex justify-between"><span class="uppercase tracking-widest text-gray-500">Envío</span><span id="un-co-shipping" class="font-bold">—</span></div>
             </div>
             <div class="flex justify-between items-baseline border-t-2 border-black pt-4 mb-8">
@@ -581,7 +581,7 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
                   </div>` : `<span class="font-bold">${currency}${item.price}</span>`}
                 </div>
                 ${item.soldOut
-                  ? `<p class="sm:hidden mt-3 w-full border border-gray-300 py-3 text-center uppercase tracking-widest text-xs font-bold text-gray-400">Agotado</p>`
+                  ? `<p class="sm:hidden mt-3 w-full border border-gray-300 py-3 text-center uppercase tracking-widest text-xs font-bold text-gray-400" data-ed="soldOutText">${c.soldOutText || "Agotado"}</p>`
                   : `<button type="button" data-add-cart data-id="${esc(item.id)}" data-title="${esc(item.title)}" data-price="${esc(item.price)}" data-image="${esc(item.image)}" class="sm:hidden mt-3 w-full bg-black text-white py-3 uppercase tracking-widest text-xs font-bold active:bg-gray-800">${c.addToCartText || "Añadir al carrito"}</button>`}
               </div>`;
             }).join("")}
