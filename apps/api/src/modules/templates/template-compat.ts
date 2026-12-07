@@ -46,7 +46,7 @@ const LIB_SIGNATURES: LibSignature[] = [
   { name: "Bootstrap", re: /\bbootstrap(?:\.bundle)?(?:\.min)?\.js|data-bs-|navbar-toggler|carousel-item|modal-dialog|accordion-button/i, shim: "bootstrap" },
   { name: "jQuery", re: /jquery(?:-\d[\d.]*)?(?:\.min)?\.js|\$\(document\)|jQuery\(/i },
   { name: "Swiper", re: /\bswiper(?:-bundle)?(?:\.min)?\.(?:js|css)|\bswiper-slide\b/i, shim: "carousel" },
-  { name: "Owl Carousel", re: /owl[.\-]?carousel/i, shim: "carousel" },
+  { name: "Owl Carousel", re: /owl[.-]?carousel/i, shim: "carousel" },
   { name: "Slick", re: /\bslick(?:\.min)?\.(?:js|css)|\bslick-slider\b/i, shim: "carousel" },
   { name: "Splide", re: /\bsplide\b/i, shim: "carousel" },
   { name: "Glide.js", re: /glide(?:\.min)?\.(?:js|css)|\bglide__slide\b/i, shim: "carousel" },
