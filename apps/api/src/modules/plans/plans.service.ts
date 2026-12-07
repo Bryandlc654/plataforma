@@ -54,9 +54,9 @@ export class PlansService {
   }
 
   async findAll(product?: string) {
-    // El plan "free" es la base de la prueba de ambos productos.
+    // El plan "free" es la base de la prueba de todos los productos.
     const where: any = { isActive: true };
-    if (product === "shop" || product === "food") {
+    if (product === "shop" || product === "food" || product === "job") {
       where.OR = [{ product }, { slug: "free" }];
     }
     return this.prisma.plan.findMany({

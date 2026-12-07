@@ -8,7 +8,8 @@ export function publicBaseUrl(): string {
     process.env.PUBLIC_SITE_URL ||
     process.env.PUBLIC_APP_URL ||
     process.env.NEXT_PUBLIC_APP_URL;
-  const base = explicit && !/localhost/.test(explicit)
+  // Igual que la API: en producción nunca se publica un enlace local.
+  const base = explicit && (!/localhost/.test(explicit) || process.env.NODE_ENV !== "production")
     ? explicit.replace(/\/+$/, "")
     : "https://klibix.com";
   return base;

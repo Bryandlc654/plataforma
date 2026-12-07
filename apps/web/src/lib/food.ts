@@ -176,3 +176,29 @@ export function timeAgo(date: string | Date) {
 }
 
 export const unwrap = <T,>(res: any): T => (res?.data ?? res) as T;
+
+/** Código de país telefónico según la zona horaria del restaurante (para números escritos en formato local). */
+const TZ_CALLING_CODE: Record<string, string> = {
+  "America/Guayaquil": "593", "America/Bogota": "57", "America/Lima": "51", "America/Mexico_City": "52",
+  "America/Santiago": "56", "America/Argentina/Buenos_Aires": "54", "America/Caracas": "58",
+  "America/Santo_Domingo": "1", "America/Panama": "507", "America/Costa_Rica": "506", "America/Montevideo": "598",
+  "America/La_Paz": "591", "America/Asuncion": "595", "America/New_York": "1", "Europe/Madrid": "34",
+};
+
+/**
+ * Número para wa.me (solo dígitos, con código de país). Acepta lo que la gente escribe:
+ * "+593 99 123 4567", "0991234567" o "991234567" → "593991234567". Devuelve "" si no sirve.
+ */
+export function whatsappNumber(phone: string | null | undefined, timezone = "America/Guayaquil"): string {
+  const raw = String(phone || "").trim();
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.length < 7) return "";
+  // Con "+" o "00" delante, la persona ya escribió el código de país.
+  if (raw.startsWith("+") || raw.replace(/\s/g, "").startsWith("00")) return d;
+  const cc = TZ_CALLING_CODE[timezone] || "593";
+  if (d.startsWith(cc) && d.length > 10) return d;
+  // Formato local (con o sin el 0 inicial): se antepone el código del país del restaurante.
+  if (d.length <= 10) return cc + d.replace(/^0+/, "");
+  return d;
+}

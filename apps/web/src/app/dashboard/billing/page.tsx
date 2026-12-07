@@ -42,7 +42,7 @@ export default function BillingPage() {
     try {
       const [a, b, c, d]: any[] = await Promise.all([
         api.get("/subscriptions/current"),
-        api.get(`/plans?product=${tenant?.product === "food" ? "food" : "shop"}`),
+        api.get(`/plans?product=${tenant?.product === "food" ? "food" : tenant?.product === "job" ? "job" : "shop"}`),
         api.get("/billing/invoices"),
         api.get("/billing/payment-methods"),
       ]);

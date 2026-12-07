@@ -147,7 +147,7 @@ export function normalizeFoodSettings(raw: any): FoodSettings {
     accentColor: /^#[0-9a-fA-F]{6}$/.test(r.accentColor || "") ? r.accentColor : d.accentColor,
     theme: r.theme === "light" ? "light" : "dark",
     announcement: str(r.announcement, 160, d.announcement),
-    whatsapp: str(r.whatsapp, 20).replace(/[^\d]/g, ""),
+    whatsapp: whatsappNumber(str(r.whatsapp, 20), timezone),
     phone: str(r.phone, 30),
     address: str(r.address, 200),
     mapsUrl: safeUrl(r.mapsUrl),
@@ -238,12 +238,37 @@ export interface FoodProductExtras {
   optionGroups: FoodOptionGroup[];
   tags: string[];
   soldOut: boolean;
+  /** Hasta cuándo dura el "agotado por hoy" (medianoche local del restaurante). */
+  soldOutUntil?: string | null;
+}
+
+/** Diferencia (ms) entre la hora local de una zona horaria y UTC en un instante dado. */
+function tzOffsetMs(timezone: string, date: Date): number {
+  const parts: Record<string, string> = {};
+  for (const p of new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(date)) parts[p.type] = p.value;
+  const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** Próxima medianoche en la zona horaria del restaurante (fin del "hoy" local). */
+export function nextLocalMidnight(timezone: string, now = new Date()): Date {
+  const local = new Date(now.getTime() + tzOffsetMs(timezone, now));
+  const tomorrowLocal = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1);
+  // El desfase de mañana puede cambiar (horario de verano): se recalcula en ese instante.
+  return new Date(tomorrowLocal - tzOffsetMs(timezone, new Date(tomorrowLocal)));
 }
 
 const shortId = () => Math.random().toString(36).slice(2, 10);
 
-export function normalizeProductExtras(raw: any): FoodProductExtras {
+export function normalizeProductExtras(raw: any, now = new Date()): FoodProductExtras {
   const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const until = r.soldOutUntil ? new Date(r.soldOutUntil) : null;
+  const validUntil = until && !Number.isNaN(until.getTime()) ? until : null;
+  // "Agotado por hoy" vence solo a la medianoche local; sin fecha (datos antiguos) sigue agotado.
+  const soldOut = bool(r.soldOut, false) && (!validUntil || validUntil > now);
   const groups = Array.isArray(r.optionGroups) ? r.optionGroups.slice(0, 12) : [];
   return {
     optionGroups: groups
@@ -265,7 +290,8 @@ export function normalizeProductExtras(raw: any): FoodProductExtras {
       .map((t: any) => str(t, 24))
       .filter(Boolean)
       .slice(0, 4),
-    soldOut: bool(r.soldOut, false),
+    soldOut,
+    soldOutUntil: soldOut && validUntil ? validUntil.toISOString() : null,
   };
 }
 
@@ -277,4 +303,30 @@ export function firstImage(images: any): string {
   }
   if (images && typeof images === "object") return images.url || images.src || "";
   return "";
+}
+
+/** Código de país telefónico según la zona horaria del restaurante (para números escritos en formato local). */
+const TZ_CALLING_CODE: Record<string, string> = {
+  "America/Guayaquil": "593", "America/Bogota": "57", "America/Lima": "51", "America/Mexico_City": "52",
+  "America/Santiago": "56", "America/Argentina/Buenos_Aires": "54", "America/Caracas": "58",
+  "America/Santo_Domingo": "1", "America/Panama": "507", "America/Costa_Rica": "506", "America/Montevideo": "598",
+  "America/La_Paz": "591", "America/Asuncion": "595", "America/New_York": "1", "Europe/Madrid": "34",
+};
+
+/**
+ * Número para wa.me (solo dígitos, con código de país). Acepta lo que la gente escribe:
+ * "+593 99 123 4567", "0991234567" o "991234567" → "593991234567". Devuelve "" si no sirve.
+ */
+export function whatsappNumber(phone: string | null | undefined, timezone = "America/Guayaquil"): string {
+  const raw = String(phone || "").trim();
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.length < 7) return "";
+  // Con "+" o "00" delante, la persona ya escribió el código de país.
+  if (raw.startsWith("+") || raw.replace(/\s/g, "").startsWith("00")) return d;
+  const cc = TZ_CALLING_CODE[timezone] || "593";
+  if (d.startsWith(cc) && d.length > 10) return d;
+  // Formato local (con o sin el 0 inicial): se antepone el código del país del restaurante.
+  if (d.length <= 10) return cc + d.replace(/^0+/, "");
+  return d;
 }

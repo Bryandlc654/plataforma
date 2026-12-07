@@ -10,6 +10,7 @@ import {
   OrderStatus,
   PAYMENT_LABELS,
   STATUS_META,
+  whatsappNumber,
   money,
   nextStatus,
   timeAgo,
@@ -76,10 +77,14 @@ function OrderCard({ o, sym, onOpen, onAdvance, busy }: { o: FoodOrder; sym: str
           {o.items.slice(0, 3).map((i) => (
             <li key={i.id} className="truncate">
               <span className="font-semibold text-[#303030]">{i.quantity}×</span> {i.name}
+              {/* La cocina ve los extras y notas sin abrir el pedido. */}
+              {i.options.length > 0 && <span className="text-[#8a8a8a]"> · {i.options.map((op) => op.name).join(", ")}</span>}
+              {i.notes && <span className="text-[#8a6100]"> · “{i.notes}”</span>}
             </li>
           ))}
           {o.items.length > 3 && <li className="text-[#8a8a8a]">+{o.items.length - 3} más</li>}
         </ul>
+        {o.notes && <p className="mt-1.5 line-clamp-2 rounded bg-[#fff5ea] px-1.5 py-0.5 text-[12px] text-[#5e4200]">Nota: {o.notes}</p>}
         <div className="mt-2 flex items-center justify-between border-t border-[#ebebeb] pt-2 text-[12px]">
           <span className="text-[#8a8a8a]">{units} {units === 1 ? "producto" : "productos"}</span>
           <span className="text-[13px] font-semibold text-[#303030]">{money(o.total, sym)}</span>
@@ -109,7 +114,7 @@ function printTicket(o: FoodOrder, sym: string, restaurant: string) {
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido #${o.number}</title>
 <style>body{font:13px/1.4 ui-monospace,Menlo,monospace;margin:16px;color:#000}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:4px 0;vertical-align:top;border-bottom:1px dashed #999}.r{text-align:right;white-space:nowrap}.op{font-size:12px;color:#333;padding-left:12px}.t{font-size:16px;font-weight:bold}</style>
 </head><body><h1>${esc(restaurant)}</h1><p>Pedido <b>#${o.number}</b> · ${new Date(o.createdAt).toLocaleString("es")}</p>
-<p>${esc(o.customerName || "")} · ${esc(o.customerPhone || "")}<br>${o.fulfillment ? FULFILLMENT_LABELS[o.fulfillment] : ""}${
+<p>${esc(o.customerName || "")}${o.customerPhone ? ` · ${esc(o.customerPhone)}` : ""}<br>${o.fulfillment ? FULFILLMENT_LABELS[o.fulfillment] : ""}${
     o.deliveryAddress ? `: ${esc(o.deliveryAddress)}` : ""
   }</p><table>${rows}</table>
 <p>Subtotal: ${money(o.subtotal, sym)}${o.deliveryFee ? `<br>Envío: ${money(o.deliveryFee, sym)}` : ""}<br><span class="t">Total: ${money(o.total, sym)}</span><br>Pago: ${
@@ -119,6 +124,50 @@ function printTicket(o: FoodOrder, sym: string, restaurant: string) {
   w.document.close();
 }
 
+/** Envío del pedido: si quedó "por confirmar", el restaurante lo fija aquí y el total se recalcula. */
+function DeliveryFeeRow({ o, sym, busy, onSave }: { o: FoodOrder; sym: string; busy: boolean; onSave: (fee: number) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const editable = o.status !== "cancelled" && o.status !== "delivered" && !(o.paid && o.paymentMethod === "payphone");
+  if (editing) {
+    const fee = Number(value.replace(",", "."));
+    const valid = Number.isFinite(fee) && fee > 0;
+    return (
+      <div className="flex items-center justify-between gap-2 text-[#616161]">
+        <dt>Envío</dt>
+        <dd className="flex items-center gap-1.5">
+          <span className="text-[12px]">{sym}</span>
+          <input
+            autoFocus
+            inputMode="decimal"
+            className="h-8 w-20 rounded-lg border border-[#d4d4d4] px-2 text-right text-[13px] text-[#303030] focus:border-[#303030] focus:outline-none"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && valid) { onSave(fee); setEditing(false); } if (e.key === "Escape") setEditing(false); }}
+            placeholder="0.00"
+            aria-label="Costo de envío"
+          />
+          <button type="button" disabled={!valid || busy} onClick={() => { onSave(fee); setEditing(false); }} className="rounded-lg bg-[#303030] px-2.5 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40">Guardar</button>
+          <button type="button" onClick={() => setEditing(false)} className="px-1 text-[12px] text-[#8a8a8a] hover:underline">Cancelar</button>
+        </dd>
+      </div>
+    );
+  }
+  return (
+    <div className="flex justify-between text-[#616161]">
+      <dt>Envío</dt>
+      <dd className="flex items-center gap-2">
+        {o.deliveryFee ? money(o.deliveryFee, sym) : <span className="text-[#8a5a00]">Por confirmar</span>}
+        {editable && (
+          <button type="button" onClick={() => { setValue(o.deliveryFee ? String(o.deliveryFee) : ""); setEditing(true); }} className="text-[12px] font-semibold text-[#303030] underline">
+            {o.deliveryFee ? "Cambiar" : "Fijar envío"}
+          </button>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 function OrderDrawer({
   o,
   sym,
@@ -126,17 +175,21 @@ function OrderDrawer({
   onClose,
   onUpdate,
   busy,
+  error,
+  timezone,
 }: {
+  error?: string;
+  timezone: string;
   o: FoodOrder;
   sym: string;
   restaurant: string;
   onClose: () => void;
-  onUpdate: (body: { status?: OrderStatus; paid?: boolean }) => void;
+  onUpdate: (body: { status?: OrderStatus; paid?: boolean; deliveryFee?: number }) => void;
   busy: boolean;
 }) {
   const { confirm } = useConfirm();
   const next = nextStatus(o);
-  const phone = (o.customerPhone || "").replace(/\D/g, "");
+  const phone = whatsappNumber(o.customerPhone, timezone);
   const meta = STATUS_META[o.status];
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -165,7 +218,7 @@ function OrderDrawer({
             {phone && (
               <div className="mt-2 flex gap-2">
                 <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className="btn-secondary">WhatsApp</a>
-                <a href={`tel:${o.customerPhone}`} className="btn-secondary">Llamar</a>
+                <a href={`tel:${(o.customerPhone || "").replace(/[^\d+]/g, "")}`} className="btn-secondary">Llamar</a>
                 {o.deliveryAddress && (
                   <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.deliveryAddress)}`} target="_blank" rel="noreferrer" className="btn-secondary">Mapa</a>
                 )}
@@ -197,7 +250,7 @@ function OrderDrawer({
             <dl className="mt-2 space-y-1 border-t border-[#ebebeb] pt-2 text-[13px]">
               <div className="flex justify-between text-[#616161]"><dt>Subtotal</dt><dd>{money(o.subtotal, sym)}</dd></div>
               {o.fulfillment === "delivery" && (
-                <div className="flex justify-between text-[#616161]"><dt>Envío</dt><dd>{o.deliveryFee ? money(o.deliveryFee, sym) : "Por confirmar"}</dd></div>
+                <DeliveryFeeRow o={o} sym={sym} busy={busy} onSave={(fee) => onUpdate({ deliveryFee: fee })} />
               )}
               <div className="flex justify-between text-[15px] font-bold text-[#303030]"><dt>Total</dt><dd>{money(o.total, sym)}</dd></div>
               <div className="flex justify-between text-[#616161]"><dt>Pago</dt><dd>{o.paymentMethod ? PAYMENT_LABELS[o.paymentMethod] : "—"}</dd></div>
@@ -213,6 +266,7 @@ function OrderDrawer({
         </div>
 
         <footer className="space-y-2 border-t border-[#ebebeb] px-5 py-4">
+          {error && <p role="alert" className="rounded-lg bg-[#fedad9] px-3 py-2 text-[13px] text-[#8e0b21]">{error}</p>}
           {next && (
             <button onClick={() => onUpdate({ status: next.status })} disabled={busy} className="btn-primary w-full !py-2.5">
               {next.label}
@@ -252,6 +306,7 @@ export default function FoodOrdersPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [sym, setSym] = useState("$");
+  const [timezone, setTimezone] = useState("America/Guayaquil");
   const [sound, setSound] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notifyPerm, setNotifyPerm] = useState<NotificationPermission | "unsupported">("default");
@@ -273,7 +328,11 @@ export default function FoodOrdersPage() {
   useEffect(() => {
     setOpenId(new URLSearchParams(window.location.search).get("id"));
     try { setSound(localStorage.getItem("food:sound") !== "off"); } catch {}
-    api.get("/food/settings").then((r) => setSym(unwrap<any>(r)?.settings?.currencySymbol || "$")).catch(() => {});
+    api.get("/food/settings").then((r) => {
+      const st = unwrap<any>(r)?.settings;
+      setSym(st?.currencySymbol || "$");
+      if (st?.timezone) setTimezone(st.timezone);
+    }).catch(() => {});
   }, []);
 
   const loadActive = useCallback(async () => {
@@ -340,8 +399,9 @@ export default function FoodOrdersPage() {
     api.get(`/food/orders/${openId}`).then((r) => setFetched(unwrap<FoodOrder>(r))).catch(() => setOpenId(null));
   }, [openId, loading, all]);
 
-  const update = async (id: string, body: { status?: OrderStatus; paid?: boolean }) => {
+  const update = async (id: string, body: { status?: OrderStatus; paid?: boolean; deliveryFee?: number }) => {
     setBusyId(id);
+    setError(null);
     try {
       const updated = unwrap<FoodOrder>(await api.put(`/food/orders/${id}`, body));
       const isActive = ["pending", "preparing", "ready", "on_the_way"].includes(updated.status);
@@ -484,6 +544,8 @@ export default function FoodOrdersPage() {
           busy={busyId === open.id}
           onClose={() => setOpenId(null)}
           onUpdate={(body) => update(open.id, body)}
+          error={error || undefined}
+          timezone={timezone}
         />
       )}
     </main>

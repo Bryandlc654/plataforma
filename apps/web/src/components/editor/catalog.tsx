@@ -5,7 +5,7 @@ import api from "@/lib/api";
 import { CATALOG_SECTIONS, type CatalogProduct } from "@/lib/templates";
 
 export interface CatalogCategory { id: string; name: string; }
-export interface CatalogData { products: CatalogProduct[]; categories: CatalogCategory[]; loaded: boolean; }
+export interface CatalogData { products: CatalogProduct[]; categories: CatalogCategory[]; loaded: boolean; symbol?: string; }
 
 const EMPTY: CatalogData = { products: [], categories: [], loaded: false };
 
@@ -29,8 +29,11 @@ export function useCatalog(enabled: boolean): CatalogData {
     Promise.all([
       api.get("/products").then((r: any) => (r?.data ?? r) || []).catch(() => []),
       api.get("/product-categories").then((r: any) => (r?.data ?? r) || []).catch(() => []),
-    ]).then(([products, categories]) => {
-      if (alive) setData({ products: Array.isArray(products) ? products : [], categories: Array.isArray(categories) ? categories : [], loaded: true });
+      api.get("/shipping/config").then((r: any) => (r?.data ?? r)?.currency || "USD").catch(() => "USD"),
+    ]).then(([products, categories, currency]) => {
+      // Mismo símbolo que la tienda publicada (currencySymbol en la API).
+      const symbol = currency === "EUR" ? "€" : "$";
+      if (alive) setData({ products: Array.isArray(products) ? products : [], categories: Array.isArray(categories) ? categories : [], loaded: true, symbol });
     });
     return () => { alive = false; };
   }, [enabled]);

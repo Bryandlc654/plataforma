@@ -241,7 +241,7 @@ export default function FoodHomePage() {
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium text-[#303030]">{p.name}</span>
-                    <span className="block text-[12px] text-[#8a8a8a]">{p.quantity} vendidos</span>
+                    <span className="block text-[12px] text-[#8a8a8a]">{p.quantity} {p.quantity === 1 ? "vendido" : "vendidos"}</span>
                   </span>
                   <span className="text-[13px] font-semibold text-[#303030]">{money(p.revenue, sym)}</span>
                 </li>

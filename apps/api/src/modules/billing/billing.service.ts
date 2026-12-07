@@ -356,7 +356,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         description: `Plan ${plan.name}`,
         amountCents: Math.round(Number(plan.price) * 100),
         currency: plan.currency || "USD",
-        brandName: "Plataforma",
+        brandName: "Klibix",
         noShipping: true,
         returnUrl: `${frontend}/dashboard/billing/success?provider=paypal&invoice=${invoice.id}`,
         cancelUrl: `${frontend}/dashboard/billing/cancel?invoice=${invoice.id}`,

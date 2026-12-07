@@ -43,7 +43,7 @@ export class PermissionsGuard implements CanActivate {
 
     if (!hasPermissions) {
       throw new ForbiddenException(
-        `Missing permissions: ${requiredPermissions.join(", ")}`
+        "Tu rol no permite hacer esto. Pide acceso al dueño del negocio."
       );
     }
 

@@ -5,6 +5,9 @@ import Link from "next/link";
 import api from "@/lib/api";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { useAuthStore } from "@/stores/auth-store";
+import { ShippingSettings } from "@/components/dashboard/shipping-settings";
+import MediaPicker from "@/components/media-picker";
 
 interface Product {
   id: string;
@@ -34,6 +37,11 @@ interface Order {
   paymentMethod?: string;
   paymentReference?: string;
   notes?: string;
+  currency?: string;
+  fulfillment?: "delivery" | "pickup" | null;
+  deliveryAddress?: string | null;
+  deliveryFee?: string;
+  paidAt?: string | null;
   createdAt: string;
   items: Array<{ id: string; quantity: number; price: string; product: { id: string; name: string; images?: any } }>;
 }
@@ -43,12 +51,21 @@ interface Coupon {
   type: string;
   value: string;
   usedCount: number;
-  maxUses: number;
+  maxUses: number | null;
+  minAmount?: string | null;
   isActive: boolean;
-  expiresAt: string;
+  expiresAt: string | null;
 }
 
-type Tab = "products" | "orders" | "coupons" | "payments";
+/** Estado real de un cupón para la dueña: activo, pausado, vencido o agotado. */
+function couponState(c: Coupon): { label: string; cls: string } {
+  if (!c.isActive) return { label: "Pausado", cls: "bg-[#f1f1f1] text-[#616161]" };
+  if (c.expiresAt && new Date(c.expiresAt) < new Date()) return { label: "Vencido", cls: "bg-red-50 text-red-700" };
+  if (c.maxUses && c.usedCount >= c.maxUses) return { label: "Agotado", cls: "bg-amber-50 text-amber-700" };
+  return { label: "Activo", cls: "bg-emerald-50 text-emerald-700" };
+}
+
+type Tab = "products" | "orders" | "coupons" | "shipping" | "payments";
 type View = "grid" | "list";
 
 function firstImage(images: any): string {
@@ -66,12 +83,14 @@ function TabIcon({ tab }: { tab: Tab }) {
   const cls = "h-4 w-4";
   if (tab === "products") return <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>;
   if (tab === "orders") return <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9h6m-6 4h6" /></svg>;
+  if (tab === "shipping") return <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1" /></svg>;
   if (tab === "coupons") return <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5a2 2 0 011.4.6l7 7a2 2 0 010 2.8l-5.6 5.6a2 2 0 01-2.8 0l-7-7A2 2 0 014 10.6V5a2 2 0 012-2h1z" /></svg>;
   return <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zm2 8h2" /></svg>;
 }
 
-function orderStatusLabel(status: string) {
-  return ({ pending: "Pendiente", paid: "Pagado", cancelled: "Cancelado", shipped: "Enviado" } as Record<string, string>)[status] || status;
+function orderStatusLabel(status: string, fulfillment?: string | null) {
+  if (status === "shipped" && fulfillment === "pickup") return "Listo para retirar";
+  return ({ pending: "Nuevo", paid: "Pagado", cancelled: "Cancelado", shipped: "Enviado", delivered: "Entregado" } as Record<string, string>)[status] || status;
 }
 
 function orderStatusColor(status: string) {
@@ -81,14 +100,18 @@ function orderStatusColor(status: string) {
       paid: "bg-emerald-50 text-emerald-700",
       cancelled: "bg-red-50 text-red-700",
       shipped: "bg-blue-50 text-blue-700",
+      delivered: "bg-slate-100 text-slate-700",
     } as Record<string, string>
   )[status] || "bg-[#f1f1f1] text-[#616161]";
 }
 
 const selectCls =
-  "h-10 rounded-xl border border-[#e3e3e3] bg-white px-3 text-[13px] font-medium text-[#303030] focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[rgba(var(--color-primary-rgb),0.12)]";
+  "h-10 rounded-xl border border-[#e3e3e3] bg-white pl-3 pr-9 text-[13px] font-medium text-[#303030] focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[rgba(var(--color-primary-rgb),0.12)]";
 
 export default function EcommercePage() {
+  // Sin site.update (roles de solo lectura) la tienda se puede mirar, pero no cambiar: la API lo rechaza.
+  const authUser = useAuthStore((st) => st.user);
+  const canEdit = !!authUser?.permissions?.includes("site.update") || !!authUser?.roles?.includes("super_admin");
   const [tab, setTab] = useState<Tab>("products");
   const [view, setView] = useState<View>("grid");
   const [products, setProducts] = useState<Product[]>([]);
@@ -96,6 +119,8 @@ export default function EcommercePage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payForm, setPayForm] = useState<any>(null);
+  const [currency, setCurrency] = useState("USD");
+  const [imagePicker, setImagePicker] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -121,6 +146,7 @@ export default function EcommercePage() {
         api.get("/coupons"),
         api.get("/payments/config").catch(() => null),
       ]);
+      api.get("/shipping/config").then((r: any) => setCurrency((r?.data || r)?.currency || "USD")).catch(() => undefined);
       setProducts(pRes.data || pRes);
       setCategories(cRes.data || cRes);
       setOrders(oRes.data || oRes);
@@ -131,6 +157,7 @@ export default function EcommercePage() {
       const ph = cfg?.providers?.payphone || {};
       setPayForm({
         defaultMethod: cfg?.defaultMethod || "cod",
+        codEnabled: cfg?.cod?.enabled !== false,
         paypalEnabled: !!p.enabled,
         paypalMode: p.mode || "sandbox",
         paypalClientId: p.clientId || "",
@@ -152,12 +179,12 @@ export default function EcommercePage() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const resetForm = () => { setForm({}); setShowCreate(false); setEditingId(null); };
+  const resetForm = () => { setForm({}); setShowCreate(false); setEditingId(null); setNewCategory(null); setCategoryError(""); };
 
   const saveProduct = async () => {
     const payload: any = { ...form };
     if (payload.price !== undefined) payload.price = Number(payload.price) || 0;
-    if (payload.comparePrice) payload.comparePrice = Number(payload.comparePrice);
+    if (payload.comparePrice !== undefined) payload.comparePrice = payload.comparePrice === "" || payload.comparePrice === null ? null : Number(payload.comparePrice);
     if (payload.stock !== undefined) payload.stock = Number(payload.stock) || 0;
     if (payload.isActive === undefined) payload.isActive = true;
     if (payload.categoryId === "") payload.categoryId = null;
@@ -203,25 +230,49 @@ export default function EcommercePage() {
   };
 
   const deleteProduct = async (p: Product) => {
-    if (!(await confirm(`¿Eliminar "${p.name}"?`))) return;
-    try { await api.delete(`/products/${p.id}`); fetchData(); }
-    catch (err: any) { alert(err.response?.data?.message || "Error"); }
+    const ok = await confirm({ title: `¿Eliminar "${p.name}"?`, message: "Si ya tiene pedidos, lo desactivamos en lugar de borrarlo para no perder el detalle de esas ventas.", confirmText: "Eliminar", cancelText: "Volver" });
+    if (!ok) return;
+    try {
+      const res: any = await api.delete(`/products/${p.id}`);
+      const body = res?.data?.data ?? res?.data ?? res;
+      if (body?.archived) alert(body.message);
+      fetchData();
+    } catch (err: any) { alert(err.response?.data?.message || "No se pudo eliminar el producto"); }
   };
 
+  // Nueva categoría dentro del formulario (sin ventanas del navegador): se crea y queda elegida.
+  const [newCategory, setNewCategory] = useState<string | null>(null);
+  const [categoryError, setCategoryError] = useState("");
+  const [savingCategory, setSavingCategory] = useState(false);
   const addCategory = async () => {
-    const name = window.prompt("Nombre de la categoría");
-    if (!name?.trim()) return;
-    try { await api.post("/product-categories", { name: name.trim() }); fetchData(); }
-    catch (err: any) { alert(err.response?.data?.message || "Error"); }
+    const name = (newCategory || "").trim();
+    if (!name) { setCategoryError("Escribe el nombre de la categoría"); return; }
+    if (categories.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) { setCategoryError("Ya tienes una categoría con ese nombre"); return; }
+    setSavingCategory(true);
+    try {
+      const res: any = await api.post("/product-categories", { name });
+      const created = res?.data ?? res;
+      await fetchData();
+      if (created?.id) setForm((f: any) => ({ ...f, categoryId: created.id }));
+      setNewCategory(null);
+      setCategoryError("");
+    } catch (err: any) {
+      setCategoryError(err.response?.data?.message || "No se pudo crear la categoría");
+    } finally {
+      setSavingCategory(false);
+    }
   };
 
   const createCoupon = async () => {
     try {
       await api.post("/coupons", {
-        ...form,
-        value: Number(form.value),
-        maxUses: form.maxUses ? Number(form.maxUses) : null,
+        code: form.code,
         type: form.type || "percentage",
+        value: form.value === "" || form.value == null ? "" : Number(form.value),
+        maxUses: form.maxUses ? Number(form.maxUses) : null,
+        minAmount: form.minAmount ? Number(form.minAmount) : null,
+        // Vence al final del día elegido, en la hora del navegador de la dueña.
+        expiresAt: form.expiresAt ? new Date(`${form.expiresAt}T23:59:59`).toISOString() : null,
       });
       resetForm();
       fetchData();
@@ -232,6 +283,7 @@ export default function EcommercePage() {
     if (!payForm) return;
     const body: any = {
       defaultMethod: payForm.defaultMethod,
+      cod: { enabled: payForm.codEnabled !== false },
       providers: {
         paypal: { enabled: !!payForm.paypalEnabled, mode: payForm.paypalMode, clientId: (payForm.paypalClientId || "").trim() },
         payphone: { enabled: !!payForm.payphoneEnabled, mode: payForm.payphoneMode, token: (payForm.payphoneToken || "").trim(), storeId: (payForm.payphoneStoreId || "").trim() },
@@ -242,9 +294,28 @@ export default function EcommercePage() {
     catch (err: any) { alert(err.response?.data?.message || "Error al guardar la configuración de pagos"); }
   };
 
-  const updateOrderStatus = async (id: string, status: string) => {
-    await api.put(`/orders/${id}/status`, { status });
-    fetchData();
+  const [busyOrder, setBusyOrder] = useState<string | null>(null);
+  const updateOrderStatus = async (o: Order, status: string) => {
+    if (status === "cancelled") {
+      const message = o.paidAt
+        ? "El stock vuelve a tu inventario y le avisamos al cliente. Como ya está pagado, tendrás que devolverle el dinero tú."
+        : "El stock vuelve a tu inventario y le avisamos al cliente por correo.";
+      const ok = await confirm({ title: `¿Cancelar el pedido de ${o.customerName || "este cliente"}?`, message, confirmText: "Sí, cancelar pedido", cancelText: "No, mantenerlo" });
+      if (!ok) return;
+    }
+    setBusyOrder(o.id);
+    try {
+      await api.put(`/orders/${o.id}/status`, { status });
+      await fetchData();
+    } catch (err: any) {
+      alert(err.response?.data?.message || "No se pudo actualizar el pedido. Inténtalo de nuevo.");
+    } finally {
+      setBusyOrder(null);
+    }
+  };
+  const toggleCoupon = async (c: Coupon) => {
+    try { await api.put(`/coupons/${c.id}`, { isActive: !c.isActive }); fetchData(); }
+    catch (err: any) { alert(err.response?.data?.message || "No se pudo actualizar el cupón"); }
   };
   const deleteCoupon = async (id: string) => {
     if (!(await confirm("¿Eliminar cupón?"))) return;
@@ -298,7 +369,7 @@ export default function EcommercePage() {
 
   const orderStatuses = useMemo(() => Array.from(new Set(orders.map((o) => o.status))), [orders]);
   const filteredOrders = useMemo(() => {
-    const query = orderSearch.trim().toLowerCase();
+    const query = orderSearch.trim().toLowerCase().replace(/^#/, "");
     return orders.filter((o) => {
       if (orderStatus !== "all" && o.status !== orderStatus) return false;
       if (!query) return true;
@@ -333,6 +404,7 @@ export default function EcommercePage() {
     { key: "products", label: "Productos", count: products.length },
     { key: "orders", label: "Pedidos", count: orders.length },
     { key: "coupons", label: "Cupones", count: coupons.length },
+    { key: "shipping", label: "Envíos" },
     { key: "payments", label: "Pagos" },
   ];
 
@@ -347,7 +419,7 @@ export default function EcommercePage() {
           <h1 className="mt-1 text-xl font-bold tracking-tight text-[#1f1f1f] sm:text-[28px]">E-commerce</h1>
           <p className="mt-1 text-sm text-[#616161]">Gestiona productos, pedidos, cupones y pagos de tu tienda.</p>
         </div>
-        {tab !== "orders" && tab !== "payments" && (
+        {canEdit && (tab === "products" || tab === "coupons") && (
           <button
             type="button"
             onClick={() => { if (tab === "products") resetForm(); setShowCreate(!showCreate); }}
@@ -358,6 +430,12 @@ export default function EcommercePage() {
           </button>
         )}
       </div>
+
+      {!canEdit && (
+        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Tienes acceso de solo lectura a la tienda. Para crear o cambiar productos, pedidos o cupones, pide al dueño del negocio el rol Editor.
+        </p>
+      )}
 
       <div className="mb-6 inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-[#e6e4ef] bg-white p-1 shadow-sm">
         {tabs.map((t) => (
@@ -393,28 +471,53 @@ export default function EcommercePage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label className={labelCls}>Nombre</label><input className={inputCls} value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Camiseta Oversize" /></div>
-            <div><label className={labelCls}>Slug</label><input className={inputCls} value={form.slug || ""} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="camiseta-oversize" /></div>
+            <div><label className={labelCls}>Enlace del producto <span className="font-normal text-[#9a9aa5]">(opcional)</span></label><input className={inputCls} value={form.slug || ""} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="Se crea solo a partir del nombre" /></div>
             <div>
               <label className={labelCls}>Categoría</label>
-              <div className="flex gap-2">
-                <select className={inputCls} value={form.categoryId || ""} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-                  <option value="">Sin categoría</option>
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-                <button type="button" onClick={addCategory} className="btn-ghost whitespace-nowrap text-sm">+ Nueva</button>
-              </div>
+              {newCategory === null ? (
+                <div className="flex gap-2">
+                  <select className={inputCls} value={form.categoryId || ""} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+                    <option value="">Sin categoría</option>
+                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <button type="button" onClick={() => { setNewCategory(""); setCategoryError(""); }} className="btn-ghost whitespace-nowrap text-sm">+ Nueva</button>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex gap-2">
+                    <input
+                      autoFocus
+                      className={inputCls}
+                      maxLength={60}
+                      value={newCategory}
+                      onChange={(e) => { setNewCategory(e.target.value); setCategoryError(""); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCategory(); } if (e.key === "Escape") setNewCategory(null); }}
+                      placeholder="Ej.: Ponchos"
+                      aria-label="Nombre de la nueva categoría"
+                    />
+                    <button type="button" onClick={addCategory} disabled={savingCategory} className="whitespace-nowrap rounded-xl bg-[var(--color-primary)] px-3 text-sm font-semibold text-white disabled:opacity-50">{savingCategory ? "Creando…" : "Crear"}</button>
+                    <button type="button" onClick={() => setNewCategory(null)} className="btn-ghost whitespace-nowrap text-sm">Cancelar</button>
+                  </div>
+                  {categoryError && <p className="mt-1 text-xs text-red-600">{categoryError}</p>}
+                </div>
+              )}
             </div>
-            <div><label className={labelCls}>Precio ($)</label><input className={inputCls} type="number" step="0.01" value={form.price || ""} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
-            <div><label className={labelCls}>Precio anterior ($)</label><input className={inputCls} type="number" step="0.01" value={form.comparePrice || ""} onChange={(e) => setForm({ ...form, comparePrice: e.target.value })} placeholder="95.00" /></div>
+            <div><label className={labelCls}>Precio ({currency})</label><input className={inputCls} type="number" step="0.01" value={form.price || ""} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
+            <div><label className={labelCls}>Precio antes de la oferta <span className="font-normal text-[#9a9aa5]">(opcional)</span></label><input className={inputCls} type="number" step="0.01" value={form.comparePrice || ""} onChange={(e) => setForm({ ...form, comparePrice: e.target.value })} placeholder="Se muestra tachado" /></div>
             <div><label className={labelCls}>Stock</label><input className={inputCls} type="number" value={form.stock ?? ""} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></div>
             <div className="sm:col-span-2">
-              <label className={labelCls}>URL de imagen</label>
-              <div className="grid gap-3 sm:grid-cols-[1fr_88px]">
-                <input className={inputCls} value={form.images || ""} onChange={(e) => setForm({ ...form, images: e.target.value })} placeholder="https://..." />
-                <div className="flex h-10 items-center justify-center overflow-hidden rounded-xl border border-[#e3e3e3] bg-[#f7f7f9]">
-                  {form.images ? <img src={form.images} alt="" className="h-full w-full object-cover" /> : <span className="text-[10px] text-[#9a9aa5]">Vista previa</span>}
+              <label className={labelCls}>Foto del producto</label>
+              <div className="flex items-center gap-4">
+                <button type="button" onClick={() => setImagePicker(true)} className="flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#c9c9d3] bg-[#f7f7f9] text-[#8a8a8a] transition hover:border-[var(--color-primary)]" aria-label="Elegir foto">
+                  {form.images ? <img src={form.images} alt="" className="h-full w-full object-cover" /> : <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>}
+                </button>
+                <div className="flex flex-col items-start gap-2">
+                  <button type="button" onClick={() => setImagePicker(true)} className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--brand-primary-hover)]">{form.images ? "Cambiar foto" : "Subir foto"}</button>
+                  {form.images && <button type="button" onClick={() => setForm({ ...form, images: "" })} className="text-xs font-semibold text-[#c04b4b] hover:underline">Quitar foto</button>}
+                  <p className="text-xs text-[#8a8a8a]">JPG o PNG. Se ve mejor vertical (4:5).</p>
                 </div>
               </div>
+              <MediaPicker open={imagePicker} onClose={() => setImagePicker(false)} onSelect={(url) => { setForm((f: any) => ({ ...f, images: url })); setImagePicker(false); }} />
             </div>
             <div className="sm:col-span-2"><label className={labelCls}>Descripción</label><textarea className={inputCls} rows={3} value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
           </div>
@@ -443,8 +546,10 @@ export default function EcommercePage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label className="label">Código</label><input className="input-field font-mono uppercase" value={form.code || ""} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="BIENVENIDO10" /></div>
             <div><label className="label">Tipo</label><select className="input-field" value={form.type || "percentage"} onChange={(e) => setForm({ ...form, type: e.target.value })}><option value="percentage">Porcentaje</option><option value="fixed">Monto fijo</option></select></div>
-            <div><label className="label">Valor</label><input className="input-field" type="number" value={form.value || ""} onChange={(e) => setForm({ ...form, value: e.target.value })} /></div>
-            <div><label className="label">Usos máximos</label><input className="input-field" type="number" value={form.maxUses || ""} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} placeholder="Ilimitado" /></div>
+            <div><label className="label">{(form.type || "percentage") === "percentage" ? "Descuento (%)" : `Descuento (${currency})`}</label><input className="input-field" type="number" min="0" max={(form.type || "percentage") === "percentage" ? 100 : undefined} step="0.01" value={form.value || ""} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder={(form.type || "percentage") === "percentage" ? "10" : "5"} /></div>
+            <div><label className="label">Usos máximos (opcional)</label><input className="input-field" type="number" min="1" step="1" value={form.maxUses || ""} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} placeholder="Ilimitado" /></div>
+            <div><label className="label">Compra mínima (opcional)</label><input className="input-field" type="number" min="0" step="0.01" value={form.minAmount || ""} onChange={(e) => setForm({ ...form, minAmount: e.target.value })} placeholder="Sin mínimo" /></div>
+            <div><label className="label">Vence el (opcional)</label><input className="input-field" type="date" value={form.expiresAt || ""} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} /></div>
           </div>
           <div className="mt-5 flex gap-2 border-t border-[#efeff2] pt-5">
             <button type="button" onClick={createCoupon} className="rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--brand-primary-hover)]">Crear cupón</button>
@@ -567,8 +672,8 @@ export default function EcommercePage() {
                         </button>
                       </div>
                       <div className="mt-3 flex items-baseline gap-2">
-                        <span className="text-xl font-bold text-[var(--color-primary)]">{formatCurrency(price)}</span>
-                        {compare > price && <span className="text-sm text-[#9a9aa5] line-through">{formatCurrency(compare)}</span>}
+                        <span className="text-xl font-bold text-[var(--color-primary)]">{formatCurrency(price, currency)}</span>
+                        {compare > price && <span className="text-sm text-[#9a9aa5] line-through">{formatCurrency(compare, currency)}</span>}
                       </div>
                       {p.description && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#616161]">{p.description}</p>}
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#efeff2] pt-3">
@@ -617,8 +722,8 @@ export default function EcommercePage() {
                             </div>
                           </td>
                           <td className="px-5 py-3">
-                            <p className="font-semibold text-[#303030]">{formatCurrency(price)}</p>
-                            {compare > price && <p className="text-xs text-[#9a9aa5] line-through">{formatCurrency(compare)}</p>}
+                            <p className="font-semibold text-[#303030]">{formatCurrency(price, currency)}</p>
+                            {compare > price && <p className="text-xs text-[#9a9aa5] line-through">{formatCurrency(compare, currency)}</p>}
                           </td>
                           <td className="px-5 py-3">
                             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${p.stock <= 0 ? "bg-red-50 text-red-700" : p.stock <= 5 ? "bg-amber-50 text-amber-700" : "bg-[#f1f1f4] text-[#616161]"}`}>
@@ -657,7 +762,7 @@ export default function EcommercePage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative flex-1">
                 <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a9aa5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                <input value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Buscar por cliente, correo o teléfono..." className="h-10 w-full rounded-xl shadow-[0_0_0_1px_rgba(0,0,0,0.07),0_1px_0_rgba(0,0,0,0.07)] bg-white pl-10 pr-4 text-sm text-[#303030] placeholder:text-[#9a9aa5] focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[rgba(var(--color-primary-rgb),0.12)]" />
+                <input value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Buscar por cliente, correo, teléfono o n.º de pedido..." className="h-10 w-full rounded-xl shadow-[0_0_0_1px_rgba(0,0,0,0.07),0_1px_0_rgba(0,0,0,0.07)] bg-white pl-10 pr-4 text-sm text-[#303030] placeholder:text-[#9a9aa5] focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[rgba(var(--color-primary-rgb),0.12)]" />
               </div>
               <select value={orderStatus} onChange={(e) => setOrderStatus(e.target.value)} className={selectCls}>
                 <option value="all">Todos los estados</option>
@@ -684,11 +789,14 @@ export default function EcommercePage() {
                       </div>
                       <div>
                         <p className="font-semibold text-[#1f1f1f]">{o.customerName || "Cliente"}</p>
-                        <p className="text-xs text-[#8a8a8a]">{formatDate(o.createdAt)}{o.customerPhone ? ` · ${o.customerPhone}` : ""}</p>
+                        <p className="text-xs text-[#8a8a8a]"><span className="font-mono font-semibold text-[#616161]">#{o.id.slice(0, 8).toUpperCase()}</span> · {formatDate(o.createdAt)}{o.customerPhone ? ` · ${o.customerPhone}` : ""}</p>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${orderStatusColor(o.status)}`}>{orderStatusLabel(o.status)}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${orderStatusColor(o.status)}`}>{orderStatusLabel(o.status, o.fulfillment)}</span>
+                      {o.status !== "cancelled" && o.status !== "paid" && (
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${o.paidAt ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{o.paidAt ? "Pagado" : "Por cobrar"}</span>
+                      )}
                       <span className="rounded-full bg-[#f1f1f4] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#616161]">
                         {o.paymentMethod === "cod" ? "Contra entrega" : o.paymentMethod === "paypal" ? "PayPal" : o.paymentMethod === "payphone" ? "Payphone" : o.paymentMethod || "—"}
                       </span>
@@ -701,16 +809,25 @@ export default function EcommercePage() {
                         <div key={idx} className="flex items-center gap-3">
                           {url ? <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-[#f6f6f7]"><img src={url} alt={i.product?.name || ""} className="h-full w-full object-cover" /></div> : <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(var(--color-primary-rgb),0.08)] text-sm font-bold text-[var(--color-primary)]">{String(i.product?.name || "?").charAt(0)}</div>}
                           <div className="min-w-0 flex-1"><p className="truncate font-medium text-[#303030]">{i.product?.name}</p></div>
-                          <div className="flex-shrink-0 text-right"><p className="text-xs text-[#8a8a8a]">{i.quantity} × {formatCurrency(Number(i.price))}</p><p className="font-semibold text-[#303030]">{formatCurrency(Number(i.price) * i.quantity)}</p></div>
+                          <div className="flex-shrink-0 text-right"><p className="text-xs text-[#8a8a8a]">{i.quantity} × {formatCurrency(Number(i.price), o.currency || "USD")}</p><p className="font-semibold text-[#303030]">{formatCurrency(Number(i.price) * i.quantity, o.currency || "USD")}</p></div>
                         </div>
                       );
                     })}
                     {o.customerEmail && <div className="flex items-center gap-1.5 border-t border-[#f1f1f4] pt-3 text-xs text-[#8a8a8a]"><svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.9 5.26a2 2 0 002.2 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg><span className="truncate">{o.customerEmail}</span></div>}
+                    {(o.fulfillment || o.deliveryAddress) && (
+                      <div className="border-t border-[#f1f1f4] pt-3 text-xs">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-semibold uppercase tracking-wide text-[#616161]">{o.fulfillment === "pickup" ? "Retiro en tienda" : "Envío a domicilio"}</span>
+                          {o.fulfillment === "delivery" && <span className="font-semibold text-[#303030]">{Number(o.deliveryFee) > 0 ? formatCurrency(Number(o.deliveryFee), o.currency || "USD") : "Gratis"}</span>}
+                        </div>
+                        {o.deliveryAddress && o.fulfillment !== "pickup" && <p className="mt-1 whitespace-pre-line text-[#303030]">{o.deliveryAddress}</p>}
+                      </div>
+                    )}
                     {o.notes && <p className="whitespace-pre-line border-t border-[#f1f1f4] pt-3 text-xs text-[#8a8a8a]">{o.notes}</p>}
                   </div>
-                  <div className="flex items-center justify-between border-t border-[#f1f1f4] pt-4">
-                    <p className="text-lg font-bold text-[#303030]">{formatCurrency(Number(o.totalAmount))}{Number(o.discount) > 0 && <span className="ml-2 text-xs font-medium text-emerald-600">(-{formatCurrency(Number(o.discount))})</span>}</p>
-                    {o.status === "pending" && <button type="button" onClick={() => updateOrderStatus(o.id, "paid")} className="rounded-full bg-[var(--color-secondary)] px-4 py-2 text-xs font-semibold text-[var(--color-on-secondary)] transition hover:bg-[var(--brand-secondary-hover)]">Marcar pagado</button>}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f1f4] pt-4">
+                    <p className="text-lg font-bold text-[#303030]">{formatCurrency(Number(o.totalAmount), o.currency || "USD")}{Number(o.discount) > 0 && <span className="ml-2 text-xs font-medium text-emerald-600">(-{formatCurrency(Number(o.discount), o.currency || "USD")})</span>}</p>
+                    <OrderActions order={o} busy={busyOrder === o.id} onChange={(status) => updateOrderStatus(o, status)} />
                   </div>
                 </div>
               ))}
@@ -742,13 +859,16 @@ export default function EcommercePage() {
                 <div key={c.id} className="rounded-2xl border border-[#e6e4ef] bg-white p-5 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <span className="rounded-lg bg-[rgba(var(--color-primary-rgb),0.07)] px-2.5 py-1 font-mono text-sm font-bold text-[var(--color-primary)]">{c.code}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.isActive ? "bg-emerald-50 text-emerald-700" : "bg-[#f1f1f1] text-[#616161]"}`}>{c.isActive ? "Activo" : "Inactivo"}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${couponState(c).cls}`}>{couponState(c).label}</span>
                   </div>
-                  <p className="mt-4 text-2xl font-bold text-[#1f1f1f]">{c.type === "percentage" ? `${c.value}%` : formatCurrency(Number(c.value))}</p>
-                  <p className="mt-1 text-xs text-[#8a8a8a]">{c.usedCount}/{c.maxUses || "∞"} usos{c.expiresAt && ` · Expira ${formatDate(c.expiresAt)}`}</p>
+                  <p className="mt-4 text-2xl font-bold text-[#1f1f1f]">{c.type === "percentage" ? `${c.value}%` : formatCurrency(Number(c.value), currency)}</p>
+                  <p className="mt-1 text-xs text-[#8a8a8a]">{c.usedCount}/{c.maxUses || "∞"} usos{Number(c.minAmount) > 0 && ` · Desde ${formatCurrency(Number(c.minAmount), currency)}`}{c.expiresAt && ` · Vence ${formatDate(c.expiresAt)}`}</p>
                   <div className="mt-4 flex items-center justify-between border-t border-[#f1f1f4] pt-3">
                     <span className="text-[11px] text-[#8a8a8a]">{c.type === "percentage" ? "Descuento porcentual" : "Descuento fijo"}</span>
-                    <button type="button" onClick={() => deleteCoupon(c.id)} className="rounded-lg px-2 py-1 text-xs font-semibold text-[#c04b4b] hover:bg-red-50">Eliminar</button>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => toggleCoupon(c)} className="rounded-lg px-2 py-1 text-xs font-semibold text-[#616161] hover:bg-[#f7f7f9]">{c.isActive ? "Pausar" : "Activar"}</button>
+                      <button type="button" onClick={() => deleteCoupon(c.id)} className="rounded-lg px-2 py-1 text-xs font-semibold text-[#c04b4b] hover:bg-red-50">Eliminar</button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -757,15 +877,21 @@ export default function EcommercePage() {
         </>
       )}
 
+      {tab === "shipping" && <ShippingSettings />}
+
       {tab === "payments" && payForm && (
         <div className="max-w-3xl space-y-4">
           <div className="rounded-2xl border border-[#e6e4ef] bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="font-semibold text-[#1f1f1f]">Pago contra entrega</h3>
-                <p className="mt-1 text-sm text-[#616161]">Activado por defecto. El cliente paga en efectivo al recibir el pedido. No requiere credenciales.</p>
+                <p className="mt-1 text-sm text-[#616161]">El cliente paga en efectivo al recibir o retirar el pedido. No requiere credenciales.</p>
+                {payForm.codEnabled === false && <p className="mt-2 text-xs font-medium text-amber-700">Apagado: tus clientes solo podrán pagar en línea con PayPal o Payphone.</p>}
               </div>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Siempre activo</span>
+              <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-[#303030]">
+                <input type="checkbox" checked={payForm.codEnabled !== false} onChange={(e) => setPayForm({ ...payForm, codEnabled: e.target.checked })} className="h-4 w-4" />
+                Activar contra entrega
+              </label>
             </div>
           </div>
 
@@ -816,7 +942,7 @@ export default function EcommercePage() {
           <div className="rounded-2xl border border-[#e6e4ef] bg-white p-6 shadow-sm">
             <label className="label">Método de pago preseleccionado</label>
             <select className="input-field" value={payForm.defaultMethod || "cod"} onChange={(e) => setPayForm({ ...payForm, defaultMethod: e.target.value })}>
-              <option value="cod">Pago contra entrega</option>
+              {payForm.codEnabled !== false && <option value="cod">Pago contra entrega</option>}
               {payForm.paypalEnabled && <option value="paypal">PayPal</option>}
               {payForm.payphoneEnabled && <option value="payphone">Payphone (tarjeta / saldo)</option>}
             </select>
@@ -837,5 +963,42 @@ export default function EcommercePage() {
         </p>
       )}
     </main>
+  );
+}
+
+/** Siguiente paso de un pedido según su estado, más cancelar como acción secundaria. */
+function OrderActions({ order, busy, onChange }: { order: Order; busy: boolean; onChange: (status: string) => void }) {
+  const pickup = order.fulfillment === "pickup";
+  const cod = order.paymentMethod === "cod" || !order.paymentMethod;
+  const actions: Array<{ status: string; label: string }> = [];
+  if (order.status === "pending") {
+    if (cod) actions.push({ status: "shipped", label: pickup ? "Listo para retirar" : "Marcar enviado" });
+    actions.push({ status: "paid", label: "Marcar pagado" });
+  } else if (order.status === "paid") {
+    actions.push({ status: "shipped", label: pickup ? "Listo para retirar" : "Marcar enviado" });
+  } else if (order.status === "shipped") {
+    actions.push({ status: "delivered", label: cod && !order.paidAt ? (pickup ? "Retirado y cobrado" : "Entregado y cobrado") : "Marcar entregado" });
+  }
+  const canCancel = ["pending", "paid", "shipped"].includes(order.status);
+  if (!actions.length && !canCancel) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {canCancel && (
+        <button type="button" disabled={busy} onClick={() => onChange("cancelled")} className="rounded-full px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">Cancelar pedido</button>
+      )}
+      {actions.map((a, i) => (
+        <button
+          key={a.status}
+          type="button"
+          disabled={busy}
+          onClick={() => onChange(a.status)}
+          className={i === 0
+            ? "rounded-full bg-[var(--color-secondary)] px-4 py-2 text-xs font-semibold text-[var(--color-on-secondary)] transition hover:bg-[var(--brand-secondary-hover)] disabled:opacity-50"
+            : "rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#303030] shadow-[0_0_0_1px_rgba(0,0,0,0.1)] transition hover:bg-[#f7f7f9] disabled:opacity-50"}
+        >
+          {busy && i === 0 ? "Guardando…" : a.label}
+        </button>
+      ))}
+    </div>
   );
 }

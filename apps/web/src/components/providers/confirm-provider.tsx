@@ -61,15 +61,18 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
       {isOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-all duration-300">
-          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-2xl w-full max-w-sm mx-4 animate-in fade-in zoom-in-95 duration-200 border border-outline-variant/30">
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-all duration-300"
+          onKeyDown={(e) => { if (e.key === "Escape") handleCancel(); }}
+        >
+          <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message" className="bg-surface-container-lowest rounded-2xl p-6 shadow-2xl w-full max-w-sm mx-4 animate-in fade-in zoom-in-95 duration-200 border border-outline-variant/30">
             <div className="flex items-center gap-3 mb-4 text-error">
               <span className="material-symbols-outlined text-3xl">warning</span>
-              <h3 className="text-xl font-bold text-on-surface">
+              <h3 id="confirm-title" className="text-xl font-bold text-on-surface">
                 {options.title || "Confirmar Acción"}
               </h3>
             </div>
-            <p className="text-on-surface-variant mb-6 leading-relaxed">
+            <p id="confirm-message" className="text-on-surface-variant mb-6 leading-relaxed">
               {options.message}
             </p>
             {matchRequired && (
@@ -90,6 +93,8 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
             )}
             <div className="flex items-center justify-end gap-3">
               <button
+                type="button"
+                autoFocus={!matchRequired}
                 onClick={handleCancel}
                 className="px-5 py-2.5 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-high rounded-full transition-colors"
               >

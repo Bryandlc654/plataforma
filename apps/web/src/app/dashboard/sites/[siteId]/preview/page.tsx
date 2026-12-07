@@ -69,7 +69,7 @@ export default function SitePreviewPage() {
         <TemplateGlobalStyles globalStyles={site.settings?.globalStyles} pagePath={page?.path} palette={palette} colors={palette ? undefined : { primary: site.primaryColor, secondary: site.secondaryColor || site.primaryColor }} />
         {blocks.length === 0
           ? <div className="flex h-64 items-center justify-center text-[#616161]">Esta página todavía no tiene secciones.</div>
-          : blocks.map((b) => <BlockRenderer key={b.id} type={b.type} content={applyCatalogToContent(b.type, b.content, catalog.products)} palette={palette} />)}
+          : blocks.map((b) => <BlockRenderer key={b.id} type={b.type} content={applyCatalogToContent(b.type, b.content, catalog.products, undefined, catalog.symbol)} palette={palette} />)}
       </div>
     </div>
   );

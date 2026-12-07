@@ -54,3 +54,6 @@ keysR2.txt
 # Misc
 *.tgz
 *.zip
+
+# Documentos privados de Klibix Job (desarrollo local)
+private-uploads/

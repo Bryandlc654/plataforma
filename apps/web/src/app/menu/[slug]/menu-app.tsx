@@ -179,6 +179,7 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
   const [activeCat, setActiveCat] = useState(menu.categories[0]?.id || "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [badField, setBadField] = useState<string | null>(null);
   const [placed, setPlaced] = useLocal<PlacedOrder | null>(`jf:last:${slug}`, null);
   // Pedido creado que espera el pago en línea (Payphone redirige fuera y vuelve aquí).
   const [pendingPay, setPendingPay] = useLocal<(PlacedOrder & { payment: OnlinePayment }) | null>(`jf:pay:${slug}`, null);
@@ -333,10 +334,28 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
     el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [activeCat]);
 
-  // Quita del carrito lo que ya no está en el menú.
+  // Pone el carrito al día con el menú: quita lo agotado o eliminado y recalcula cada precio
+  // (plato + extras) con los valores actuales, que son los que cobra el restaurante.
   useEffect(() => {
-    const ids = new Set(allProducts.filter((p) => !p.soldOut).map((p) => p.id));
-    setCart((c) => (c.some((l) => !ids.has(l.productId)) ? c.filter((l) => ids.has(l.productId)) : c));
+    const byId = new Map(allProducts.filter((p) => !p.soldOut).map((p) => [p.id, p]));
+    setCart((c) => {
+      let changed = false;
+      const next = c.flatMap((l) => {
+        const p = byId.get(l.productId);
+        if (!p) { changed = true; return []; }
+        let extra = 0;
+        for (const sel of l.options || []) {
+          const g = p.optionGroups.find((x) => x.id === sel.groupId);
+          const opts = g ? g.options.filter((o) => sel.optionIds.includes(o.id)) : [];
+          if (!g || opts.length !== sel.optionIds.length) { changed = true; return []; } // la opción ya no existe
+          extra += opts.reduce((sum, o) => sum + o.price, 0);
+        }
+        const unit = Math.round((p.price + extra) * 100) / 100;
+        if (unit !== l.unit || p.name !== l.name) { changed = true; return [{ ...l, unit, name: p.name }]; }
+        return [l];
+      });
+      return changed ? next : c;
+    });
   }, [allProducts, setCart]);
 
   const count = cart.reduce((s, l) => s + l.quantity, 0);
@@ -366,10 +385,22 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
 
   const submit = async () => {
     setError(null);
-    if (!customer.name.trim()) return setError("Escribe tu nombre");
-    if (customer.phone.replace(/\D/g, "").length < 7) return setError("Escribe un teléfono válido");
-    if (fulfillment === "delivery" && customer.address.trim().length < 5) return setError("Escribe la dirección de entrega");
-    if (fulfillment === "dine_in" && !(customer.table || "").trim()) return setError("Escribe el número de tu mesa");
+    setBadField(null);
+    // Marca y enfoca el campo con problema: el aviso queda abajo y en celular no se ve el campo.
+    const fail = (field: string, msg: string) => {
+      setError(msg);
+      setBadField(field);
+      setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(`[name="co-${field}"]`);
+        el?.scrollIntoView({ block: "center", behavior: "smooth" });
+        el?.focus({ preventScroll: true });
+      }, 0);
+    };
+    if (!customer.name.trim()) return fail("name", "Escribe tu nombre");
+    const phoneDigits = customer.phone.replace(/\D/g, "").length;
+    if ((fulfillment !== "dine_in" || phoneDigits > 0) && phoneDigits < 7) return fail("phone", "Escribe un teléfono válido");
+    if (fulfillment === "delivery" && customer.address.trim().length < 5) return fail("address", "Escribe la dirección de entrega");
+    if (fulfillment === "dine_in" && !(customer.table || "").trim()) return fail("table", "Escribe el número de tu mesa");
     setSending(true);
     const payOnline = payment === "payphone";
     // La pestaña se abre antes de esperar la respuesta para que el navegador no la bloquee.
@@ -524,8 +555,15 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
               </ol>
             )}
             {placed.whatsappUrl && (
-              <a href={placed.whatsappUrl} target="_blank" rel="noreferrer" className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full bg-[#25D366] text-[14px] font-bold text-[#0b2e17]">
-                Enviar pedido por WhatsApp
+              // Mientras el pedido es nuevo, se envía el detalle por WhatsApp. Cuando el restaurante
+              // ya lo tomó o lo canceló, solo se abre el chat (sin volver a mandar el pedido).
+              <a
+                href={!tracking || tracking.status === "pending" || tracking.status === "awaiting_payment" ? placed.whatsappUrl : placed.whatsappUrl.split("?")[0]}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full bg-[#25D366] text-[14px] font-bold text-[#0b2e17]"
+              >
+                {!tracking || tracking.status === "pending" || tracking.status === "awaiting_payment" ? "Enviar pedido por WhatsApp" : "Escribir al restaurante"}
               </a>
             )}
           </div>
@@ -663,14 +701,14 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
               )}
 
               <div className="grid grid-cols-2 gap-2">
-                <Field label="Tu nombre" value={customer.name} onChange={(v) => setCustomer({ ...customer, name: v })} autoComplete="name" />
-                <Field label="Teléfono" value={customer.phone} onChange={(v) => setCustomer({ ...customer, phone: v })} type="tel" autoComplete="tel" />
+                <Field name="co-name" invalid={badField === "name"} label="Tu nombre" value={customer.name} onChange={(v) => { setCustomer({ ...customer, name: v }); if (badField === "name") setBadField(null); }} autoComplete="name" />
+                <Field name="co-phone" invalid={badField === "phone"} label={fulfillment === "dine_in" ? "Teléfono (opcional)" : "Teléfono"} value={customer.phone} onChange={(v) => { setCustomer({ ...customer, phone: v }); if (badField === "phone") setBadField(null); }} type="tel" autoComplete="tel" />
               </div>
               {fulfillment === "dine_in" && (
-                <Field label="Número de mesa" value={customer.table || ""} onChange={(v) => setCustomer({ ...customer, table: v })} />
+                <Field name="co-table" invalid={badField === "table"} label="Número de mesa" value={customer.table || ""} onChange={(v) => { setCustomer({ ...customer, table: v }); if (badField === "table") setBadField(null); }} />
               )}
               {fulfillment === "delivery" && (
-                <Field label="Dirección de entrega y referencia" value={customer.address} onChange={(v) => setCustomer({ ...customer, address: v })} autoComplete="street-address" multiline />
+                <Field name="co-address" invalid={badField === "address"} label="Dirección de entrega y referencia" value={customer.address} onChange={(v) => { setCustomer({ ...customer, address: v }); if (badField === "address") setBadField(null); }} autoComplete="street-address" multiline />
               )}
 
               <div>
@@ -710,6 +748,12 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
               <div className="flex justify-between text-[18px] font-extrabold"><dt>Total</dt><dd className="tabular-nums">{fmt(subtotal + (step === "checkout" ? deliveryFee : 0))}</dd></div>
             </dl>
             {error && <p className="mb-3 rounded-xl bg-red-500/10 px-3 py-2 text-[13px] text-red-500">{error}</p>}
+            {r.canOrder && !r.isOpen && (
+              // Pedidos fuera de horario: el cliente debe saber que no se prepara de inmediato.
+              <p className="mb-3 rounded-xl bg-amber-500/10 px-3 py-2 text-center text-[13px] text-amber-600">
+                {r.statusLabel}. Recibimos tu pedido ahora y lo preparamos cuando abramos.
+              </p>
+            )}
             {!r.canOrder ? (
               <p className="rounded-xl bg-[var(--jf-soft)] px-3 py-3 text-center text-[14px] font-semibold text-[var(--jf-muted)]">
                 {r.acceptingOrders ? `${r.statusLabel}. Puedes armar tu pedido y enviarlo cuando abramos.` : "El restaurante no está recibiendo pedidos ahora."}
@@ -720,7 +764,7 @@ export function MenuApp({ slug, initial }: { slug: string; initial: PublicMenu }
               </button>
             ) : (
               <>
-                {belowMin && <p className="mb-2 text-center text-[13px] text-[var(--jf-muted)]">El pedido mínimo para delivery es {fmt(r.delivery.minOrder)}.</p>}
+                {belowMin && <p className="mb-2 text-center text-[13px] text-[var(--jf-muted)]">El pedido mínimo para delivery es {fmt(r.delivery.minOrder)}. Te faltan {fmt(Math.round((r.delivery.minOrder - subtotal) * 100) / 100)}{r.pickup.enabled ? ", o elige retiro en local" : ""}.</p>}
                 <button onClick={submit} disabled={sending || belowMin || !fulfillment || !payment} className="w-full rounded-full bg-[var(--jf-accent)] py-3.5 text-[16px] font-bold text-white disabled:opacity-50">
                   {sending ? "Enviando..." : payment === "payphone" ? `Pagar ${fmt(subtotal + deliveryFee)} con tarjeta` : r.whatsapp ? "Confirmar y enviar por WhatsApp" : "Confirmar pedido"}
                 </button>
@@ -789,7 +833,11 @@ function Field({
   autoComplete,
   multiline,
   placeholder,
+  name,
+  invalid,
 }: {
+  name?: string;
+  invalid?: boolean;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -798,14 +846,14 @@ function Field({
   multiline?: boolean;
   placeholder?: string;
 }) {
-  const cls = "w-full rounded-xl border border-[var(--jf-line)] bg-[var(--jf-soft)] px-3 pb-2 pt-6 text-[15px] text-[var(--jf-ink)] placeholder:text-[var(--jf-muted)]/60 focus:border-[var(--jf-accent)] focus:outline-none";
+  const cls = (invalid ? "border-red-500 " : "border-[var(--jf-line)] ") + "w-full rounded-xl border bg-[var(--jf-soft)] px-3 pb-2 pt-6 text-[15px] text-[var(--jf-ink)] placeholder:text-[var(--jf-muted)]/60 focus:border-[var(--jf-accent)] focus:outline-none";
   return (
     <label className="relative block">
       <span className="pointer-events-none absolute left-3 top-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--jf-muted)]">{label}</span>
       {multiline ? (
-        <textarea rows={2} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} placeholder={placeholder} maxLength={300} className={cls} />
+        <textarea name={name} aria-invalid={invalid || undefined} rows={2} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} placeholder={placeholder} maxLength={300} className={cls} />
       ) : (
-        <input type={type} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} placeholder={placeholder} maxLength={80} className={cls} />
+        <input name={name} aria-invalid={invalid || undefined} type={type} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} placeholder={placeholder} maxLength={80} className={cls} />
       )}
     </label>
   );
@@ -890,8 +938,10 @@ function ProductSheet({
                     {g.required ? "Obligatorio" : "Opcional"}
                   </span>
                 </legend>
-                <p className="text-[12px] text-[var(--jf-muted)]">{g.max === 1 ? "Elige 1" : `Elige hasta ${g.max}`}</p>
-                <div className="mt-2 divide-y divide-[var(--jf-line)] rounded-2xl border border-[var(--jf-line)]">
+                <p role={warn ? "alert" : undefined} className={`text-[12px] ${warn ? "font-semibold text-red-500" : "text-[var(--jf-muted)]"}`}>
+                  {warn ? `Elige ${g.max === 1 ? "una opción" : "al menos una opción"} de ${g.name.toLowerCase()} para continuar` : g.max === 1 ? "Elige 1" : `Elige hasta ${g.max}`}
+                </p>
+                <div className={`mt-2 divide-y divide-[var(--jf-line)] rounded-2xl border ${warn ? "border-red-500" : "border-[var(--jf-line)]"}`}>
                   {g.options.map((o) => {
                     const on = sel.includes(o.id);
                     return (

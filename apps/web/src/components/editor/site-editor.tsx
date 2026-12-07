@@ -268,7 +268,7 @@ export function SiteEditor({ siteId }: { siteId: string }) {
   // Productos en vivo: el lienzo muestra los mismos productos que el sitio publicado.
   const catalog = useCatalog(usesCatalog(site?.pages));
   const injectCatalog = (block: Block): Block => {
-    const content = applyCatalogToContent(block.type, block.content, catalog.products);
+    const content = applyCatalogToContent(block.type, block.content, catalog.products, undefined, catalog.symbol);
     return content === block.content ? block : { ...block, content };
   };
 

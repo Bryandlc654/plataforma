@@ -9,6 +9,7 @@ import { HeaderShell } from "./header-shell";
 export const SITE_URL = "https://klibix.com";
 export const REGISTER_SHOP = "/register?product=shop";
 export const REGISTER_FOOD = "/register?product=food";
+export const REGISTER_JOB = "/register?product=job";
 
 /** Tipografía de titulares de las landings. Úsala con la clase `font-display`. */
 export const display = Bricolage_Grotesque({
@@ -20,6 +21,7 @@ export const display = Bricolage_Grotesque({
 const NAV = [
   { href: "/tienda-online", label: "Tienda online" },
   { href: "/menu-digital", label: "Menú digital" },
+  { href: "/job/freelancers", label: "Freelancers" },
   { href: "/#funciones", label: "Funciones" },
   { href: "/#precios", label: "Precios" },
   { href: "/#preguntas", label: "Preguntas" },
@@ -144,6 +146,7 @@ const FOOTER_COLUMNS = [
     links: [
       { href: "/#funciones", label: "Funciones" },
       { href: "/#precios", label: "Precios" },
+      { href: "/job/freelancers", label: "Freelancers" },
       { href: "/#preguntas", label: "Preguntas frecuentes" },
     ],
   },
@@ -153,6 +156,7 @@ const FOOTER_COLUMNS = [
       { href: "/login", label: "Iniciar sesión" },
       { href: REGISTER_SHOP, label: "Crear cuenta" },
       { href: REGISTER_FOOD, label: "Crear menú digital" },
+      { href: REGISTER_JOB, label: "Ofrecer mis servicios" },
     ],
   },
 ];
@@ -205,7 +209,11 @@ export function SiteFooter() {
 
         <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 py-6 text-xs text-white/45 sm:flex-row">
           <p>© {new Date().getFullYear()} Klibix. Todos los derechos reservados.</p>
-          <p>Precios en dólares (USD).</p>
+          <nav aria-label="Legal" className="flex items-center gap-4">
+            <Link href="/terminos" className="transition hover:text-[#f29200]">Términos</Link>
+            <Link href="/privacidad" className="transition hover:text-[#f29200]">Privacidad</Link>
+            <span>Precios en dólares (USD).</span>
+          </nav>
         </div>
       </div>
 

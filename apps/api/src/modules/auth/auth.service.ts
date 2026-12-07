@@ -192,7 +192,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         });
 
         const freePlan = await tx.plan.findUnique({ where: { slug: "free" } });
-        const product = dto.product === "food" ? "food" : "shop";
+        // Klibix Job no tiene prueba de 3 días: crear la cuenta es gratis.
+        const product = dto.product === "food" ? "food" : dto.product === "job" ? "job" : "shop";
 
         const tenant = await tx.tenant.create({
           data: {
@@ -204,11 +205,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
             maxUsers: freePlan?.maxUsers ?? 1,
             maxSites: freePlan?.maxSites ?? 1,
             maxStorage: freePlan?.maxStorage ?? BigInt(52428800),
-            subscriptionEndsAt: trialEndsAt,
+            subscriptionEndsAt: product === "job" ? null : trialEndsAt,
             settings: {
-              trial: { startedAt: new Date().toISOString(), endsAt: trialEndsAt.toISOString() },
+              ...(product === "job" ? {} : { trial: { startedAt: new Date().toISOString(), endsAt: trialEndsAt.toISOString() } }),
               onboarding: { completed: false, goals: [] },
               ...(product === "food" ? { food: defaultFoodSettings() } : {}),
+              ...(product === "job" ? { job: {} } : {}),
             } as any,
           },
         });
@@ -276,7 +278,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
           },
         },
       });
-      if (profile?.email) {
+      // Quien se registra por una invitación se une a un equipo: no recibe el correo de la prueba gratis
+      // (ya le llegó la invitación).
+      const invited = profile?.email
+        ? await this.prisma.invitation.count({
+            where: { email: profile.email.toLowerCase(), status: "pending", expiresAt: { gt: new Date() } },
+          })
+        : 0;
+      if (profile?.email && !invited) {
         await this.emailService.sendWelcomeEmail({
           to: profile.email,
           name: profile.firstName || "",

@@ -137,7 +137,7 @@ export class LeadsService {
     }
 
     if (rows.length === 0) return "Sin datos";
-    return `\uFEFF${header}\${rows.join("\n")}`;
+    return `\uFEFF${header}\n${rows.join("\n")}`;
   }
 
   async createManualLead(tenantId: string, data: any) {

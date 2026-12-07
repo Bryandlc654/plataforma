@@ -37,6 +37,8 @@ model User {
   supportTickets  SupportTicket[]
   ticketReplies   SupportTicketReply[]
   knowledgeBaseArticles KnowledgeBaseArticle[]
+  jobProfile      JobProfile?
+  jobFiles        JobFile[]
 
   @@index([email])
   @@index([googleId])
@@ -121,7 +123,7 @@ model Tenant {
   primaryColor    String?  @default("#2563EB") @map("primary_color")
   secondaryColor  String?  @default("#1E40AF") @map("secondary_color")
   isActive        Boolean  @default(true) @map("is_active")
-  /// Producto contratado: "shop" (Klibix Shop, sitios web) o "food" (Klibix Food, menú digital).
+  /// Producto contratado: "shop" (Klibix Shop, sitios web), "food" (Klibix Food, menú digital) o "job" (Klibix Job, mercado de freelancers).
   product         String   @default("shop")
   planId          String?  @map("plan_id")
   subscriptionEndsAt DateTime? @map("subscription_ends_at")
@@ -159,6 +161,7 @@ model Tenant {
    linkPages         LinkPage[]
    blogArticles      BlogArticle[]
    roles             Role[]
+   jobProfiles       JobProfile[]
 
    @@index([slug])
   @@index([subdomain])
@@ -248,7 +251,7 @@ model Plan {
   maxSites        Int      @default(1)
   maxStorage      BigInt   @default(52428800)
   features        Json?
-  /// Producto al que pertenece el plan: "shop" o "food".
+  /// Producto al que pertenece el plan: "shop", "food" o "job".
   product         String   @default("shop")
   isActive        Boolean  @default(true) @map("is_active")
   sortOrder       Int      @default(0) @map("sort_order")
@@ -761,7 +764,7 @@ model OrderItem {
   notes     String?
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@map("order_items")
 }
@@ -1017,4 +1020,594 @@ model DomainOrder {
   @@index([tenantId, createdAt])
   @@index([domain])
   @@map("domain_orders")
+}
+
+// ─── Klibix Job ────────────────────────────────────────────────────────────────
+
+/// Persona dentro del mercado de Klibix Job: una por usuario, freelancer o cliente.
+model JobProfile {
+  id             String    @id @default(uuid())
+  userId         String    @unique @map("user_id")
+  /// Espacio (tenant con product = "job") donde vive la cuenta.
+  tenantId       String    @map("tenant_id")
+  /// "freelancer" o "client".
+  role           String
+  displayName    String    @map("display_name")
+  headline       String?
+  bio            String?   @db.Text
+  /// Categoría del freelancer (ver job-categories.ts).
+  category       String?
+  /// Lista de habilidades (string[]).
+  skills         Json?
+  hourlyRate     Decimal?  @map("hourly_rate") @db.Decimal(10, 2)
+  currency       String    @default("USD")
+  /// Idiomas (string[]).
+  languages      Json?
+  /// Portafolio: [{ title, url, description }].
+  portfolio      Json?
+  companyName    String?   @map("company_name")
+  country        String?
+  city           String?
+  avatarUrl      String?   @map("avatar_url")
+  /// URL pública del perfil (/job/f/:slug). null = nunca se publicó.
+  publicSlug     String?   @unique @map("public_slug")
+  /// Si el freelancer decidió mostrar su perfil en el directorio público.
+  isPublic       Boolean   @default(false) @map("is_public")
+  /// none | pending | verified | rejected
+  identityStatus String    @default("none") @map("identity_status")
+  identityVerifiedAt DateTime? @map("identity_verified_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  credentials    JobCredential[]
+  identityChecks JobIdentityCheck[]
+  projects       JobProject[]       @relation("JobClientProjects")
+  proposals      JobProposal[]
+  savedProjects  JobSavedProject[]
+  conversationsAsClient     JobConversation[] @relation("JobConversationClient")
+  conversationsAsFreelancer JobConversation[] @relation("JobConversationFreelancer")
+  messages       JobMessage[]
+  offers         JobOffer[]
+  contractsAsClient     JobContract[] @relation("JobContractClient")
+  contractsAsFreelancer JobContract[] @relation("JobContractFreelancer")
+  contractsCreated      JobContract[] @relation("JobContractCreator")
+  contractVersions      JobContractVersion[]
+  wallet           JobWallet?
+  ledgerEntries    JobLedgerEntry[]
+  withdrawals      JobWithdrawal[]
+  escrowPayments   JobEscrowPayment[]
+  deliveries       JobDelivery[]
+  reviewsWritten   JobReview[] @relation("JobReviewFrom")
+  reviewsReceived  JobReview[] @relation("JobReviewTo")
+  disputesOpened   JobDispute[] @relation("JobDisputeOpener")
+
+  @@index([role, category])
+  @@index([role, isPublic])
+  @@index([tenantId])
+  @@map("job_profiles")
+}
+
+/// Archivo privado (documento de identidad, certificado). Nunca se publica su URL:
+/// se descarga por el API, solo su dueño o el equipo de Klibix.
+model JobFile {
+  id           String   @id @default(uuid())
+  ownerId      String   @map("owner_id")
+  /// identity | credential
+  purpose      String
+  storageKey   String   @unique @map("storage_key") @db.VarChar(255)
+  mimeType     String   @map("mime_type")
+  size         Int
+  originalName String?  @map("original_name")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectAttachment JobProjectAttachment?
+  messageAttachment JobMessageAttachment?
+  deliveryAttachment JobDeliveryAttachment?
+
+  @@index([ownerId])
+  @@map("job_files")
+}
+
+/// Certificación, título o licencia de un freelancer; Klibix la revisa.
+model JobCredential {
+  id            String    @id @default(uuid())
+  profileId     String    @map("profile_id")
+  /// certification | degree | license | course
+  type          String    @default("certification")
+  title         String
+  issuer        String
+  issuedAt      DateTime? @map("issued_at")
+  expiresAt     DateTime? @map("expires_at")
+  credentialId  String?   @map("credential_id")
+  credentialUrl String?   @map("credential_url") @db.VarChar(500)
+  fileId        String?   @map("file_id")
+  /// pending | verified | rejected
+  status        String    @default("pending")
+  reviewNote    String?   @map("review_note") @db.VarChar(500)
+  reviewedBy    String?   @map("reviewed_by")
+  reviewedAt    DateTime? @map("reviewed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  profile JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@index([status])
+  @@map("job_credentials")
+}
+
+/// Solicitud de verificación de identidad (documento + selfie); Klibix la revisa.
+model JobIdentityCheck {
+  id             String    @id @default(uuid())
+  profileId      String    @map("profile_id")
+  /// dni | passport | foreign_id | driver_license
+  documentType   String    @map("document_type")
+  /// Número cifrado (secrets-cipher) y sus últimos 4 dígitos para mostrar.
+  documentNumber String    @map("document_number") @db.Text
+  documentLast4  String    @map("document_last4") @db.VarChar(8)
+  country        String
+  fullName       String    @map("full_name")
+  birthDate      DateTime? @map("birth_date")
+  frontFileId    String    @map("front_file_id")
+  backFileId     String?   @map("back_file_id")
+  selfieFileId   String    @map("selfie_file_id")
+  /// pending | verified | rejected
+  status         String    @default("pending")
+  reviewNote     String?   @map("review_note") @db.VarChar(500)
+  reviewedBy     String?   @map("reviewed_by")
+  reviewedAt     DateTime? @map("reviewed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  profile JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@index([status])
+  @@map("job_identity_checks")
+}
+
+// ─── Klibix Job: mercado (proyectos, propuestas y guardados) ───────────────────
+
+/// Proyecto que publica un cliente para que freelancers envíen propuestas.
+model JobProject {
+  id           String    @id @default(uuid())
+  clientId     String    @map("client_id")
+  title        String
+  description  String    @db.Text
+  /// Categoría del proyecto (ver job-categories.ts).
+  category     String
+  /// Habilidades pedidas (string[]).
+  skills       Json?
+  /// fixed = presupuesto total; hourly = tarifa por hora.
+  budgetType   String    @default("fixed") @map("budget_type")
+  budgetAmount Decimal?  @db.Decimal(10, 2) @map("budget_amount")
+  currency     String    @default("USD")
+  deadline     DateTime?
+  /// open | paused | closed
+  status       String    @default("open")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  client      JobProfile             @relation("JobClientProjects", fields: [clientId], references: [id], onDelete: Cascade)
+  proposals   JobProposal[]
+  attachments JobProjectAttachment[]
+  savedBy     JobSavedProject[]
+  conversations JobConversation[]
+  contracts     JobContract[]
+
+  @@index([status, category, createdAt])
+  @@index([clientId])
+  @@map("job_projects")
+}
+
+/// Archivo adjunto de un proyecto (los sube el cliente al publicarlo).
+model JobProjectAttachment {
+  id        String   @id @default(uuid())
+  projectId String   @map("project_id")
+  fileId    String   @unique @map("file_id")
+  name      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project JobProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  file    JobFile    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("job_project_attachments")
+}
+
+/// Propuesta de un freelancer para un proyecto.
+model JobProposal {
+  id           String   @id @default(uuid())
+  projectId    String   @map("project_id")
+  freelancerId String   @map("freelancer_id")
+  amount       Decimal  @db.Decimal(10, 2)
+  currency     String   @default("USD")
+  deliveryDays Int      @map("delivery_days")
+  coverLetter  String   @db.Text @map("cover_letter")
+  /// submitted | shortlisted | discarded
+  status       String   @default("submitted")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  project    JobProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  freelancer JobProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, freelancerId])
+  @@index([freelancerId, createdAt])
+  @@map("job_proposals")
+}
+
+/// Proyecto guardado por un freelancer.
+model JobSavedProject {
+  id        String   @id @default(uuid())
+  profileId String   @map("profile_id")
+  projectId String   @map("project_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  profile JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  project JobProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, projectId])
+  @@index([profileId, createdAt])
+  @@map("job_saved_projects")
+}
+
+// ─── Klibix Job: conversaciones, ofertas y contratos ──────────────────────────
+
+/// Conversación entre un cliente y un freelancer, por proyecto o directa.
+model JobConversation {
+  id           String    @id @default(uuid())
+  /// clientId:freelancerId:projectId|direct. Evita duplicados.
+  key          String    @unique
+  clientId     String    @map("client_id")
+  freelancerId String    @map("freelancer_id")
+  projectId    String?   @map("project_id")
+  lastMessageAt DateTime? @map("last_message_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  client     JobProfile @relation("JobConversationClient", fields: [clientId], references: [id], onDelete: Cascade)
+  freelancer JobProfile @relation("JobConversationFreelancer", fields: [freelancerId], references: [id], onDelete: Cascade)
+  project    JobProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  messages   JobMessage[]
+  offers     JobOffer[]
+  contracts  JobContract[]
+
+  @@index([clientId, lastMessageAt])
+  @@index([freelancerId, lastMessageAt])
+  @@index([projectId])
+  @@map("job_conversations")
+}
+
+/// Mensaje de una conversación. kind = text | offer | system.
+model JobMessage {
+  id             String    @id @default(uuid())
+  conversationId String    @map("conversation_id")
+  senderId       String    @map("sender_id")
+  kind           String    @default("text")
+  body           String    @db.Text
+  offerId        String?   @unique @map("offer_id")
+  readAt         DateTime? @map("read_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  conversation JobConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       JobProfile      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  offer        JobOffer?       @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  attachments  JobMessageAttachment[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("job_messages")
+}
+
+/// Archivo adjunto de un mensaje.
+model JobMessageAttachment {
+  id        String   @id @default(uuid())
+  messageId String   @map("message_id")
+  fileId    String   @unique @map("file_id")
+  name      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message JobMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  file    JobFile    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("job_message_attachments")
+}
+
+/// Oferta o contraoferta de precio y plazo dentro de una conversación.
+model JobOffer {
+  id             String   @id @default(uuid())
+  conversationId String   @map("conversation_id")
+  fromId         String   @map("from_id")
+  amount         Decimal  @db.Decimal(10, 2)
+  currency       String   @default("USD")
+  deliveryDays   Int      @map("delivery_days")
+  note           String?  @db.Text
+  /// pending | accepted | declined | superseded
+  status         String   @default("pending")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  conversation JobConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  from         JobProfile      @relation(fields: [fromId], references: [id], onDelete: Cascade)
+  message      JobMessage?
+
+  @@index([conversationId, createdAt])
+  @@index([fromId])
+  @@map("job_offers")
+}
+
+/// Contrato entre cliente y freelancer, con versión y aceptación de ambas partes.
+model JobContract {
+  id              String    @id @default(uuid())
+  conversationId  String?   @map("conversation_id")
+  projectId       String?   @map("project_id")
+  clientId        String    @map("client_id")
+  freelancerId    String    @map("freelancer_id")
+  title           String
+  scope           String    @db.Text
+  totalAmount     Decimal   @db.Decimal(10, 2) @map("total_amount")
+  currency        String    @default("USD")
+  terms           String?   @db.Text
+  /// draft | sent | active | in_delivery | completed | cancelled
+  status          String    @default("draft")
+  version         Int       @default(1)
+  createdById     String    @map("created_by_id")
+  clientAcceptedAt     DateTime? @map("client_accepted_at")
+  clientAcceptedVersion Int?     @map("client_accepted_version")
+  freelancerAcceptedAt DateTime? @map("freelancer_accepted_at")
+  freelancerAcceptedVersion Int? @map("freelancer_accepted_version")
+  activatedAt     DateTime? @map("activated_at")
+  completedAt     DateTime? @map("completed_at")
+  cancelledAt     DateTime? @map("cancelled_at")
+  cancelReason    String?   @db.Text @map("cancel_reason")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  conversation JobConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  project      JobProject?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  client       JobProfile       @relation("JobContractClient", fields: [clientId], references: [id], onDelete: Cascade)
+  freelancer   JobProfile       @relation("JobContractFreelancer", fields: [freelancerId], references: [id], onDelete: Cascade)
+  createdBy    JobProfile       @relation("JobContractCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  milestones   JobMilestone[]
+  versions     JobContractVersion[]
+  reviews      JobReview[]
+  disputes     JobDispute[]
+  deliveries   JobDelivery[]
+  escrowPayments JobEscrowPayment[]
+
+  @@index([clientId, status])
+  @@index([freelancerId, status])
+  @@index([conversationId])
+  @@index([projectId])
+  @@map("job_contracts")
+}
+
+/// Hito de un contrato: monto y fecha.
+model JobMilestone {
+  id         String    @id @default(uuid())
+  contractId String    @map("contract_id")
+  title      String
+  amount     Decimal   @db.Decimal(10, 2)
+  dueDate    DateTime? @map("due_date")
+  sortOrder  Int       @default(0) @map("sort_order")
+  /// pending | in_delivery | completed
+  status     String    @default("pending")
+  /// unfunded | pending | funded | released | refunded | refund_pending | disputed
+  escrowStatus String  @default("unfunded") @map("escrow_status")
+  fundedAt   DateTime? @map("funded_at")
+  releasedAt DateTime? @map("released_at")
+  platformFee Decimal? @db.Decimal(10, 2) @map("platform_fee")
+  netAmount  Decimal?  @db.Decimal(10, 2) @map("net_amount")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  contract JobContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  deliveries JobDelivery[]
+  payments JobEscrowPayment[]
+  disputes JobDispute[]
+
+  @@index([contractId, sortOrder])
+  @@map("job_milestones")
+}
+
+/// Foto del contrato en cada versión (lo que se acepta queda guardado).
+model JobContractVersion {
+  id          String   @id @default(uuid())
+  contractId  String   @map("contract_id")
+  version     Int
+  snapshot    Json
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  contract  JobContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  createdBy JobProfile  @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, version])
+  @@index([contractId, createdAt])
+  @@map("job_contract_versions")
+}
+
+// ─── Klibix Job: pagos en garantía, saldo, entregas, reseñas y disputas ───────
+
+/// Pago de un hito en garantía. El dinero entra a la cuenta de Klibix y se libera
+/// al freelancer cuando el cliente aprueba la entrega (o lo decide una disputa).
+model JobEscrowPayment {
+  id                    String    @id @default(uuid())
+  milestoneId           String    @map("milestone_id")
+  contractId            String    @map("contract_id")
+  clientId              String    @map("client_id")
+  provider              String
+  /// pending | paid | released | refunded | refund_pending | failed
+  status                String    @default("pending")
+  amount                Decimal   @db.Decimal(10, 2)
+  feeAmount             Decimal?  @db.Decimal(10, 2) @map("fee_amount")
+  netAmount             Decimal?  @db.Decimal(10, 2) @map("net_amount")
+  currency              String    @default("USD")
+  clientTransactionId   String    @unique @map("client_transaction_id")
+  providerOrderId       String?   @map("provider_order_id")
+  providerCaptureId     String?   @map("provider_capture_id")
+  providerTransactionId String?   @map("provider_transaction_id")
+  metadata              Json?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  paidAt                DateTime? @map("paid_at")
+  releasedAt            DateTime? @map("released_at")
+  refundedAt            DateTime? @map("refunded_at")
+
+  milestone JobMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  contract  JobContract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  client    JobProfile   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([milestoneId, status])
+  @@index([contractId, status])
+  @@index([clientId])
+  @@map("job_escrow_payments")
+}
+
+/// Saldo disponible del freelancer en Klibix.
+model JobWallet {
+  id               String   @id @default(uuid())
+  profileId        String   @unique @map("profile_id")
+  availableBalance Decimal  @default(0) @db.Decimal(12, 2) @map("available_balance")
+  currency         String   @default("USD")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  profile JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("job_wallets")
+}
+
+/// Movimiento del saldo: liberación de hito, retiro, devolución, ajuste.
+model JobLedgerEntry {
+  id          String   @id @default(uuid())
+  profileId   String   @map("profile_id")
+  type        String
+  amount      Decimal  @db.Decimal(12, 2)
+  currency    String   @default("USD")
+  description String
+  contractId  String?  @map("contract_id")
+  milestoneId String?  @map("milestone_id")
+  paymentId   String?  @map("payment_id")
+  withdrawalId String? @map("withdrawal_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  profile JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@map("job_ledger_entries")
+}
+
+/// Solicitud de retiro del saldo del freelancer. El pago real lo hace el equipo.
+model JobWithdrawal {
+  id               String    @id @default(uuid())
+  profileId        String    @map("profile_id")
+  amount           Decimal   @db.Decimal(12, 2)
+  currency         String    @default("USD")
+  method           String
+  /// Cuenta o correo de destino, cifrado en reposo.
+  accountEncrypted String    @db.Text @map("account_encrypted")
+  accountHint      String?   @map("account_hint")
+  /// pending | paid | rejected | cancelled
+  status           String    @default("pending")
+  note             String?   @db.Text
+  requestedAt      DateTime  @default(now()) @map("requested_at")
+  resolvedAt       DateTime? @map("resolved_at")
+  resolvedById     String?   @map("resolved_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  profile JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@index([status, requestedAt])
+  @@map("job_withdrawals")
+}
+
+/// Entrega de un hito por el freelancer, con archivos y aprobación del cliente.
+model JobDelivery {
+  id            String    @id @default(uuid())
+  milestoneId   String    @map("milestone_id")
+  contractId    String    @map("contract_id")
+  freelancerId  String    @map("freelancer_id")
+  message       String?   @db.Text
+  /// submitted | changes_requested | approved | auto_approved
+  status        String    @default("submitted")
+  submittedAt   DateTime  @default(now()) @map("submitted_at")
+  reviewedAt    DateTime? @map("reviewed_at")
+  autoApproveAt DateTime? @map("auto_approve_at")
+  clientNote    String?   @db.Text @map("client_note")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  milestone  JobMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  contract   JobContract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  freelancer JobProfile   @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  attachments JobDeliveryAttachment[]
+
+  @@index([milestoneId, createdAt])
+  @@index([contractId, status])
+  @@index([status, autoApproveAt])
+  @@map("job_deliveries")
+}
+
+/// Archivo adjunto de una entrega.
+model JobDeliveryAttachment {
+  id         String   @id @default(uuid())
+  deliveryId String   @map("delivery_id")
+  fileId     String   @unique @map("file_id")
+  name       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  delivery JobDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  file     JobFile     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId])
+  @@map("job_delivery_attachments")
+}
+
+/// Reseña de una parte a la otra al cerrar un contrato.
+model JobReview {
+  id         String   @id @default(uuid())
+  contractId String   @map("contract_id")
+  fromId     String   @map("from_id")
+  toId       String   @map("to_id")
+  rating     Int
+  comment    String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  contract JobContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  from     JobProfile  @relation("JobReviewFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to       JobProfile  @relation("JobReviewTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, fromId])
+  @@index([toId, createdAt])
+  @@map("job_reviews")
+}
+
+/// Disputa abierta por una de las partes; el equipo de Klibix decide.
+model JobDispute {
+  id          String    @id @default(uuid())
+  contractId  String    @map("contract_id")
+  milestoneId String?   @map("milestone_id")
+  openedById  String    @map("opened_by_id")
+  reason      String
+  details     String?   @db.Text
+  /// open | resolved_release | resolved_refund | cancelled
+  status      String    @default("open")
+  resolution  String?   @db.Text
+  resolvedById String?  @map("resolved_by_id")
+  resolvedAt  DateTime? @map("resolved_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  contract  JobContract   @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  milestone JobMilestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  openedBy  JobProfile    @relation("JobDisputeOpener", fields: [openedById], references: [id], onDelete: Cascade)
+
+  @@index([contractId, status])
+  @@index([status, createdAt])
+  @@map("job_disputes")
 }

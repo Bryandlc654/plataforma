@@ -40,9 +40,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [planLapsed, setPlanLapsed] = useState(false);
   const [gateChecked, setGateChecked] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  // Producto de la empresa activa: "shop" (Klibix Shop) o "food" (Klibix Food).
-  const [product, setProduct] = useState<"shop" | "food">(tenant?.product === "food" ? "food" : "shop");
+  // Producto de la empresa activa: "shop" (Klibix Shop), "food" (Klibix Food) o "job" (Klibix Job).
+  const [product, setProduct] = useState<"shop" | "food" | "job">(
+    tenant?.product === "food" ? "food" : tenant?.product === "job" ? "job" : "shop",
+  );
   const isFood = !isPlatformStaff && product === "food";
+  const isJob = !isPlatformStaff && product === "job";
 
   // El asistente /welcome solo se muestra justo después de registrarse (ver AuthFlow); aquí no se fuerza.
   // La cuenta de prueba muestra "La prueba termina en N días" hasta que haya un plan de pago.
@@ -53,7 +56,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       try {
         const res: any = await api.get(`/tenants/${tenantId}/settings`);
         const data = res.data || res;
-        const p = data?.product === "food" ? "food" : "shop";
+        const p = data?.product === "food" ? "food" : data?.product === "job" ? "job" : "shop";
         setProduct(p);
         // Lo guardamos en la sesión para que las páginas lo sepan sin volver a pedirlo.
         const current = useAuthStore.getState().tenant;
@@ -112,8 +115,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (!gateChecked || isPlatformStaff || !tenantId || !pathname) return;
     if (product === "food") {
-      if (pathname === "/dashboard" || SHOP_ONLY_PATHS.some((p) => pathname.startsWith(p))) router.replace("/dashboard/food");
-    } else if (pathname.startsWith("/dashboard/food")) {
+      if (pathname === "/dashboard" || pathname.startsWith("/dashboard/job") || SHOP_ONLY_PATHS.some((p) => pathname.startsWith(p))) router.replace("/dashboard/food");
+    } else if (product === "job") {
+      if (pathname === "/dashboard" || pathname.startsWith("/dashboard/food") || SHOP_ONLY_PATHS.some((p) => pathname.startsWith(p))) router.replace("/dashboard/job");
+    } else if (pathname.startsWith("/dashboard/food") || pathname.startsWith("/dashboard/job")) {
       router.replace("/dashboard");
     }
   }, [gateChecked, isPlatformStaff, tenantId, pathname, product, router]);
@@ -133,23 +138,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         try {
           const res: any = await api.get("/users/tenants");
           const list = (res.data || res || []).filter((t: any) => t.isActive !== false);
-          if (list[0]) selectTenant({ id: list[0].id, name: list[0].name, slug: list[0].slug, product: list[0].product, isOwner: list[0].isOwner });
+          const pick = list.find((t: any) => t.isOwner) || list[0];
+          if (pick) selectTenant({ id: pick.id, name: pick.name, slug: pick.slug, product: pick.product, isOwner: pick.isOwner });
         } catch {}
       }
     })();
   }, [ensureSession, hasHydrated, isAuthenticated, router]);
 
+  // Módulos del negocio (E-commerce, Reservas) según sus sitios. Solo se guarda en caché lo
+  // que ya está activo: si falta alguno se vuelve a consultar al navegar, para que el menú
+  // muestre E-commerce apenas se crea la tienda (antes tardaba hasta 5 minutos en aparecer).
+  const capsComplete = capabilities?.ecommerce === true && capabilities?.bookings === true;
   useEffect(() => {
-    if (!tenantId) return;
-    const cacheKey = `capabilities:${tenantId}:v1`;
+    if (!tenantId || capsComplete) return;
+    const cacheKey = `capabilities:${tenantId}:v2`;
     const cached = cachedJson<{ bookings: boolean; ecommerce: boolean }>(cacheKey, 5 * 60 * 1000);
     if (cached) { setCapabilities(cached); return; }
+    let cancelled = false;
     api.get("/sites/capabilities").then((res: any) => {
+      if (cancelled) return;
       const caps = res.data || res;
       setCapabilities(caps);
-      setCachedJson(cacheKey, caps);
-    }).catch(() => setCapabilities({ bookings: false, ecommerce: false }));
-  }, [tenantId]);
+      if (caps?.ecommerce && caps?.bookings) setCachedJson(cacheKey, caps);
+    }).catch(() => { if (!cancelled) setCapabilities((prev) => prev || { bookings: false, ecommerce: false }); });
+    return () => { cancelled = true; };
+  }, [tenantId, pathname, capsComplete]);
 
   const fetchTenants = async () => {
     const cacheKey = "tenants:v1";
@@ -238,6 +251,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   ];
 
+  // Agrupación para profesionales y clientes (Klibix Job)
+  const jobNavGroups = [
+    {
+      title: "General",
+      links: [
+        { href: "/dashboard/job", label: "Inicio", icon: "home", roles: "*", exact: true },
+        { href: "/dashboard/job/projects", label: "Proyectos", icon: "job", roles: "*" },
+        { href: "/dashboard/job/messages", label: "Mensajes", icon: "chat", roles: "*" },
+        { href: "/dashboard/job/contracts", label: "Contratos", icon: "contract", roles: "*" },
+        { href: "/dashboard/job/wallet", label: "Saldo", icon: "billing", roles: "*" },
+        { href: "/dashboard/job/verification", label: "Verificación", icon: "shield", roles: "*" },
+      ]
+    },
+    {
+      title: "Administración",
+      links: [
+        { href: "/dashboard/users", label: "Equipo y permisos", icon: "shield", perms: ["user.read", "role.manage", "billing.read", "config.tenant", "audit.view"] },
+        { href: "/dashboard/support", label: "Soporte", icon: "support", roles: "*" },
+      ]
+    }
+  ];
+
   // Agrupación para Super Admin
   const adminNavGroups = [
       {
@@ -246,6 +281,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           { href: "/dashboard", label: "Dashboard Global", icon: "home" },
           { href: "/dashboard/admin/tenants", label: "Empresas", icon: "admintenants" },
           { href: "/dashboard/admin/users", label: "Usuarios", icon: "adminusers" },
+          { href: "/dashboard/admin/job", label: "Klibix Job", icon: "shield" },
+          { href: "/dashboard/admin/job/finance", label: "Job Pagos", icon: "billing" },
           { href: "/dashboard/admin/plans", label: "Planes", icon: "adminplans" },
           { href: "/dashboard/admin/billing", label: "Facturación", icon: "billing" },
           { href: "/dashboard/app-download", label: "App Movil", icon: "appdownload" },
@@ -278,7 +315,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const groups = (isPlatformStaff ? adminNavGroups : isFood ? foodNavGroups : tenantNavGroups)
+  const groups = (isPlatformStaff ? adminNavGroups : isJob ? jobNavGroups : isFood ? foodNavGroups : tenantNavGroups)
     .map((group) => ({
       ...group,
       links: group.links.filter((link: any) => {
@@ -293,7 +330,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }))
     .filter((g) => g.links.length > 0);
 
-  const isActive = (href: string) => (href === "/dashboard" || href === "/dashboard/food" ? pathname === href : pathname?.startsWith(href));
+  const isActive = (href: string) => (href === "/dashboard" || href === "/dashboard/food" || href === "/dashboard/job" ? pathname === href : pathname?.startsWith(href));
 
   const allLinks = groups.flatMap((g) => g.links as any[]);
   const results = search.trim()
@@ -308,7 +345,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <button onClick={() => setMobileOpen(true)} aria-label="Abrir menú" className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 lg:hidden">
           <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
-        <Link href={isFood ? "/dashboard/food" : "/dashboard"} className="flex min-w-0 items-center gap-2 lg:w-[220px]">
+        <Link href={isJob ? "/dashboard/job" : isFood ? "/dashboard/food" : "/dashboard"} className="flex min-w-0 items-center gap-2 lg:w-[220px]">
           {platformLogo ? (
             <img src={platformLogo} alt="Logo de la plataforma" className="h-7 w-auto max-w-[150px] object-contain" />
           ) : (

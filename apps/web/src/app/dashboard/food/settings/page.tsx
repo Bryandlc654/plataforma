@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import api from "@/lib/api";
 import MediaPicker from "@/components/media-picker";
 import { useAuthStore } from "@/stores/auth-store";
-import { DAY_LABELS, FoodSettings, MENU_TEMPLATES, MenuTemplate, PAYMENT_LABELS, PaymentMethod, menuUrl, unwrap } from "@/lib/food";
+import { DAY_LABELS, FoodSettings, MENU_TEMPLATES, MenuTemplate, PAYMENT_LABELS, PaymentMethod, menuUrl, unwrap, whatsappNumber } from "@/lib/food";
 
 const card = "rounded-xl bg-white p-5 shadow-[0_0_0_1px_rgba(0,0,0,0.07),0_1px_0_rgba(0,0,0,0.07)]";
 
@@ -449,7 +449,7 @@ export default function FoodSettingsPage() {
           <div>
             <label className="label">WhatsApp para pedidos</label>
             <input className="input-field" value={s.whatsapp} inputMode="numeric" onChange={(e) => set({ whatsapp: e.target.value.replace(/\D/g, "") })} placeholder="593991234567" />
-            <p className="mt-1 text-[12px] text-[#8a8a8a]">Con código de país, sin + ni espacios.</p>
+            <p className="mt-1 text-[12px] text-[#8a8a8a]">{s.whatsapp ? <>Los pedidos llegarán a <strong>+{whatsappNumber(s.whatsapp, s.timezone)}</strong></> : "Puedes escribirlo como 0991234567."}</p>
           </div>
           <div>
             <label className="label">Teléfono (opcional)</label>

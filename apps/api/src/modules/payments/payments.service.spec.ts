@@ -17,7 +17,7 @@ function setup(order: any) {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
-  const ordersService: any = { reReserveStock: jest.fn().mockResolvedValue(true), releaseOrder: jest.fn().mockResolvedValue(true) };
+  const ordersService: any = { reReserveStock: jest.fn().mockResolvedValue(true), releaseOrder: jest.fn().mockResolvedValue(true), notifyOrder: jest.fn().mockResolvedValue(undefined) };
   const paypalClient = new PaypalClient();
   jest.spyOn(paypalClient, "accessToken").mockResolvedValue("token");
   const service = new PaymentsService(prisma, ordersService, paypalClient, new PayphoneClient());
@@ -79,19 +79,22 @@ describe("PaymentsService.capturePaypalOrder", () => {
   });
 
   it("marca pagado cuando referencia, monto y moneda coinciden", async () => {
-    const { service, prisma } = setup(paypalOrder);
+    const { service, prisma, ordersService } = setup(paypalOrder);
     fetchMock.mockResolvedValueOnce(res(true, capture("500.00")));
     const out = await service.capturePaypalOrder("t1", "PP-1", "order-1");
     expect(out.status).toBe("paid");
     expect(prisma.order.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "order-1", status: "pending" }, data: expect.objectContaining({ status: "paid", paymentReference: "CAP-1" }) })
     );
+    // La venta en línea se avisa al comprador y al vendedor recién cuando se cobra.
+    expect(ordersService.notifyOrder).toHaveBeenCalledWith("order-1");
   });
 
   it("es idempotente si el pedido ya estaba pagado", async () => {
-    const { service, prisma } = setup({ ...paypalOrder, status: "paid" });
+    const { service, prisma, ordersService } = setup({ ...paypalOrder, status: "paid" });
     const out: any = await service.capturePaypalOrder("t1", "PP-1", "order-1");
     expect(out.alreadyPaid).toBe(true);
+    expect(ordersService.notifyOrder).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(prisma.order.update).not.toHaveBeenCalled();
   });

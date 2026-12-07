@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api from "@/lib/api";
 
 export default function ForgotPasswordPage() {
@@ -11,6 +11,14 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+
+  // Si viene del login con el correo escrito, no se pide de nuevo.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("klibix:reset-email");
+      if (saved) { setEmail(saved); sessionStorage.removeItem("klibix:reset-email"); }
+    } catch {}
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

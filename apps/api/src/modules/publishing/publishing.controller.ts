@@ -5,6 +5,7 @@ import { Response } from "express";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { PublishingService } from "./publishing.service";
 import { OrdersService } from "../orders/orders.service";
+import { checkoutOrderInput, parseCheckoutItems } from "../orders/checkout-input";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { Public } from "../../common/decorators/public.decorator";
 import { Throttle } from "@nestjs/throttler";
@@ -100,30 +101,35 @@ export class PublishingController {
     const tenantId = await this.publishingService.resolveTenantBySubdomain(subdomain);
     if (!tenantId) throw new NotFoundException("Sitio no encontrado");
 
-    const itemsRaw = Array.isArray(body?.items) ? body.items : [];
-    if (itemsRaw.length === 0 || itemsRaw.length > 50) {
-      throw new BadRequestException("Carrito vacío o demasiados ítems");
+    const items = parseCheckoutItems(body);
+    if (!(await this.publishingService.codAvailable(tenantId))) {
+      throw new BadRequestException("Esta tienda no acepta pago contra entrega. Elige otro método de pago.");
     }
-    const items = itemsRaw.map((i: any) => ({
-      productId: String(i?.productId || ""),
-      quantity: Math.floor(Number(i?.quantity) || 0),
-    }));
-    if (items.some((i: any) => !i.productId || i.quantity < 1 || i.quantity > 999)) {
-      throw new BadRequestException("Ítems inválidos");
-    }
+    const order = await this.ordersService.create(tenantId, checkoutOrderInput(body, items, "cod"));
+    // Contra entrega: el pedido ya es real, se avisa al comprador y al vendedor.
+    await this.ordersService.notifyOrder(order.id);
 
-    const str = (v: any, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-    const address = str(body?.address, 300);
+    return { id: order.id, status: order.status, totalAmount: String(order.totalAmount), deliveryFee: String(order.deliveryFee ?? 0), currency: order.currency, paymentMethod: order.paymentMethod };
+  }
 
-    const order = await this.ordersService.create(tenantId, {
-      items,
-      customerName: str(body?.customerName, 120) || undefined,
-      customerEmail: str(body?.customerEmail, 120) || undefined,
-      customerPhone: str(body?.customerPhone, 40) || undefined,
-      notes: address ? `${address}${body?.notes ? `\n${str(body?.notes, 300)}` : ""}` : str(body?.notes, 300),
-      paymentMethod: body?.paymentMethod === "cod" ? "cod" : "cod",
-    });
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @Post("p/:subdomain/cart")
+  @ApiOperation({ summary: "Public cart - current price, stock and availability of cart items" })
+  async refreshCart(@Param("subdomain") subdomain: string, @Body() body: any) {
+    const tenantId = await this.publishingService.resolveTenantBySubdomain(subdomain);
+    if (!tenantId) throw new NotFoundException("Sitio no encontrado");
+    const ids = Array.isArray(body?.ids) ? body.ids : [];
+    return this.ordersService.cartSnapshot(tenantId, ids);
+  }
 
-    return { id: order.id, status: order.status, totalAmount: String(order.totalAmount), paymentMethod: order.paymentMethod };
+  @Public()
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
+  @Post("p/:subdomain/coupon")
+  @ApiOperation({ summary: "Public checkout - validates a coupon and returns the discount" })
+  async quoteCoupon(@Param("subdomain") subdomain: string, @Body() body: any) {
+    const tenantId = await this.publishingService.resolveTenantBySubdomain(subdomain);
+    if (!tenantId) throw new NotFoundException("Sitio no encontrado");
+    return this.ordersService.quoteCoupon(tenantId, String(body?.code || ""), Number(body?.subtotal) || 0);
   }
 }

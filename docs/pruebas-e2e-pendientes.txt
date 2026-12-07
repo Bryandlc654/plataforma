@@ -1,0 +1,121 @@
+PRUEBAS E2E PENDIENTES - KLIBIX
+Actualizado: 2026-12-06
+
+Ya probado (rondas 1 a 6, en local): compra en Shop con cupón y envío, estados de pedido,
+cupones, envíos, configuración de pagos (incluido apagar contra entrega), borrar y editar
+productos, categorías, cambio de moneda, pedido de Food (QR de mesa, opciones, mínimo de
+delivery, fuera de horario, cancelación y seguimiento), historial de Food, recuperar
+contraseña, invitar empleados y permisos de la tienda.
+
+Marcadas con [REQUIERE]: necesitan credenciales o acceso a un entorno.
+
+
+1. PAGOS EN LÍNEA [REQUIERE: credenciales sandbox de PayPal y Payphone]
+[ ] PayPal, pago exitoso: el pedido queda pagado, el stock se descuenta y llegan los correos
+    al comprador y a la tienda.
+[ ] PayPal, pago cancelado o abandonado: el pedido vence y el stock vuelve.
+[ ] Payphone, pago exitoso con tarjeta de prueba.
+[ ] Payphone, pago rechazado: el comprador ve un mensaje claro.
+[ ] Confirmación repetida del mismo pago: no se cobra ni se marca dos veces.
+[ ] Pago que se confirma cuando el pedido ya venció: el pedido se recupera.
+[ ] Cupón con pago en línea: se cobra el monto con el descuento.
+[ ] Pago en línea en Food: el pedido aparece en la cocina como pagado.
+
+
+2. SUSCRIPCIÓN DE KLIBIX (lo que pagan los clientes)
+[ ] Elegir un plan y pagarlo: el plan queda activo.
+[ ] Vence la prueba de 3 días sin pagar: el panel queda limitado a Facturación, pero se
+    puede iniciar sesión.
+[ ] Pagar después del vencimiento: se desbloquea todo.
+[ ] Falla la renovación: llegan avisos y se aplica el período de gracia.
+[ ] Cambiar de plan y cancelarlo.
+[ ] Límites del plan: qué pasa al pasar el máximo de productos o sitios, si existe.
+
+
+3. PERMISOS EN EL RESTO DEL PANEL
+[ ] Usuario con rol "Solo lectura": intentar crear, editar o borrar en Sitios, Leads, Blog,
+    Popups, Marketing, Dominios, SEO, Reseñas y Media. Todo debería rechazarse.
+[ ] Rol Facturación: solo puede gestionar el plan.
+[ ] Rol Marketing: puede ver leads y estadísticas, pero no editar el sitio.
+[ ] Datos de otro negocio: un empleado no puede ver ni cambiar nada de un negocio al que
+    no pertenece.
+[ ] Quitar a un miembro del equipo: pierde el acceso al momento.
+[ ] Cambiar el rol de alguien con la sesión abierta: cuándo se aplica el cambio.
+[ ] Configuración de Food con rol Editor (hoy exige config.tenant).
+[ ] Botones visibles para quien no puede usarlos: "Nuevo sitio", "Abrir el editor" (inicio
+    y Sitios).
+
+
+4. ENTORNO DE GOOGLE CLOUD QUE NO SEA PRODUCCIÓN [REQUIERE: confirmar si existe]
+[ ] Deploy: se aplican las migraciones nuevas (order_items y las anteriores) en Cloud SQL.
+[ ] Correos reales: recuperación, invitación, pedido y cambio de estado salen por el SMTP
+    real.
+[ ] Tienda en un subdominio y en un dominio propio: el carrito, el checkout y las cookies
+    funcionan.
+[ ] Subir imágenes: se guardan en R2 y se ven en la tienda.
+[ ] Recarga del panel y sesión vencida: la sesión se renueva sin salir.
+
+
+5. EDITOR Y PUBLICACIÓN
+[ ] Editar textos e imágenes y publicar: el cambio se ve en la tienda pública.
+[ ] Cambios sin publicar: no se ven en la tienda pública.
+[ ] Sección de productos en vivo: filtrar por categoría, ordenar y ocultar agotados.
+[ ] Conectar un dominio propio: instrucciones de DNS, verificación y SSL.
+[ ] SEO: título, descripción, imagen al compartir, sitemap y robots.txt de la tienda.
+[ ] Plantillas distintas de Urban Noir: hoy no tienen checkout, falta decidir qué ve el
+    comprador.
+
+
+6. CASOS LÍMITE DE PEDIDOS
+[ ] Dos compradores, una sola unidad: solo uno compra.
+[ ] Cupón con un solo uso, usado por dos compradores a la vez.
+[ ] Producto borrado o desactivado mientras alguien hace el checkout.
+[ ] Precio cambiado mientras alguien hace el checkout: el servidor cobra el precio actual.
+[ ] Doble clic en "Confirmar pedido": se crea un solo pedido.
+[ ] Límite de peticiones en el checkout: el mensaje es claro.
+
+
+7. FOOD: LO QUE FALTA
+[ ] Flujo completo en la cocina: nuevo, preparando, listo, en camino y entregado, con el
+    seguimiento del cliente en cada paso.
+[ ] Imprimir el ticket desde el panel.
+[ ] QR de cada mesa: generarlo y descargarlo.
+[ ] Horarios especiales: día cerrado y horario que cruza la medianoche.
+[ ] Varios pedidos a la vez: aviso o sonido de pedido nuevo en el panel.
+[ ] Cambio de moneda en Food.
+
+
+8. CUENTA Y ACCESO
+[ ] Registro: código vencido, código incorrecto varias veces y reenvío.
+[ ] Muchos intentos fallidos de login: bloqueo y mensaje claro.
+[ ] Cambiar la contraseña desde el perfil.
+[ ] Cambiar el correo de la cuenta, si existe esa opción.
+[ ] Usuario con varios negocios: cambiar entre ellos sin que se mezclen datos.
+[ ] Invitación vencida o revocada: el mensaje en la página /invitacion.
+
+
+9. CORREOS Y MÓVIL
+[ ] Correos en Gmail y Outlook, en celular y en escritorio: cómo se ven y si llegan a spam.
+[ ] Tienda y menú en Safari de iPhone y en Chrome de Android: carrito, checkout y teclado.
+[ ] App móvil, si entra en el lanzamiento.
+
+
+10. MÓDULOS SECUNDARIOS (si entran en el lanzamiento)
+[ ] Leads: formulario de contacto, que el lead aparezca en el panel y exportarlo.
+[ ] Blog: crear, publicar y verlo en el sitio.
+[ ] Popups, Marketing, Sorteos, Reseñas y Linktrees.
+
+
+11. AUTOMATIZAR EN PLAYWRIGHT (para correr en cada deploy)
+[ ] Compra con cupón en Shop (pago contra entrega).
+[ ] Pedido de Food: crear el pedido y cambiar su estado en la cocina.
+[ ] Invitar a un empleado y comprobar sus permisos.
+[ ] Recuperar la contraseña.
+[ ] Crear, editar y borrar un producto (con y sin ventas).
+
+
+ORDEN SUGERIDO
+1) Sección 3, que no necesita nada externo.
+2) Secciones 6 y 7.
+3) Sección 1, cuando estén las credenciales de sandbox.
+4) Sección 4, antes del lanzamiento.

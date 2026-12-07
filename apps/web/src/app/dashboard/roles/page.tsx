@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
+import { roleDescription, roleLabel } from "@/lib/roles";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { AdminModuleTabs } from "@/components/admin/admin-module-tabs";
 
@@ -168,8 +169,8 @@ export default function RolesPage() {
             <div key={role.id} className="bg-white rounded-xl shadow-[0_0_0_1px_rgba(0,0,0,0.07),0_1px_0_rgba(0,0,0,0.07)] p-5">
               <div className="flex items-center justify-between mb-2">
                 <div>
-                  <p className="font-semibold text-[#303030] capitalize">{role.name}</p>
-                  <p className="text-xs text-[#616161]">{role.description}</p>
+                  <p className="font-semibold text-[#303030]">{roleLabel(role.name)}</p>
+                  <p className="text-xs text-[#616161]">{roleDescription(role.name, role.description)}</p>
                 </div>
                 <span className="text-[10px] rounded-full bg-[#f1f1f1] text-[#616161] px-2 py-0.5 font-medium">Sistema</span>
               </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, CreditCard, Gift, LayoutDashboard, MessageCircle, Plus, Search, ShieldCheck, ShoppingBag, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Briefcase, Check, CreditCard, Gift, LayoutDashboard, MessageCircle, Plus, Search, ShieldCheck, ShoppingBag, Store, TrendingUp, UtensilsCrossed } from "lucide-react";
 import Reveal from "@/components/landing/reveal";
 import { CountUp } from "@/components/landing/count-up";
 import { PricingTabs, type PricingGroup } from "@/components/landing/pricing-tabs";
@@ -9,6 +9,7 @@ import {
   JsonLd,
   PrimaryCta,
   REGISTER_FOOD,
+  REGISTER_JOB,
   REGISTER_SHOP,
   SITE_URL,
   SiteFooter,
@@ -769,6 +770,12 @@ export default function HomePage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10"
                 >
                   <UtensilsCrossed className="h-4 w-4" aria-hidden /> Crear mi menú digital
+                </Link>
+                <Link
+                  href={REGISTER_JOB}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10"
+                >
+                  <Briefcase className="h-4 w-4" aria-hidden /> Ofrecer mis servicios
                 </Link>
               </div>
               <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/65">

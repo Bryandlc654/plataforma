@@ -18,8 +18,8 @@ interface TenantInfo {
   name: string;
   slug: string;
   subdomain?: string;
-  /** "shop" (Klibix Shop) o "food" (Klibix Food). */
-  product?: "shop" | "food";
+  /** "shop" (Klibix Shop), "food" (Klibix Food) o "job" (Klibix Job). */
+  product?: "shop" | "food" | "job";
   isOwner: boolean;
 }
 
@@ -45,12 +45,22 @@ interface AuthState {
     firstName: string;
     lastName: string;
   }) => Promise<{ message: string; email: string; requiresVerification: boolean }>;
-  startWithEmail: (email: string, product?: "shop" | "food") => Promise<{ email: string; isNew: boolean }>;
+  startWithEmail: (email: string, product?: "shop" | "food" | "job") => Promise<{ email: string; isNew: boolean }>;
   verifyEmail: (email: string, code: string) => Promise<void>;
   resendVerification: (email: string) => Promise<string>;
   logout: () => void;
   refreshAuth: () => Promise<void>;
   fetchTenants: () => Promise<void>;
+}
+
+/** Último negocio elegido: sobrevive al cierre de sesión (solo es un id). */
+const LAST_TENANT_KEY = "klibix:last-tenant";
+
+/** Al entrar: el negocio usado la última vez en este navegador; si no, uno propio antes que uno al que lo invitaron. */
+function pickTenant(tenants: TenantInfo[]): TenantInfo {
+  let lastId: string | null = null;
+  try { lastId = localStorage.getItem(LAST_TENANT_KEY); } catch {}
+  return tenants.find((t) => t.id === lastId) || tenants.find((t) => t.isOwner) || tenants[0];
 }
 
 const useAuthStore = create<AuthState>()(
@@ -86,6 +96,7 @@ const useAuthStore = create<AuthState>()(
 
       selectTenant: (tenant: TenantInfo) => {
         set({ tenant, tenantId: tenant.id });
+        try { localStorage.setItem(LAST_TENANT_KEY, tenant.id); } catch {}
       },
 
       clearTenant: () => {
@@ -112,7 +123,7 @@ const useAuthStore = create<AuthState>()(
           }
 
           if (payload.tenants?.length > 0) {
-            const firstTenant = payload.tenants[0];
+            const firstTenant = pickTenant(payload.tenants);
             set({
               tenant: firstTenant,
               tenantId: firstTenant.id,
@@ -139,11 +150,11 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      startWithEmail: async (email: string, product?: "shop" | "food") => {
+      startWithEmail: async (email: string, product?: "shop" | "food" | "job") => {
         set({ isLoading: true });
         try {
-          // "shop" es el valor por defecto del API: solo se envía el producto cuando es Food.
-          const response: any = await api.post("/auth/start", product === "food" ? { email, product } : { email });
+          // "shop" es el valor por defecto del API: solo se envía el producto cuando no es Shop.
+          const response: any = await api.post("/auth/start", product && product !== "shop" ? { email, product } : { email });
           const payload = response.data || response;
           return { email: payload.email || email, isNew: !!payload.isNew };
         } finally {
@@ -170,7 +181,7 @@ const useAuthStore = create<AuthState>()(
           }
 
           if (payload.tenants?.length > 0) {
-            const firstTenant = payload.tenants[0];
+            const firstTenant = pickTenant(payload.tenants);
             set({
               tenant: firstTenant,
               tenantId: firstTenant.id,

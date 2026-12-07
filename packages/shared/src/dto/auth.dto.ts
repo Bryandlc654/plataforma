@@ -37,10 +37,10 @@ export class StartAuthDto {
   @IsEmail()
   email!: string;
 
-  /** Producto que contrata la cuenta nueva: Klibix Shop (sitios web) o Klibix Food (menú digital). */
+  /** Producto que contrata la cuenta nueva: Klibix Shop (sitios web), Klibix Food (menú digital) o Klibix Job (mercado de freelancers). */
   @IsOptional()
-  @IsIn(["shop", "food"])
-  product?: "shop" | "food";
+  @IsIn(["shop", "food", "job"])
+  product?: "shop" | "food" | "job";
 }
 
 export class SetPasswordDto {

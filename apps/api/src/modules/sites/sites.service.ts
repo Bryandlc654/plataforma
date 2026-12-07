@@ -100,6 +100,7 @@ export class SitesService {
       const template = await tx.template.findUnique({
         where: { id: dto.templateId },
         select: {
+          name: true,
           globalStyles: true,
           pages: {
             select: {
@@ -143,7 +144,7 @@ export class SitesService {
               data: tPage.blocks.map((b) => ({
                 sitePageId: sitePage.id,
                 type: b.type,
-                content: b.content as any,
+                content: withSiteBrand(b.type, b.content, template.name, dto.name) as any,
                 styles: b.styles as any,
                 sortOrder: b.sortOrder,
               })),
@@ -491,4 +492,24 @@ export class SitesService {
       select: { id: true, settings: true },
     });
   }
+}
+
+/**
+ * Al crear un sitio desde una plantilla, el nombre del negocio reemplaza la marca de ejemplo
+ * de la plantilla (p. ej. "URBAN NOIR") en el logo, el nombre del pie de página y el copyright.
+ * Solo toca el encabezado y el pie, y solo textos que son la marca de la plantilla o están vacíos.
+ */
+export function withSiteBrand(type: string, content: unknown, templateName: string | null | undefined, siteName: string): unknown {
+  const name = String(siteName || "").trim();
+  if (!name || (type !== "header" && type !== "footer") || !content || typeof content !== "object") return content;
+  const brand = String(templateName || "").trim();
+  const next: Record<string, unknown> = { ...(content as Record<string, unknown>) };
+  const isBrand = (v: unknown) => typeof v === "string" && !!brand && v.trim().toLowerCase() === brand.toLowerCase();
+  const key = type === "header" ? "logoText" : "companyName";
+  if (next[key] === undefined || next[key] === "" || isBrand(next[key])) next[key] = name;
+  for (const k of ["logoText", "companyName", "brandName"]) if (isBrand(next[k])) next[k] = name;
+  if (typeof next.copyright === "string" && brand) {
+    next.copyright = next.copyright.replace(new RegExp(brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), name);
+  }
+  return next;
 }

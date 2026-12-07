@@ -67,13 +67,55 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
       const hasPaypal = pmPaypal.enabled === true && !!pmPaypal.clientId;
       const pmPayphone = (c.payment && c.payment.payphone) || {};
       const hasPayphone = pmPayphone.enabled === true && !!pmPayphone.token && !!pmPayphone.storeId;
+      // Contra entrega se puede apagar; si no queda otro método, se muestra igual.
+      const hasCod = c.payment?.cod?.enabled !== false || (!hasPaypal && !hasPayphone);
       const defaultMethod =
         c.payment?.defaultMethod === "paypal" && hasPaypal
           ? "paypal"
           : c.payment?.defaultMethod === "payphone" && hasPayphone
             ? "payphone"
-            : "cod";
+            : hasCod
+              ? "cod"
+              : hasPaypal
+                ? "paypal"
+                : "payphone";
       const currency = c.payment?.currency || "USD";
+      const sym = esc(c.payment?.currencySymbol || "$");
+      const money = (n: any) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
+      // Envíos que configuró la tienda (sin configurar: envío a domicilio sin costo, como antes).
+      const shipIn = c.shipping || {};
+      const delivery = shipIn.delivery || { enabled: true, fee: 0, freeFrom: null, zones: [] };
+      const pickup = shipIn.pickup || { enabled: false };
+      const deliveryOn = delivery.enabled !== false || pickup.enabled !== true;
+      const pickupOn = pickup.enabled === true;
+      const zones: Array<{ id: string; name: string; fee: number }> = Array.isArray(delivery.zones) ? delivery.zones : [];
+      const shipData = esc(JSON.stringify({
+        fee: Number(delivery.fee) || 0,
+        freeFrom: delivery.freeFrom == null ? null : Number(delivery.freeFrom) || null,
+        zones: zones.map((z) => ({ id: String(z.id), fee: Number(z.fee) || 0 })),
+      }));
+      // scroll-mt: el globo de "campo obligatorio" no queda tapado por el encabezado fijo.
+      const inputCls = "w-full border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50 scroll-mt-32";
+      const fulfillmentHtml = deliveryOn && pickupOn
+        ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex items-start gap-3 border border-black p-4 cursor-pointer">
+                  <input type="radio" name="fulfillment" value="delivery" checked class="mt-1">
+                  <span><span class="block font-bold uppercase tracking-widest text-sm" data-ed="coShipTitle">${c.coShipTitle || "Envío a domicilio"}</span>
+                  <span class="block text-xs text-gray-500">${delivery.freeFrom ? `Gratis desde ${sym}${money(delivery.freeFrom)}` : zones.length ? "Según tu zona" : Number(delivery.fee) > 0 ? `${sym}${money(delivery.fee)}` : "Sin costo"}</span></span>
+                </label>
+                <label class="flex items-start gap-3 border border-black p-4 cursor-pointer">
+                  <input type="radio" name="fulfillment" value="pickup" class="mt-1">
+                  <span><span class="block font-bold uppercase tracking-widest text-sm" data-ed="coPickupTitle">${c.coPickupTitle || "Retiro en tienda"}</span>
+                  <span class="block text-xs text-gray-500">Sin costo</span></span>
+                </label>
+              </div>`
+        : `<input type="hidden" name="fulfillment" value="${deliveryOn ? "delivery" : "pickup"}">`;
+      const zoneHtml = zones.length
+        ? `<select name="shippingZoneId" required class="${inputCls} bg-white">
+                  <option value="">Elige tu zona de envío</option>
+                  ${zones.map((z) => `<option value="${esc(z.id)}">${esc(z.name)} · ${Number(z.fee) > 0 ? `${sym}${money(z.fee)}` : "Gratis"}</option>`).join("")}
+                </select>`
+        : "";
       const paypalSdkUrl = `${pmPaypal.mode === "live" ? "https://www.paypal.com" : "https://www.sandbox.paypal.com"}/sdk/js?client-id=${encodeURIComponent(pmPaypal.clientId)}&intent=capture&currency=${encodeURIComponent(currency)}&components=buttons`;
       const payphoneAssets = hasPayphone ? `
       <link rel="stylesheet" href="https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.css">
@@ -93,26 +135,50 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
           </div>
           <div id="un-co-wrap">
             <div id="un-co-items" class="border border-black divide-y divide-gray-100 mb-6"></div>
+            <div id="un-co-coupon" class="mb-5">
+              <div class="flex gap-2">
+                <input id="un-coupon-input" maxlength="40" autocomplete="off" placeholder="¿Tienes un cupón?" class="flex-1 min-w-0 border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50">
+                <button type="button" id="un-coupon-apply" class="border border-black bg-black text-white px-5 text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors">Aplicar</button>
+              </div>
+              <p id="un-coupon-msg" class="hidden text-xs mt-2" role="status"></p>
+            </div>
+            <div class="space-y-1 mb-3 text-sm">
+              <div class="flex justify-between"><span class="uppercase tracking-widest text-gray-500">Subtotal</span><span id="un-co-subtotal" class="font-bold">${sym}0.00</span></div>
+              <div id="un-co-discount-row" class="flex justify-between text-green-700" style="display:none"><span class="uppercase tracking-widest">Descuento <span id="un-co-discount-code"></span></span><span id="un-co-discount" class="font-bold"></span></div>
+              <div id="un-co-ship-row" class="flex justify-between"><span class="uppercase tracking-widest text-gray-500">Envío</span><span id="un-co-shipping" class="font-bold">—</span></div>
+            </div>
             <div class="flex justify-between items-baseline border-t-2 border-black pt-4 mb-8">
               <span class="uppercase tracking-widest font-bold" data-ed="coTotalLabel">${c.coTotalLabel || "Total a pagar"}</span>
-              <span id="un-co-total" class="font-display font-bold text-3xl">$0.00</span>
+              <span id="un-co-total" class="font-display font-bold text-3xl">${sym}0.00</span>
             </div>
-            <form id="un-checkout-form" class="space-y-4">
-              <h2 class="font-display font-bold uppercase tracking-widest text-lg pt-4 pb-2" data-ed="coDeliveryTitle">${c.coDeliveryTitle || "Datos de entrega"}</h2>
-              <input name="customerName" required maxlength="120" placeholder="Nombre completo" class="w-full border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50">
-              <input name="customerPhone" required maxlength="40" placeholder="Teléfono / WhatsApp" class="w-full border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50">
-              <input name="customerEmail" type="email" maxlength="120" placeholder="Correo electrónico (opcional)" class="w-full border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50">
-              <textarea name="address" required maxlength="300" rows="2" placeholder="Dirección de entrega" class="w-full border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50 resize-none"></textarea>
-              <textarea name="notes" maxlength="300" rows="2" placeholder="Notas (opcional)" class="w-full border border-black px-4 py-3 text-sm uppercase tracking-wider outline-none focus:bg-gray-50 resize-none"></textarea>
+            <form id="un-checkout-form" class="space-y-4 [&_input]:scroll-mt-32 [&_select]:scroll-mt-32 [&_textarea]:scroll-mt-32" data-shipping="${shipData}">
+              <h2 class="font-display font-bold uppercase tracking-widest text-lg pt-4 pb-2" data-ed="coContactTitle">${c.coContactTitle || "Tus datos"}</h2>
+              <input name="customerName" required maxlength="120" autocomplete="name" placeholder="Nombre completo" class="${inputCls}">
+              <input name="customerPhone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="40" placeholder="Teléfono / WhatsApp" class="${inputCls}">
+              <input name="customerEmail" type="email" autocomplete="email" maxlength="120" placeholder="Correo electrónico (para tu confirmación)" class="${inputCls}">
+              <h2 class="font-display font-bold uppercase tracking-widest text-lg pt-4 pb-2" data-ed="coDeliveryTitle">${c.coDeliveryTitle || "Entrega"}</h2>
+              ${fulfillmentHtml}
+              ${deliveryOn ? `<div id="un-co-delivery" class="space-y-4">
+                ${zoneHtml}
+                <input name="address" required maxlength="300" autocomplete="street-address" placeholder="Dirección (calle, número, piso)" class="${inputCls}">
+                <input name="city" maxlength="80" autocomplete="address-level2" placeholder="Ciudad / sector" class="${inputCls}">
+                <input name="addressReference" maxlength="200" placeholder="Referencia (opcional)" class="${inputCls}">
+              </div>` : ""}
+              ${pickupOn ? `<div id="un-co-pickup" class="${deliveryOn ? "hidden " : ""}bg-gray-50 border border-black p-4 text-sm">
+                <p class="font-bold uppercase tracking-widest text-xs mb-1">Retira tu pedido en</p>
+                <p>${nl(esc(pickup.address || ""))}</p>
+                ${pickup.instructions ? `<p class="text-xs text-gray-500 mt-2">${nl(esc(pickup.instructions))}</p>` : ""}
+              </div>` : ""}
+              <textarea name="notes" maxlength="300" rows="2" placeholder="Notas (opcional)" class="${inputCls} resize-none"></textarea>
               <h2 class="font-display font-bold uppercase tracking-widest text-lg pt-4 pb-2" data-ed="coPaymentTitle">${c.coPaymentTitle || "Método de pago"}</h2>
               <div id="un-payment-box" class="space-y-3" data-paypal-enabled="${hasPaypal ? "1" : "0"}" data-paypal-client-id="${hasPaypal ? esc(pmPaypal.clientId) : ""}" data-paypal-mode="${pmPaypal.mode || "sandbox"}" data-paypal-currency="${esc(currency)}" data-payphone-enabled="${hasPayphone ? "1" : "0"}">
-                <label class="flex items-start gap-3 border border-black p-4 cursor-pointer">
+                ${hasCod ? `<label class="flex items-start gap-3 border border-black p-4 cursor-pointer">
                   <input type="radio" name="payment" value="cod" ${defaultMethod === "cod" ? "checked" : ""} class="mt-1">
                   <span>
                     <span class="block font-bold uppercase tracking-widest text-sm" data-ed="coCodTitle">${c.coCodTitle || "Pago contra entrega"}</span>
-                    <span class="block text-xs text-gray-500" data-ed="coCodDesc">${c.coCodDesc || "Abona en efectivo cuando recibas tu pedido en la dirección indicada."}</span>
+                    <span class="block text-xs text-gray-500" data-ed="coCodDesc">${c.coCodDesc || "Pagas en efectivo al recibir o retirar tu pedido."}</span>
                   </span>
-                </label>
+                </label>` : ""}
                 ${hasPaypal ? `<label class="flex items-start gap-3 border border-black p-4 cursor-pointer">
                   <input type="radio" name="payment" value="paypal" ${defaultMethod === "paypal" ? "checked" : ""} class="mt-1">
                   <span>
@@ -129,14 +195,7 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
                 </label>` : ""}
               </div>
               <div id="un-cod-pay" class="space-y-4">
-                <div class="bg-gray-50 border border-black p-4 flex items-start gap-3">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6v6m0 0l3-3m-3 3l-3-3m3 9a9 9 0 110-18 9 9 0 010 18z" /></svg>
-                  <div>
-                    <p class="font-bold uppercase tracking-widest text-sm" data-ed="coCodTitle">${c.coCodTitle || "Pago contra entrega"}</p>
-                    <p class="text-xs text-gray-500" data-ed="coCodDesc">${c.coCodDesc || "Abona en efectivo cuando recibas tu pedido en la dirección indicada."}</p>
-                  </div>
-                </div>
-                <button type="submit" class="w-full bg-black text-white font-bold py-4 uppercase tracking-widest text-sm hover:bg-gray-800 transition-colors"><span data-ed="coConfirmText">${c.coConfirmText || "Confirmar pedido"}</span> · $<span id="un-co-btn-amount">0.00</span></button>
+                <button type="submit" class="w-full bg-black text-white font-bold py-4 uppercase tracking-widest text-sm hover:bg-gray-800 transition-colors"><span data-ed="coConfirmText">${c.coConfirmText || "Confirmar pedido"}</span> · ${sym}<span id="un-co-btn-amount">0.00</span></button>
               </div>
               ${hasPaypal ? `<div id="un-paypal-box" class="hidden space-y-3">
                 <div class="bg-gray-50 border border-black p-4 flex items-start gap-3">
@@ -510,9 +569,9 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
                 <div class="relative bg-gray-100 aspect-[3/4] overflow-hidden mb-4 border border-transparent group-hover:border-black transition-colors">
                   ${item.tag ? `<span class="absolute top-4 left-4 z-10 ${badgeDark ? 'bg-black text-white' : 'bg-white text-black border border-black'} text-xs font-bold px-2 py-1 uppercase">${item.tag}</span>` : ""}
                   <img src="${item.image}" alt="${item.title}" loading="lazy" class="absolute inset-0 w-full h-full object-cover grayscale group-hover:grayscale-0 transition duration-500">
-                  <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition duration-500 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                  ${item.soldOut ? "" : `<div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition duration-500 hidden sm:flex items-center justify-center opacity-0 group-hover:opacity-100">
                     <button type="button" data-add-cart data-id="${esc(item.id)}" data-title="${esc(item.title)}" data-price="${esc(item.price)}" data-image="${esc(item.image)}" class="bg-black text-white px-6 py-3 uppercase tracking-widest text-xs font-bold hover:bg-white hover:text-black transition">${c.addToCartText || "Añadir al carrito"}</button>
-                  </div>
+                  </div>`}
                 </div>
                 <div class="flex justify-between items-start">
                   <div>
@@ -524,6 +583,9 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
                     <span class="text-sm text-gray-400 line-through">${currency}${item.compareAt}</span>
                   </div>` : `<span class="font-bold">${currency}${item.price}</span>`}
                 </div>
+                ${item.soldOut
+                  ? `<p class="sm:hidden mt-3 w-full border border-gray-300 py-3 text-center uppercase tracking-widest text-xs font-bold text-gray-400">Agotado</p>`
+                  : `<button type="button" data-add-cart data-id="${esc(item.id)}" data-title="${esc(item.title)}" data-price="${esc(item.price)}" data-image="${esc(item.image)}" class="sm:hidden mt-3 w-full bg-black text-white py-3 uppercase tracking-widest text-xs font-bold active:bg-gray-800">${c.addToCartText || "Añadir al carrito"}</button>`}
               </div>`;
             }).join("")}
           </div>

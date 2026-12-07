@@ -60,12 +60,15 @@ export default function WelcomePage() {
   // y el panel muestra cuándo termina la prueba).
   useEffect(() => {
     if (product === "food") setStep("goals");
+    // Quien llega por Klibix Shop viene a vender: se preselecciona la tienda online.
+    if (product === "shop") setGoals((g) => (g.length === 1 && g[0] === "business" ? ["store"] : g));
   }, [product]);
 
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get("product");
+    if (fromUrl === "job") { router.replace("/dashboard/job?welcome=1"); return; }
     if (fromUrl === "food" || fromUrl === "shop") setProduct(fromUrl);
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -73,10 +76,11 @@ export default function WelcomePage() {
       .get(`/tenants/${tenantId}/settings`)
       .then((res: any) => {
         const p = (res.data || res)?.product;
+        if (p === "job") { router.replace("/dashboard/job"); return; }
         if (p === "food" || p === "shop") setProduct(p);
       })
       .catch(() => setProduct((cur) => cur || "shop"));
-  }, [tenantId]);
+  }, [tenantId, router]);
 
   useEffect(() => {
     if (!hasHydrated) return;

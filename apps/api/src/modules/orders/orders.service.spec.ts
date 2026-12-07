@@ -17,6 +17,9 @@ function makePrisma(overrides: any = {}) {
       findUnique: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    tenant: {
+      findUnique: jest.fn().mockResolvedValue({ settings: {} }),
+    },
     ...overrides,
   };
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
@@ -83,5 +86,109 @@ describe("OrdersService.create", () => {
     prisma.coupon.updateMany.mockResolvedValue({ count: 0 });
     await expect(service(prisma).create("t1", { items: [{ productId: "p1", quantity: 1 }], couponCode: "UNO" })).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.coupon.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "c1", usedCount: { lt: 1 } } }));
+  });
+});
+
+describe("OrdersService.create (envío y moneda)", () => {
+  const shippingSettings = {
+    currency: "EUR",
+    shipping: {
+      delivery: { enabled: true, fee: 3, freeFrom: 50, zones: [{ id: "norte", name: "Norte", fee: 4 }, { id: "sur", name: "Sur", fee: 6 }] },
+      pickup: { enabled: true, address: "Av. Siempre Viva 123" },
+    },
+  };
+
+  it("suma la tarifa de la zona elegida al total y guarda la dirección aparte de las notas", async () => {
+    const prisma = makePrisma();
+    prisma.tenant.findUnique.mockResolvedValue({ settings: shippingSettings });
+    await service(prisma).create("t1", {
+      items: [{ productId: "p1", quantity: 2 }],
+      notes: "Tocar el timbre",
+      shipping: { fulfillment: "delivery", shippingZoneId: "sur", address: "Calle 1", city: "Quito", addressReference: "Casa azul" },
+    });
+    const data = prisma.order.create.mock.calls[0][0].data;
+    expect(data.totalAmount).toBe(26);
+    expect(data.deliveryFee).toBe(6);
+    expect(data.fulfillment).toBe("delivery");
+    expect(data.deliveryAddress).toBe("Calle 1, Quito, Sur\nReferencia: Casa azul");
+    expect(data.notes).toBe("Tocar el timbre");
+    expect(data.currency).toBe("EUR");
+  });
+
+  it("no cobra envío desde el monto de envío gratis (después del cupón)", async () => {
+    const prisma = makePrisma();
+    prisma.tenant.findUnique.mockResolvedValue({ settings: shippingSettings });
+    prisma.product.findMany.mockResolvedValue([{ id: "p1", name: "Camisa", price: 30, stock: 5 }]);
+    await service(prisma).create("t1", { items: [{ productId: "p1", quantity: 2 }], shipping: { fulfillment: "delivery", shippingZoneId: "norte", address: "Calle 1" } });
+    expect(prisma.order.create.mock.calls[0][0].data.deliveryFee).toBe(0);
+    expect(prisma.order.create.mock.calls[0][0].data.totalAmount).toBe(60);
+
+    prisma.coupon.findUnique.mockResolvedValue({ id: "c1", isActive: true, type: "fixed", value: 15, maxUses: null, usedCount: 0 });
+    await service(prisma).create("t1", { items: [{ productId: "p1", quantity: 2 }], couponCode: "MENOS15", shipping: { fulfillment: "delivery", shippingZoneId: "norte", address: "Calle 1" } });
+    // 60 - 15 = 45 < 50: vuelve a pagar el envío de su zona.
+    expect(prisma.order.create.mock.calls[1][0].data.totalAmount).toBe(49);
+  });
+
+  it("retiro en tienda no cobra envío y guarda el punto de retiro", async () => {
+    const prisma = makePrisma();
+    prisma.tenant.findUnique.mockResolvedValue({ settings: shippingSettings });
+    await service(prisma).create("t1", { items: [{ productId: "p1", quantity: 1 }], shipping: { fulfillment: "pickup" } });
+    const data = prisma.order.create.mock.calls[0][0].data;
+    expect(data.deliveryFee).toBe(0);
+    expect(data.totalAmount).toBe(10);
+    expect(data.deliveryAddress).toBe("Retiro en tienda: Av. Siempre Viva 123");
+  });
+
+  it("rechaza el pedido sin zona o sin dirección, antes de tocar el stock", async () => {
+    const prisma = makePrisma();
+    prisma.tenant.findUnique.mockResolvedValue({ settings: shippingSettings });
+    await expect(service(prisma).create("t1", { items: [{ productId: "p1", quantity: 1 }], shipping: { fulfillment: "delivery", address: "Calle 1" } })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service(prisma).create("t1", { items: [{ productId: "p1", quantity: 1 }], shipping: { fulfillment: "delivery", shippingZoneId: "norte" } })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.product.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("sin configuración de envíos funciona como antes: domicilio sin costo y USD", async () => {
+    const prisma = makePrisma();
+    await service(prisma).create("t1", { items: [{ productId: "p1", quantity: 1 }], shipping: { address: "Calle 1" } });
+    const data = prisma.order.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ totalAmount: 10, deliveryFee: 0, fulfillment: "delivery", currency: "USD" });
+  });
+});
+
+describe("OrdersService.notifyOrder", () => {
+  function setup(order: any) {
+    const prisma: any = makePrisma({
+      site: { findFirst: jest.fn().mockResolvedValue({ name: "Mi Tienda", subdomain: "mitienda", domain: null }) },
+      tenant: { findUnique: jest.fn().mockResolvedValue({ name: "Negocio" }) },
+      userTenant: { findMany: jest.fn().mockResolvedValue([{ user: { email: "duena@ejemplo.com" } }]) },
+    });
+    prisma.order.findUnique.mockResolvedValue(order);
+    const email = { sendOrderNotificationEmail: jest.fn().mockResolvedValue(undefined), sendNewOrderToMerchantEmail: jest.fn().mockResolvedValue(undefined) };
+    const push = { sendPushNotificationToTenant: jest.fn().mockResolvedValue(undefined) };
+    const config = { get: jest.fn().mockReturnValue(undefined) };
+    return { svc: new OrdersService(prisma, email as any, config as any, push as any), email, push };
+  }
+  const baseOrder = { id: "abcdef12-0000", tenantId: "t1", source: "shop", status: "pending", totalAmount: 26, discount: 0, deliveryFee: 6, currency: "USD", paymentMethod: "cod", customerName: "Ana", customerEmail: "ana@ejemplo.com", items: [{ quantity: 2, price: 10, product: { name: "Camisa" } }] };
+
+  it("avisa al comprador y al dueño (correo y push)", async () => {
+    const { svc, email, push } = setup(baseOrder);
+    await svc.notifyOrder("abcdef12-0000");
+    expect(email.sendOrderNotificationEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "ana@ejemplo.com", deliveryFee: "6" }));
+    expect(email.sendNewOrderToMerchantEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "duena@ejemplo.com", paid: false }));
+    expect(push.sendPushNotificationToTenant).toHaveBeenCalledWith("t1", "¡Nuevo pedido!", expect.any(String), expect.any(Object));
+  });
+
+  it("avisa al dueño aunque el comprador no haya dejado correo", async () => {
+    const { svc, email } = setup({ ...baseOrder, customerEmail: null });
+    await svc.notifyOrder("abcdef12-0000");
+    expect(email.sendOrderNotificationEmail).not.toHaveBeenCalled();
+    expect(email.sendNewOrderToMerchantEmail).toHaveBeenCalled();
+  });
+
+  it("no lanza error si falla el correo", async () => {
+    const { svc, email, push } = setup(baseOrder);
+    email.sendNewOrderToMerchantEmail.mockRejectedValue(new Error("SMTP caído"));
+    await expect(svc.notifyOrder("abcdef12-0000")).resolves.toBeUndefined();
+    expect(push.sendPushNotificationToTenant).toHaveBeenCalled();
   });
 });

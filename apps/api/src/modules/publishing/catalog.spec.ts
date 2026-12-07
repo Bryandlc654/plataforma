@@ -55,15 +55,20 @@ describe("applyCatalogToContent", () => {
 
 describe("PublishingService.hydrateCatalogProducts", () => {
   it("llena las secciones en vivo con los productos de la tienda según sus opciones", async () => {
-    const prisma: any = { product: { findMany: jest.fn().mockResolvedValue(products) } };
+    const prisma: any = {
+      product: { findMany: jest.fn().mockResolvedValue(products) },
+      tenant: { findUnique: jest.fn().mockResolvedValue({ settings: { currency: "EUR" } }) },
+    };
     const service: any = new PublishingService(prisma, { get: () => undefined } as any);
     const blocks = [
-      { type: "portfolio", content: { variant: "urban-noir", catalogCategory: "featured" } },
+      { type: "portfolio", content: { variant: "urban-noir", catalogCategory: "featured", currency: "$" } },
       { type: "portfolio", content: { variant: "urban-noir", source: "manual", items: [{ id: "x" }] } },
     ];
     const out = await service.hydrateCatalogProducts(blocks, { tenantId: "t1" });
     expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { tenantId: "t1", isActive: true } }));
     expect(out[0].content.items.map((i: any) => i.id)).toEqual(["p2"]);
+    // El símbolo sale de la moneda de la tienda, no del "$" guardado en la plantilla.
+    expect(out[0].content.currency).toBe("€");
     expect(out[1].content.items).toEqual([{ id: "x" }]);
   });
 

@@ -5,7 +5,7 @@ import api from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 
 interface Tenant {
-  id: string; name: string; slug: string; subdomain: string; product?: "shop" | "food";
+  id: string; name: string; slug: string; subdomain: string; product?: "shop" | "food" | "job";
   isActive: boolean; planId: string | null; plan: { id: string; name: string; slug: string } | null;
   _count: { userTenants: number; sites: number };
   createdAt: string;
@@ -265,8 +265,8 @@ export default function AdminTenantsPage() {
                       <button onClick={() => setSelected(t)} className="text-left hover:text-primary-600 transition-colors">
                         <p className="font-medium text-[#303030]">
                           {t.name}
-                          <span className={`ml-2 rounded-md px-1.5 py-0.5 align-middle text-[10px] font-semibold ${t.product === "food" ? "bg-orange-50 text-orange-700" : "bg-blue-50 text-blue-700"}`}>
-                            {t.product === "food" ? "Food" : "Shop"}
+                          <span className={`ml-2 rounded-md px-1.5 py-0.5 align-middle text-[10px] font-semibold ${t.product === "food" ? "bg-orange-50 text-orange-700" : t.product === "job" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
+                            {t.product === "food" ? "Food" : t.product === "job" ? "Job" : "Shop"}
                           </span>
                         </p>
                         <p className="text-xs text-[#8a8a8a] mt-0.5">{t.subdomain || t.slug}</p>

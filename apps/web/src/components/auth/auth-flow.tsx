@@ -7,12 +7,13 @@ import { useAuthStore } from "@/stores/auth-store";
 import { usePlatformBranding } from "@/components/providers/platform-branding-provider";
 import { resolveBrandingLogo } from "@/lib/platform-branding";
 import api from "@/lib/api";
+import { INVITE_EMAIL_KEY, pendingInvitePath } from "@/lib/invite";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type Product = "shop" | "food";
+type Product = "shop" | "food" | "job";
 
-/** Los dos productos de la plataforma: se elige uno al crear la cuenta. */
+/** Los productos de la plataforma: se elige uno al crear la cuenta. */
 export const PRODUCTS: Array<{
   id: Product;
   name: string;
@@ -45,9 +46,28 @@ export const PRODUCTS: Array<{
     ],
     example: "Restaurantes, hamburgueserías, cafeterías, food trucks",
   },
+  {
+    id: "job",
+    name: "Klibix Job",
+    title: "Talento y servicios a un clic",
+    description: "Para freelancers que ofrecen su trabajo y clientes que necesitan contratar talento.",
+    points: [
+      "Perfil profesional con portafolio y certificaciones",
+      "Identidad verificada para generar confianza",
+      "Clientes publican proyectos y encuentran talento",
+    ],
+    example: "Diseñadores, desarrolladores, redactores, consultores",
+  },
 ];
 
 export function ProductIcon({ id, className = "" }: { id: Product; className?: string }) {
+  if (id === "job") {
+    return (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 8.5A2.5 2.5 0 015.5 6h13A2.5 2.5 0 0121 8.5V18a2 2 0 01-2 2H5a2 2 0 01-2-2V8.5zM9 6V4.5A1.5 1.5 0 0110.5 3h3A1.5 1.5 0 0115 4.5V6M3 11h18M10 11v2h4v-2" />
+      </svg>
+    );
+  }
   return id === "food" ? (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 3v7a3 3 0 003 3v8M7 3v6M10 3v7a3 3 0 01-3 3M17 21V3c-2.2 0-4 2.7-4 6v4h4" />
@@ -101,6 +121,8 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
   const [cooldown, setCooldown] = useState(0);
   const [signingIn, setSigningIn] = useState(false);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  // Llega desde /invitacion: se une a un equipo, no empieza una prueba propia.
+  const [invited, setInvited] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -121,15 +143,29 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
   useEffect(() => {
     if (!hasHydrated) return;
     (async () => {
-      if (await ensureSession()) router.replace("/dashboard");
+      if (await ensureSession()) router.replace(pendingInvitePath() || "/dashboard");
     })();
   }, [ensureSession, hasHydrated, router]);
 
-  // /register?product=food (o shop) llega con el producto ya elegido.
+  // Viene de una invitación: el correo ya se conoce y no hay que elegir producto (se une a un negocio).
+  useEffect(() => {
+    if (!pendingInvitePath()) return;
+    setInvited(true);
+    try {
+      const invited = sessionStorage.getItem(INVITE_EMAIL_KEY);
+      if (invited) setEmail(invited);
+    } catch {}
+    if (mode === "register") {
+      setProduct("shop");
+      setStep("email");
+    }
+  }, [mode]);
+
+  // /register?product=food (o shop, o job) llega con el producto ya elegido.
   useEffect(() => {
     if (mode !== "register") return;
     const p = new URLSearchParams(window.location.search).get("product");
-    if (p === "shop" || p === "food") {
+    if (p === "shop" || p === "food" || p === "job") {
       setProduct(p);
       setStep("email");
     }
@@ -193,7 +229,7 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
         await login(email, password);
         showToast("success", "Sesión iniciada");
         await new Promise((resolve) => setTimeout(resolve, 900));
-        router.replace("/dashboard");
+        router.replace(pendingInvitePath() || "/dashboard");
       } catch (err: any) {
         setSigningIn(false);
         const status = err.response?.status;
@@ -216,7 +252,10 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
       setSaving(true);
       setError(null);
       await api.post("/auth/set-password", { password });
-      router.replace(product === "food" ? "/welcome?product=food" : "/welcome");
+      router.replace(
+        pendingInvitePath() ||
+          (product === "food" ? "/welcome?product=food" : product === "job" ? "/dashboard/job?welcome=1" : "/welcome"),
+      );
     } catch (err: any) {
       setError(err.response?.data?.message || "No pudimos guardar la contraseña. Inténtalo de nuevo.");
     } finally {
@@ -271,7 +310,7 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
           <>
             <h1 className="text-center text-[34px] font-medium leading-tight tracking-tight">¿Qué quieres crear?</h1>
             <p className="mt-2 max-w-[560px] text-center text-lg text-white/60">
-              Elige el producto para tu negocio. Empiezas con 3 días gratis, sin tarjeta.
+              Elige el producto para tu negocio. Sin tarjeta.
             </p>
             <div className="mt-10 grid w-full max-w-[860px] gap-4 md:grid-cols-2">
               {PRODUCTS.map((p) => {
@@ -346,7 +385,7 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
           </>
         ) : step === "email" ? (
           <>
-            {mode === "register" && chosen && (
+            {mode === "register" && chosen && !invited && (
               <button
                 type="button"
                 onClick={() => setStep("product")}
@@ -358,13 +397,17 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
               </button>
             )}
             <h1 className="text-center text-[34px] font-medium leading-tight tracking-tight">
-              {mode === "register" ? "Empieza tu prueba gratis" : "Inicia sesión"}
+              {invited ? (mode === "register" ? "Crea tu cuenta" : "Inicia sesión") : mode === "register" ? "Empieza tu prueba gratis" : "Inicia sesión"}
             </h1>
             <p className="mt-2 text-center text-lg text-white/60">
-              {mode === "register"
+              {invited
+                ? "Para unirte al equipo que te invitó"
+                : mode === "register"
                 ? product === "food"
                   ? "3 días gratis para crear el menú digital de tu restaurante, sin tarjeta"
-                  : "3 días gratis para crear tu sitio web, sin tarjeta"
+                  : product === "job"
+                    ? "Cuenta gratis para ofrecer tus servicios o contratar talento"
+                    : "3 días gratis para crear tu sitio web, sin tarjeta"
                 : "Ingresa tu correo para continuar"}
             </p>
 
@@ -439,7 +482,12 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
             </div>
             {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
             {mode === "login" && (
-              <Link href="/forgot-password" className="sp-link mt-3 block">
+              <Link
+                href="/forgot-password"
+                // El correo ya escrito pasa a la recuperación (sin ponerlo en la URL).
+                onClick={() => { try { sessionStorage.setItem("klibix:reset-email", email); } catch {} }}
+                className="sp-link mt-3 block"
+              >
                 ¿Olvidaste tu contraseña?
               </Link>
             )}
@@ -528,8 +576,9 @@ export function AuthFlow({ mode }: { mode: "login" | "register" }) {
       </main>
 
       <footer className="px-4 pb-8 text-center text-xs text-white/50">
-        Si continúas, aceptas los <span className="font-semibold text-white/80">Términos</span> y la{" "}
-        <span className="font-semibold text-white/80">Política de privacidad</span>. Puedes cancelar en cualquier
+        Si continúas, aceptas los{" "}
+        <Link href="/terminos" target="_blank" className="font-semibold text-white/80 underline-offset-2 hover:underline">Términos</Link> y la{" "}
+        <Link href="/privacidad" target="_blank" className="font-semibold text-white/80 underline-offset-2 hover:underline">Política de privacidad</Link>. Puedes cancelar en cualquier
         momento.
       </footer>
     </div>

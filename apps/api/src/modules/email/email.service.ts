@@ -10,6 +10,23 @@ export interface SendMailOptions {
   text?: string;
 }
 
+/** Escapa texto que escribió un cliente o un vendedor antes de meterlo en el HTML de un correo. */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function paymentMethodLabel(method: string): string {
+  if (method === "paypal") return "PayPal";
+  if (method === "payphone") return "Payphone (tarjeta / saldo)";
+  if (method === "cod") return "Pago contra entrega";
+  return escapeHtml(method || "—");
+}
+
 type TrialStage = "day1" | "day2" | "expired" | "expired3" | "expired7";
 
 @Injectable()
@@ -57,17 +74,410 @@ export class EmailService {
     orderUrl: string;
     total: string;
     discount?: string;
+    deliveryFee?: string;
+    fulfillment?: string | null;
+    deliveryAddress?: string | null;
     currency?: string;
     paymentMethod: string;
     status: string;
     items: Array<{ name: string; quantity: number; price: number }>;
   }) {
+    const e = escapeHtml;
     const paids = params.status === "paid";
-    const methodLabel = params.paymentMethod === "paypal" ? "PayPal" : params.paymentMethod === "payphone" ? "Payphone (tarjeta / saldo)" : params.paymentMethod === "cod" ? "Pago contra entrega" : (params.paymentMethod || "—");
+    const isPickup = params.fulfillment === "pickup";
+    const methodLabel = paymentMethodLabel(params.paymentMethod);
+    const shortId = String(params.orderId).slice(0, 8).toUpperCase();
+    const rows = this.orderRowsHtml(params);
+    const deliveryHtml = params.deliveryAddress
+      ? `<p style="color:#475569;font-size:14px;margin:16px 0 0;"><strong>${isPickup ? "Retiro" : "Entrega"}:</strong><br>${e(params.deliveryAddress).replace(/\n/g, "<br>")}</p>`
+      : "";
+    const codHint = isPickup ? "pagas al retirar" : "pagas al recibir";
+
+    await this.send({
+      to: params.to,
+      subject: paids
+        ? `Pago confirmado · Pedido ${shortId} · ${params.siteName}`
+        : `Pedido recibido · ${shortId} · ${params.siteName}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a;">
+          <div style="background: ${paids ? "#16a34a" : "#2563EB"}; color: #fff; padding: 24px; border-radius: 8px 8px 0 0;">
+            <h1 style="margin:0;font-size:20px;">${paids ? "✓ ¡Pago confirmado!" : "¡Recibimos tu pedido!"}</h1>
+            <p style="margin:6px 0 0;opacity:.9;font-size:14px;">${e(params.siteName)}</p>
+          </div>
+          <div style="border:1px solid #e2e8f0; border-top:0; padding: 24px; border-radius: 0 0 8px 8px;">
+            <p>Hola ${e(params.customerName || "cliente")},</p>
+            ${paids ? `<p>Hemos recibido tu pago correctamente. Método: <strong>${methodLabel}</strong>.</p>` : `<p>Recibimos tu pedido. Forma de pago: <strong>${methodLabel}</strong>${params.paymentMethod === "cod" ? ` (${codHint})` : ""}.</p>`}
+            <p style="color:#475569;font-size:14px;">Pedido <strong>#${shortId}</strong></p>
+            <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
+              <tbody>${rows}</tbody>
+            </table>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:2px solid #0f172a">
+              <strong>Total</strong>
+              <strong style="font-size:18px;">${this.formatMoney(Number(params.total), params.currency)}</strong>
+            </div>
+            ${deliveryHtml}
+            ${params.orderUrl ? `<a href="${e(params.orderUrl)}" style="display:inline-block;background:${paids ? "#16a34a" : "#2563EB"};color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;margin-top:16px;">Volver a la tienda</a>` : ""}
+            <p style="color:#666;font-size:13px;margin-top:20px;">Si tienes dudas, responde este correo o contáctanos. Gracias por tu compra.</p>
+          </div>
+        </div>
+      `,
+    });
+  }
+
+  /** Invitación a un negocio: enlace para crear la cuenta (o entrar) y unirse. */
+  async sendInvitationEmail(params: { to: string; tenantName: string; inviterName: string; roleLabel: string; token?: string }) {
+    const e = escapeHtml;
+    const url = params.token
+      ? `${this.getFrontendUrl()}/invitacion?token=${encodeURIComponent(params.token)}`
+      : `${this.getFrontendUrl()}/login`;
+    const action = params.token ? "Aceptar invitación" : "Entrar a Klibix";
+    const intro = params.token
+      ? `${e(params.inviterName)} te invitó a unirte a <strong>${e(params.tenantName)}</strong> en Klibix como <strong>${e(params.roleLabel)}</strong>.`
+      : `${e(params.inviterName)} te agregó a <strong>${e(params.tenantName)}</strong> en Klibix como <strong>${e(params.roleLabel)}</strong>. Ya puedes entrar con tu cuenta.`;
+    await this.send({
+      to: params.to,
+      subject: params.token ? `Te invitaron a ${params.tenantName} en Klibix` : `Te agregaron a ${params.tenantName} en Klibix`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Te invitaron a ${e(params.tenantName)}</h1>
+          <p>${intro}</p>
+          <a href="${url}" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">${action}</a>
+          ${params.token ? `<p style="color:#666;font-size:13px;">La invitación vence en 7 días. Si no esperabas este correo, puedes ignorarlo.</p>` : ""}
+        </div>
+      `,
+    });
+  }
+
+  /** Klibix Job: resultado de la revisión de identidad o de una certificación. */
+  async sendJobVerificationResultEmail(params: { to: string; name: string; kind: "identity" | "credential"; approved: boolean; note: string | null; title?: string }) {
+    const e = escapeHtml;
+    const what = params.kind === "identity" ? "tu identidad" : `tu certificación "${params.title || ""}"`;
+    const subject = params.approved
+      ? (params.kind === "identity" ? "Verificamos tu identidad en Klibix Job" : "Verificamos tu certificación en Klibix Job")
+      : (params.kind === "identity" ? "No pudimos verificar tu identidad en Klibix Job" : "No pudimos verificar tu certificación en Klibix Job");
+    const body = params.approved
+      ? `<p>Revisamos ${e(what)} y quedó <strong>verificada</strong>. Ya aparece la insignia en tu perfil.</p>`
+      : `<p>Revisamos ${e(what)} y no pudimos verificarla.</p><p><strong>Motivo:</strong> ${e(params.note || "")}</p><p>Corrige lo indicado y vuelve a enviarla desde tu panel.</p>`;
+    await this.send({
+      to: params.to,
+      subject,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Hola${params.name ? ", " + e(params.name) : ""}</h1>
+          ${body}
+          <a href="${this.getFrontendUrl()}/dashboard/job/verification" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">Ir a mi verificación</a>
+        </div>
+      `,
+    });
+  }
+
+  /** Klibix Job: aviso de mensaje nuevo en una conversación. */
+  async sendJobNewMessageEmail(params: {
+    to: string;
+    name: string;
+    senderName: string;
+    projectTitle?: string | null;
+    snippet: string;
+    conversationId: string;
+  }) {
+    const e = escapeHtml;
+    const context = params.projectTitle ? ` sobre "${e(params.projectTitle)}"` : "";
+    await this.send({
+      to: params.to,
+      subject: `Nuevo mensaje de ${params.senderName} en Klibix Job`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Tienes un mensaje nuevo</h1>
+          <p><strong>${e(params.senderName)}</strong> te escribió${context}:</p>
+          <blockquote style="margin:16px 0;padding:12px 16px;background:#f8f8fb;border-left:3px solid #f59e0b;color:#333;">
+            ${e(String(params.snippet || "").slice(0, 400))}
+          </blockquote>
+          <a href="${this.getFrontendUrl()}/dashboard/job/messages?c=${encodeURIComponent(params.conversationId)}" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">Responder en Klibix Job</a>
+          <p style="color:#666;font-size:13px;">Por seguridad, mantén la conversación y el acuerdo dentro de la plataforma.</p>
+        </div>
+      `,
+    });
+  }
+
+  /** Klibix Job: aviso sobre un contrato (enviado, activo, cancelado). */
+  async sendJobContractEmail(params: {
+    to: string;
+    name: string;
+    kind: "sent" | "active" | "accepted" | "cancelled";
+    title: string;
+    contractId: string;
+    otherName?: string | null;
+  }) {
+    const e = escapeHtml;
+    const subject =
+      params.kind === "sent"
+        ? `Tienes un contrato para revisar: ${params.title}`
+        : params.kind === "active"
+          ? `El contrato está activo: ${params.title}`
+          : params.kind === "accepted"
+            ? `${params.otherName || "La otra parte"} aceptó el contrato`
+            : `Contrato cancelado: ${params.title}`;
+    const message =
+      params.kind === "sent"
+        ? "Revisa el alcance, el monto y los hitos. Si estás de acuerdo, acéptalo dentro de Klibix Job."
+        : params.kind === "active"
+          ? "Ambas partes aceptaron. El contrato ya está activo y pueden empezar a trabajar."
+          : params.kind === "accepted"
+            ? "Falta tu aceptación para que el contrato quede activo."
+            : "El contrato fue cancelado. Puedes seguir conversando en la plataforma.";
+    await this.send({
+      to: params.to,
+      subject,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Hola${params.name ? ", " + e(params.name) : ""}</h1>
+          <p>${e(message)}</p>
+          <p style="color:#666;font-size:13px;"><strong>Contrato:</strong> ${e(params.title)}</p>
+          <a href="${this.getFrontendUrl()}/dashboard/job/contracts/${encodeURIComponent(params.contractId)}" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">Ver contrato</a>
+        </div>
+      `,
+    });
+  }
+
+  /** Klibix Job: avisos de pagos en garantía, liberaciones y retiros. */
+  async sendJobFinanceEmail(params: {
+    to: string;
+    name: string;
+    kind: "escrow_funded" | "escrow_released" | "escrow_refunded" | "escrow_refund_pending" | "withdrawal_paid" | "withdrawal_rejected";
+    title: string;
+    amount: string;
+    contractId?: string | null;
+    note?: string | null;
+  }) {
+    const e = escapeHtml;
+    const subjects: Record<string, string> = {
+      escrow_funded: `Pago en garantía recibido: ${params.title}`,
+      escrow_released: `Se liberó el pago del hito: ${params.title}`,
+      escrow_refunded: `Reembolso completado: ${params.title}`,
+      escrow_refund_pending: `Reembolso en proceso: ${params.title}`,
+      withdrawal_paid: "Tu retiro fue pagado",
+      withdrawal_rejected: "Tu solicitud de retiro fue rechazada",
+    };
+    const messages: Record<string, string> = {
+      escrow_funded: "El cliente depositó el dinero del hito. Está retenido por Klibix hasta que se apruebe la entrega.",
+      escrow_released: "El cliente aprobó la entrega. El monto quedó disponible en tu saldo de Klibix Job.",
+      escrow_refunded: "El dinero del hito fue reembolsado al cliente.",
+      escrow_refund_pending: "El reembolso quedó pendiente. El equipo de Klibix lo procesará manualmente.",
+      withdrawal_paid: "El equipo de Klibix realizó el pago de tu retiro.",
+      withdrawal_rejected: "El retiro no se pudo completar y el monto volvió a tu saldo.",
+    };
+    const link = params.contractId
+      ? `${this.getFrontendUrl()}/dashboard/job/contracts/${encodeURIComponent(params.contractId)}`
+      : `${this.getFrontendUrl()}/dashboard/job/wallet`;
+    await this.send({
+      to: params.to,
+      subject: subjects[params.kind] || "Novedad de pago en Klibix Job",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Hola${params.name ? ", " + e(params.name) : ""}</h1>
+          <p>${e(messages[params.kind] || "Hay una novedad en tu cuenta de Klibix Job.")}</p>
+          <p style="color:#666;font-size:13px;"><strong>Monto:</strong> ${e(params.amount)}</p>
+          ${params.note ? `<p style="color:#666;font-size:13px;"><strong>Nota:</strong> ${e(params.note)}</p>` : ""}
+          <a href="${link}" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">Ver en Klibix Job</a>
+        </div>
+      `,
+    });
+  }
+
+  /** Klibix Job: avisos de entregas y aprobaciones. */
+  async sendJobDeliveryEmail(params: {
+    to: string;
+    name: string;
+    kind: "submitted" | "approved" | "auto_approved" | "changes";
+    title: string;
+    milestone: string;
+    contractId: string;
+  }) {
+    const e = escapeHtml;
+    const subject =
+      params.kind === "submitted"
+        ? `Nueva entrega para revisar: ${params.title}`
+        : params.kind === "approved"
+          ? `Entrega aprobada: ${params.title}`
+          : params.kind === "auto_approved"
+            ? `Entrega aprobada automáticamente: ${params.title}`
+            : `Cambios solicitados en la entrega: ${params.title}`;
+    const message =
+      params.kind === "submitted"
+        ? "El freelancer envió una entrega. Revísala, apruébala o pide cambios dentro de Klibix Job."
+        : params.kind === "approved"
+          ? "El cliente aprobó la entrega y el pago del hito fue liberado a tu saldo."
+          : params.kind === "auto_approved"
+            ? "Pasó el plazo de revisión sin cambios: la entrega se aprobó automáticamente y el pago fue liberado."
+            : "El cliente pidió cambios en la entrega. Revisa la conversación y vuelve a entregar.";
+    await this.send({
+      to: params.to,
+      subject,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Hola${params.name ? ", " + e(params.name) : ""}</h1>
+          <p>${e(message)}</p>
+          ${params.milestone ? `<p style="color:#666;font-size:13px;"><strong>Hito:</strong> ${e(params.milestone)}</p>` : ""}
+          <a href="${this.getFrontendUrl()}/dashboard/job/contracts/${encodeURIComponent(params.contractId)}" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">Ver contrato</a>
+        </div>
+      `,
+    });
+  }
+
+  /** Klibix Job: aviso de reseña recibida. */
+  async sendJobReviewEmail(params: { to: string; name: string; fromName: string; rating: number; contractId: string }) {
+    const e = escapeHtml;
+    await this.send({
+      to: params.to,
+      subject: `Recibiste una reseña de ${params.fromName} en Klibix Job`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Hola${params.name ? ", " + e(params.name) : ""}</h1>
+          <p><strong>${e(params.fromName)}</strong> calificó el contrato con <strong>${params.rating} de 5 estrellas</strong>.</p>
+          <a href="${this.getFrontendUrl()}/dashboard/job/contracts/${encodeURIComponent(params.contractId)}" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">Ver contrato</a>
+        </div>
+      `,
+    });
+  }
+
+  /** Klibix Job: aviso de disputa abierta o resuelta. */
+  async sendJobDisputeEmail(params: {
+    to: string;
+    name: string;
+    title: string;
+    contractId: string;
+    openedBy: string;
+    reason: string;
+    kind: "opened" | "resolved";
+    resolution?: string | null;
+  }) {
+    const e = escapeHtml;
+    await this.send({
+      to: params.to,
+      subject: params.kind === "opened" ? `Disputa abierta: ${params.title}` : `Disputa resuelta: ${params.title}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color:#1f1d3a;font-size:22px;">Hola${params.name ? ", " + e(params.name) : ""}</h1>
+          ${params.kind === "opened"
+            ? `<p><strong>${e(params.openedBy)}</strong> abrió una disputa en el contrato.</p><p><strong>Motivo:</strong> ${e(params.reason)}</p><p>El equipo de Klibix revisará la conversación y las entregas antes de decidir.</p>`
+            : `<p>El equipo de Klibix resolvió la disputa.</p>${params.resolution ? `<p><strong>Decisión:</strong> ${e(params.resolution)}</p>` : ""}`}
+          <a href="${this.getFrontendUrl()}/dashboard/job/contracts/${encodeURIComponent(params.contractId)}" style="display:inline-block;background:#f59e0b;color:#1f1d3a;font-weight:bold;padding:12px 24px;text-decoration:none;border-radius:8px;margin:16px 0;">Ver contrato</a>
+        </div>
+      `,
+    });
+  }
+
+  /** Aviso al comprador: su pedido salió / está listo para retirar, o fue cancelado. */
+  async sendOrderStatusEmail(params: {
+    to: string;
+    customerName: string;
+    siteName: string;
+    orderId: string;
+    status: "shipped" | "cancelled";
+    fulfillment?: string | null;
+    paid: boolean;
+    paymentMethod: string;
+  }) {
+    const e = escapeHtml;
+    const shortId = String(params.orderId).slice(0, 8).toUpperCase();
+    const isPickup = params.fulfillment === "pickup";
+    const cancelled = params.status === "cancelled";
+    const title = cancelled ? "Tu pedido fue cancelado" : isPickup ? "¡Tu pedido está listo para retirar!" : "¡Tu pedido va en camino!";
+    const color = cancelled ? "#dc2626" : "#2563EB";
+    const body = cancelled
+      ? `<p>La tienda canceló tu pedido <strong>#${shortId}</strong>.${params.paid ? " Como ya lo habías pagado, la tienda se comunicará contigo para la devolución." : ""}</p><p>Si no esperabas este cambio, responde este correo o escribe a la tienda.</p>`
+      : `<p>Tu pedido <strong>#${shortId}</strong> ${isPickup ? "ya está listo. Puedes pasar a retirarlo." : "ya salió hacia tu dirección."}</p>${
+          params.paid ? "" : `<p>Recuerda: ${isPickup ? "pagas al retirar" : "pagas al recibir"} (${paymentMethodLabel(params.paymentMethod)}).</p>`
+        }`;
+    await this.send({
+      to: params.to,
+      subject: `${title} · Pedido ${shortId} · ${params.siteName}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a;">
+          <div style="background:${color};color:#fff;padding:24px;border-radius:8px 8px 0 0;">
+            <h1 style="margin:0;font-size:20px;">${title}</h1>
+            <p style="margin:6px 0 0;opacity:.9;font-size:14px;">${e(params.siteName)}</p>
+          </div>
+          <div style="border:1px solid #e2e8f0;border-top:0;padding:24px;border-radius:0 0 8px 8px;">
+            <p>Hola ${e(params.customerName || "cliente")},</p>
+            ${body}
+            <p style="color:#666;font-size:13px;margin-top:20px;">Gracias por tu compra.</p>
+          </div>
+        </div>
+      `,
+    });
+  }
+
+  /** Aviso al dueño de la tienda: entró un pedido (contra entrega) o se pagó uno en línea. */
+  async sendNewOrderToMerchantEmail(params: {
+    to: string;
+    storeName: string;
+    orderId: string;
+    dashboardUrl: string;
+    customerName: string;
+    customerPhone?: string | null;
+    customerEmail?: string | null;
+    total: string;
+    discount?: string;
+    deliveryFee?: string;
+    fulfillment?: string | null;
+    deliveryAddress?: string | null;
+    notes?: string | null;
+    currency?: string;
+    paymentMethod: string;
+    paid: boolean;
+    items: Array<{ name: string; quantity: number; price: number }>;
+  }) {
+    const e = escapeHtml;
+    const shortId = String(params.orderId).slice(0, 8).toUpperCase();
+    const total = this.formatMoney(Number(params.total), params.currency);
+    const rows = this.orderRowsHtml(params);
+    const line = (label: string, value?: string | null) =>
+      value ? `<tr><td style="padding:4px 0;color:#64748b;width:110px;vertical-align:top">${label}</td><td style="padding:4px 0;color:#0f172a">${e(value).replace(/\n/g, "<br>")}</td></tr>` : "";
+    const status = params.paid
+      ? `Pagado con <strong>${paymentMethodLabel(params.paymentMethod)}</strong>`
+      : `<strong>${paymentMethodLabel(params.paymentMethod)}</strong>: cobra al ${params.fulfillment === "pickup" ? "entregarlo en tienda" : "entregarlo"}`;
+
+    await this.send({
+      to: params.to,
+      subject: `${params.paid ? "Nueva venta" : "Nuevo pedido"} #${shortId} · ${total} · ${params.storeName}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a;">
+          <div style="background:#0f172a; color:#fff; padding: 24px; border-radius: 8px 8px 0 0;">
+            <h1 style="margin:0;font-size:20px;">${params.paid ? "💰 ¡Nueva venta!" : "🛍️ ¡Nuevo pedido!"}</h1>
+            <p style="margin:6px 0 0;opacity:.85;font-size:14px;">${e(params.storeName)} · Pedido #${shortId}</p>
+          </div>
+          <div style="border:1px solid #e2e8f0; border-top:0; padding: 24px; border-radius: 0 0 8px 8px;">
+            <p style="margin:0 0 16px;">${status}.</p>
+            <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:8px;">
+              <tbody>
+                ${line("Cliente", params.customerName)}
+                ${line("Teléfono", params.customerPhone)}
+                ${line("Correo", params.customerEmail)}
+                ${line(params.fulfillment === "pickup" ? "Retiro" : "Entrega", params.deliveryAddress)}
+                ${line("Notas", params.notes)}
+              </tbody>
+            </table>
+            <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
+              <tbody>${rows}</tbody>
+            </table>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:2px solid #0f172a">
+              <strong>Total</strong>
+              <strong style="font-size:18px;">${total}</strong>
+            </div>
+            <a href="${e(params.dashboardUrl)}" style="display:inline-block;background:#0f172a;color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;margin-top:16px;">Ver pedido en el panel</a>
+          </div>
+        </div>
+      `,
+    });
+  }
+
+  /** Filas de productos, descuento y envío de un pedido (texto ya escapado). */
+  private orderRowsHtml(params: { items: Array<{ name: string; quantity: number; price: number }>; discount?: string; deliveryFee?: string; fulfillment?: string | null; currency?: string }) {
     const rows = params.items
       .map(
         (i) => `<tr style="border-bottom:1px solid #e2e8f0">
-          <td style="padding:10px 8px;color:#0f172a">${i.quantity} × ${i.name}</td>
+          <td style="padding:10px 8px;color:#0f172a">${Number(i.quantity) || 0} × ${escapeHtml(i.name)}</td>
           <td style="padding:10px 8px;text-align:right;color:#0f172a">${this.formatMoney(i.price * i.quantity, params.currency)}</td>
         </tr>`
       )
@@ -75,37 +485,11 @@ export class EmailService {
     const discountRow = Number(params.discount || 0) > 0
       ? `<tr><td style="padding:8px;color:#16a34a">Descuento</td><td style="padding:8px;text-align:right;color:#16a34a">-${this.formatMoney(Number(params.discount), params.currency)}</td></tr>`
       : "";
-
-    await this.send({
-      to: params.to,
-      subject: paids
-        ? `Pago confirmado · Pedido ${String(params.orderId).slice(0, 8).toUpperCase()} · ${params.siteName}`
-        : `Pedido recibido · ${String(params.orderId).slice(0, 8).toUpperCase()} · ${params.siteName}`,
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a;">
-          <div style="background: ${paids ? "#16a34a" : "#2563EB"}; color: #fff; padding: 24px; border-radius: 8px 8px 0 0;">
-            <h1 style="margin:0;font-size:20px;">${paids ? "✓ ¡Pago confirmado!" : "Tu pedido está en camino"}</h1>
-            <p style="margin:6px 0 0;opacity:.9;font-size:14px;">${params.siteName}</p>
-          </div>
-          <div style="border:1px solid #e2e8f0; border-top:0; padding: 24px; border-radius: 0 0 8px 8px;">
-            <p>Hola ${params.customerName || "cliente"},</p>
-            ${paids ? `<p>Hemos recibido tu pago correctamente. Método: <strong>${methodLabel}</strong>.</p>` : `<p>Recibimos tu pedido. Forma de pago: <strong>${methodLabel}</strong> (${params.paymentMethod === "cod" ? "pagas al recibir" : "se procesó al confirmar"}).</p>`}
-            <p style="color:#475569;font-size:14px;">Pedido <strong>#${String(params.orderId).slice(0, 8).toUpperCase()}</strong></p>
-            <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
-              <tbody>${rows}${discountRow}</tbody>
-            </table>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:2px solid #0f172a">
-              <strong>Total</strong>
-              <strong style="font-size:18px;">${this.formatMoney(Number(params.total), params.currency)}</strong>
-            </div>
-            <a href="${params.orderUrl}" style="display:inline-block;background:${paids ? "#16a34a" : "#2563EB"};color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;margin-top:16px;">
-              Ver mi pedido
-            </a>
-            <p style="color:#666;font-size:13px;margin-top:20px;">Si tienes dudas, responde este correo o contáctanos. Gracias por tu compra.</p>
-          </div>
-        </div>
-      `,
-    });
+    const fee = Number(params.deliveryFee || 0);
+    const shippingRow = params.fulfillment === "delivery"
+      ? `<tr><td style="padding:8px;color:#475569">Envío</td><td style="padding:8px;text-align:right;color:#475569">${fee > 0 ? this.formatMoney(fee, params.currency) : "Gratis"}</td></tr>`
+      : "";
+    return rows + discountRow + shippingRow;
   }
 
   private formatMoney(value: number, currency = "USD") {
@@ -129,7 +513,7 @@ export class EmailService {
   async sendVerificationEmail(to: string, code: string) {
     await this.send({
       to,
-      subject: `${code} es tu código de acceso - Plataforma`,
+      subject: `${code} es tu código de acceso a Klibix`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h1 style="color: #2563EB;">Tu código de acceso</h1>
@@ -171,7 +555,7 @@ export class EmailService {
 
     await this.send({
       to: params.to,
-      subject: "Bienvenido a Plataforma: tu prueba de 3 días",
+      subject: "Te damos la bienvenida a Klibix: tu prueba de 3 días",
       html,
     });
   }
@@ -251,7 +635,7 @@ export class EmailService {
     const resetUrl = `${this.getFrontendUrl()}/reset-password?token=${token}`;
     await this.send({
       to,
-      subject: "Recuperación de contraseña - Plataforma",
+      subject: "Recupera tu contraseña de Klibix",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h1 style="color: #2563EB;">Recuperación de contraseña</h1>
@@ -318,8 +702,8 @@ export class EmailService {
     const onSecondary = this.contrastText(secondary);
     const logo = this.resolveAssetUrl(opts.branding.logoUrl);
     const brandHtml = logo
-      ? `<img src="${logo}" alt="Plataforma" style="display:block;max-height:42px;max-width:180px;margin:0 auto;border:0" />`
-      : `<span style="font-size:20px;font-weight:800;color:${primary};letter-spacing:-0.02em">Plataforma</span>`;
+      ? `<img src="${logo}" alt="Klibix" style="display:block;max-height:42px;max-width:180px;margin:0 auto;border:0" />`
+      : `<span style="font-size:20px;font-weight:800;color:${primary};letter-spacing:-0.02em">Klibix</span>`;
     const secondaryHtml =
       opts.secondaryUrl && opts.secondaryLabel
         ? `<div style="margin-top:14px"><a href="${opts.secondaryUrl}" style="color:${primary};font-size:13px;text-decoration:underline">${opts.secondaryLabel}</a></div>`
@@ -354,8 +738,8 @@ export class EmailService {
 ${secondaryHtml}
 </td></tr>
 <tr><td class="email-pad" style="padding:18px 32px;background:#f8fafc;text-align:center;font-size:12px;line-height:1.6;color:#94a3b8">
-Plataforma · ${new Date().getFullYear()}<br/>
-Recibes este correo porque creaste una cuenta en Plataforma.
+Klibix · ${new Date().getFullYear()}<br/>
+Recibes este correo porque creaste una cuenta en Klibix.
 </td></tr>
 </table>
 </td></tr>

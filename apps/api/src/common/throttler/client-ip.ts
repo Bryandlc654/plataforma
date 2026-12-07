@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { ThrottlerGuard } from "@nestjs/throttler";
+import { ThrottlerException, ThrottlerGuard } from "@nestjs/throttler";
 import { timingSafeEqual } from "crypto";
 
 const IP_RE = /^[0-9a-fA-F:.]{3,45}$/;
@@ -38,5 +38,10 @@ export function clientIpOf(req: any): string {
 export class ClientIpThrottlerGuard extends ThrottlerGuard {
   protected async getTracker(req: Record<string, any>): Promise<string> {
     return clientIpOf(req);
+  }
+
+  /** Mensaje legible: el checkout y el panel lo muestran tal cual al usuario. */
+  protected async throwThrottlingException(): Promise<void> {
+    throw new ThrottlerException("Hiciste demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo.");
   }
 }

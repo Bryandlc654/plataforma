@@ -1,6 +1,8 @@
 import { Injectable, BadRequestException, ForbiddenException, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { OrdersService } from "../orders/orders.service";
+import { checkoutOrderInput, parseCheckoutItems } from "../orders/checkout-input";
+import { PAYPAL_CURRENCIES, PAYPHONE_CURRENCIES, storeCurrency } from "../orders/shipping";
 import { PaypalClient } from "../../common/payments/paypal.client";
 import { PayphoneClient } from "../../common/payments/payphone.client";
 import {
@@ -12,6 +14,7 @@ import {
   serializeTenantPaymentGateway,
 } from "./tenant-payment-gateway";
 
+/** Moneda de respaldo para pedidos viejos que no la guardaron. */
 const PAYPAL_CURRENCY = "USD";
 const PAYPHONE_CURRENCY = "USD";
 
@@ -30,13 +33,13 @@ export class PaymentsService {
     private payphone: PayphoneClient,
   ) {}
 
-  private async loadTenant(tenantId: string): Promise<{ name: string; gateway: TenantPaymentGateway }> {
+  private async loadTenant(tenantId: string): Promise<{ name: string; gateway: TenantPaymentGateway; currency: string }> {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { name: true, settings: true },
     });
     if (!tenant) throw new NotFoundException("Tenant not found");
-    return { name: tenant.name, gateway: readTenantPaymentGateway(tenant.settings) };
+    return { name: tenant.name, gateway: readTenantPaymentGateway(tenant.settings), currency: storeCurrency(tenant.settings) };
   }
 
   private async loadPaymentGateway(tenantId: string): Promise<TenantPaymentGateway> {
@@ -57,6 +60,7 @@ export class PaymentsService {
     return {
       defaultMethod: gw.defaultMethod,
       canEdit: includeToken,
+      cod: { enabled: gw.cod.enabled },
       providers: {
         paypal: { enabled: paypal.enabled, mode: paypal.mode, clientId: paypal.clientId, hasSecret: !!paypal.secret },
         payphone: {
@@ -96,6 +100,7 @@ export class PaymentsService {
 
     const next: TenantPaymentGateway = {
       defaultMethod: (["paypal", "payphone"].includes(dto?.defaultMethod) ? dto.defaultMethod : "cod") as TenantPaymentMethod,
+      cod: { enabled: dto?.cod?.enabled === undefined ? current.cod.enabled : dto.cod.enabled !== false },
       providers: {
         paypal: {
           enabled: inPaypal.enabled === true,
@@ -118,8 +123,16 @@ export class PaymentsService {
     if (next.providers.payphone.enabled && !payphoneReady(next.providers.payphone)) {
       throw new BadRequestException("Para activar Payphone necesitas Token y Store ID");
     }
-    if (next.defaultMethod === "paypal" && !next.providers.paypal.enabled) next.defaultMethod = "cod";
-    if (next.defaultMethod === "payphone" && !next.providers.payphone.enabled) next.defaultMethod = "cod";
+    if (!next.cod.enabled && !next.providers.paypal.enabled && !next.providers.payphone.enabled) {
+      throw new BadRequestException("Deja al menos un método de pago activo: contra entrega, PayPal o Payphone");
+    }
+    // El método preseleccionado tiene que estar activo.
+    const enabled: TenantPaymentMethod[] = [
+      ...(next.cod.enabled ? (["cod"] as const) : []),
+      ...(next.providers.paypal.enabled ? (["paypal"] as const) : []),
+      ...(next.providers.payphone.enabled ? (["payphone"] as const) : []),
+    ];
+    if (!enabled.includes(next.defaultMethod)) next.defaultMethod = enabled[0];
 
     await this.prisma.tenant.update({
       where: { id: tenantId },
@@ -131,30 +144,7 @@ export class PaymentsService {
 
   /** Valida el carrito público y crea el pedido local (reserva stock hasta que se paga o vence). */
   private async createLocalOrder(tenantId: string, body: any, paymentMethod: "paypal" | "payphone") {
-    const itemsRaw = Array.isArray(body?.items) ? body.items : [];
-    if (itemsRaw.length === 0 || itemsRaw.length > 50) {
-      throw new BadRequestException("Carrito vacío o demasiados ítems");
-    }
-    const items = itemsRaw.map((i: any) => ({
-      productId: String(i?.productId || ""),
-      quantity: Math.floor(Number(i?.quantity) || 0),
-    }));
-    if (items.some((i: any) => !i.productId || i.quantity < 1 || i.quantity > 999)) {
-      throw new BadRequestException("Ítems inválidos");
-    }
-
-    const str = (v: any, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-    const address = str(body?.address, 300);
-    const notes = str(body?.notes, 300);
-
-    return this.ordersService.create(tenantId, {
-      items,
-      customerName: str(body?.customerName, 120) || undefined,
-      customerEmail: str(body?.customerEmail, 120) || undefined,
-      customerPhone: str(body?.customerPhone, 40) || undefined,
-      notes: address ? `${address}${notes ? `\n${notes}` : ""}` : notes,
-      paymentMethod,
-    });
+    return this.ordersService.create(tenantId, checkoutOrderInput(body, parseCheckoutItems(body), paymentMethod));
   }
 
   /**
@@ -164,24 +154,30 @@ export class PaymentsService {
   private async markOrderPaid(order: { id: string; notes: string | null }, paymentReference: string) {
     const paidData = { status: "paid", paidAt: new Date(), paymentReference };
     const marked = await this.prisma.order.updateMany({ where: { id: order.id, status: "pending" }, data: paidData });
-    if (marked.count > 0) return;
+    if (marked.count > 0) {
+      // Un pedido en línea recién existe de verdad cuando se paga: ahí se avisa al comprador y al vendedor.
+      await this.ordersService.notifyOrder(order.id);
+      return;
+    }
 
     const reserved = await this.ordersService.reReserveStock(order.id);
     const note = reserved
       ? "Pago recibido después del vencimiento; stock reservado de nuevo."
       : "ATENCIÓN: pago recibido después del vencimiento y ya no hay stock suficiente. Contacta al cliente.";
-    await this.prisma.order.updateMany({
+    const recovered = await this.prisma.order.updateMany({
       where: { id: order.id, status: "cancelled" },
       data: { ...paidData, notes: order.notes ? `${order.notes}\n${note}` : note },
     });
+    if (recovered.count > 0) await this.ordersService.notifyOrder(order.id);
   }
 
   // ───────────────────────── PayPal ─────────────────────────
 
   async createPaypalOrder(tenantId: string, body: any): Promise<{ paypalOrderId: string; orderId: string; totalAmount: string; currency: string }> {
-    const { name, gateway } = await this.loadTenant(tenantId);
+    const { name, gateway, currency } = await this.loadTenant(tenantId);
     const paypal = gateway.providers.paypal;
     if (!paypal.enabled) throw new BadRequestException("Pago con PayPal no está activo para este sitio");
+    if (!PAYPAL_CURRENCIES.includes(currency)) throw new BadRequestException(`PayPal no acepta pagos en ${currency}`);
     if (!paypalReady(paypal)) {
       throw new BadRequestException("PayPal no está configurado. Agrega tus credenciales en E-commerce > Pagos.");
     }
@@ -197,7 +193,7 @@ export class PaymentsService {
         referenceId: order.id,
         description: `Pedido ${String(order.id).slice(0, 8).toUpperCase()}`,
         amountCents: totalCents,
-        currency: PAYPAL_CURRENCY,
+        currency: order.currency || currency,
         brandName: name || "Tienda online",
         noShipping: true,
       });
@@ -212,7 +208,7 @@ export class PaymentsService {
       data: { paymentReference: created.id },
     });
 
-    return { paypalOrderId: created.id, orderId: order.id, totalAmount: (totalCents / 100).toFixed(2), currency: PAYPAL_CURRENCY };
+    return { paypalOrderId: created.id, orderId: order.id, totalAmount: (totalCents / 100).toFixed(2), currency: order.currency || currency };
   }
 
   async capturePaypalOrder(tenantId: string, paypalOrderId: string, orderId: string) {
@@ -229,7 +225,7 @@ export class PaymentsService {
     if (order.paymentMethod !== "paypal" || !order.paymentReference || order.paymentReference !== paypalOrderId) {
       throw new BadRequestException("La referencia de pago no coincide con el pedido");
     }
-    if (order.status === "paid") {
+    if (order.paidAt || order.status === "paid") {
       return { orderId, status: "paid", paypalOrderId, captureId: null, alreadyPaid: true };
     }
     // Vencido o cancelado: no se captura (con PayPal aún no se movió dinero).
@@ -278,11 +274,13 @@ export class PaymentsService {
     currency: string;
     provider: { token: string; storeId: string; mode: string; defaultMethod: string };
   }> {
-    const payphone = (await this.loadPaymentGateway(tenantId)).providers.payphone;
+    const { gateway, currency } = await this.loadTenant(tenantId);
+    const payphone = gateway.providers.payphone;
     if (!payphone.enabled) throw new BadRequestException("Pago con Payphone no está activo para este sitio");
     if (!payphoneReady(payphone)) {
       throw new BadRequestException("Payphone no está configurado. Agrega tu Token y Store ID en E-commerce > Pagos.");
     }
+    if (!PAYPHONE_CURRENCIES.includes(currency)) throw new BadRequestException(`Payphone solo cobra en dólares (USD), no en ${currency}`);
 
     const order = await this.createLocalOrder(tenantId, body, "payphone");
 
@@ -326,7 +324,7 @@ export class PaymentsService {
       where: { tenantId, id: clientTxId, paymentMethod: "payphone", source: { not: "food" } },
     });
     if (!order) throw new NotFoundException("Pedido no encontrado");
-    if (order.status === "paid") {
+    if (order.paidAt || order.status === "paid") {
       return { orderId: order.id, status: "paid", payphoneTransactionId: order.paymentReference, alreadyPaid: true };
     }
 

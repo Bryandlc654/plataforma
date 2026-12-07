@@ -199,7 +199,7 @@ export class DomainsService {
         description: `Dominio ${domain} (1 año)`,
         amountCents: priceCents,
         currency: info.currency,
-        brandName: "Plataforma",
+        brandName: "Klibix",
         noShipping: true,
         returnUrl: `${frontend}/dashboard/domains/success?order=${order.id}`,
         cancelUrl: `${frontend}/dashboard/domains/cancel?order=${order.id}`,

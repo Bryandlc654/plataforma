@@ -23,6 +23,8 @@ export interface TenantPayphoneProvider {
 
 export interface TenantPaymentGateway {
   defaultMethod: TenantPaymentMethod;
+  /** Pago contra entrega: activo salvo que el owner lo apague. */
+  cod: { enabled: boolean };
   providers: { paypal: TenantPaypalProvider; payphone: TenantPayphoneProvider };
 }
 
@@ -37,6 +39,7 @@ export function readTenantPaymentGateway(settings: any): TenantPaymentGateway {
   const ph = pgw.providers?.payphone || {};
   return {
     defaultMethod: method(pgw.defaultMethod),
+    cod: { enabled: pgw.cod?.enabled !== false },
     providers: {
       paypal: { enabled: pp.enabled === true, mode: mode(pp.mode), clientId: str(pp.clientId), secret: decryptSecret(pp.secret) },
       payphone: { enabled: ph.enabled === true, mode: mode(ph.mode), token: decryptSecret(ph.token), storeId: str(ph.storeId) },
@@ -56,6 +59,7 @@ export function payphoneReady(p: TenantPayphoneProvider): boolean {
 export function serializeTenantPaymentGateway(gw: TenantPaymentGateway) {
   return {
     defaultMethod: gw.defaultMethod,
+    cod: { enabled: gw.cod.enabled },
     providers: {
       paypal: { ...gw.providers.paypal, secret: encryptSecret(gw.providers.paypal.secret) },
       payphone: { ...gw.providers.payphone, token: encryptSecret(gw.providers.payphone.token) },
@@ -72,4 +76,12 @@ export function withoutPaymentSecrets<T>(settings: T): T {
   if (!("paymentGateway" in (settings as any))) return settings;
   const { paymentGateway: _omit, ...rest } = settings as any;
   return rest as T;
+}
+
+/**
+ * ¿El checkout ofrece contra entrega? Si el owner lo apagó pero ninguna pasarela en línea puede
+ * cobrar (p. ej. no acepta la moneda de la tienda), se ofrece igual: la tienda nunca queda sin pago.
+ */
+export function codOffered(gw: TenantPaymentGateway, onlineAvailable: boolean): boolean {
+  return gw.cod.enabled || !onlineAvailable;
 }

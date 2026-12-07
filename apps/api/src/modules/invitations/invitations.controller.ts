@@ -8,6 +8,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
 import { RequirePermissions } from "../../common/decorators/permissions.decorator";
 import { PERMISSIONS } from "../../shared/index";
+import { Throttle } from "@nestjs/throttler";
 
 @ApiTags("invitations")
 @Controller("invitations")
@@ -43,13 +44,20 @@ export class InvitationsController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get(":token/preview")
+  @ApiOperation({ summary: "Public invitation details for the accept page" })
+  async preview(@Param("token") token: string) {
+    return this.invitationsService.preview(token);
+  }
+
+  // Acepta quien tiene la sesión iniciada; el correo de su cuenta debe ser el invitado.
   @Post(":token/accept")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: "Accept invitation by token" })
-  async accept(
-    @Param("token") token: string,
-    @Body("userId") userId: string
-  ) {
-    return this.invitationsService.accept(token, userId);
+  async accept(@CurrentUser() user: any, @Param("token") token: string) {
+    return this.invitationsService.accept(token, user.id);
   }
 
   @Delete(":id")

@@ -13,6 +13,7 @@ import {
   firstImage,
   normalizeFoodSettings,
   normalizeProductExtras,
+  nextLocalMidnight,
   openStatus,
 } from "./food-settings";
 import { starterFor } from "./food-starter";
@@ -234,9 +235,10 @@ export class FoodService {
   }
 
   async createProduct(tenantId: string, body: any) {
-    await this.assertFood(tenantId);
+    const tenant = await this.assertFood(tenantId);
     const data = await this.productData(tenantId, body, false);
-    data.variants = normalizeProductExtras(body) as any;
+    const soldOutUntil = body?.soldOut ? nextLocalMidnight(normalizeFoodSettings((tenant.settings as any)?.food).timezone).toISOString() : null;
+    data.variants = normalizeProductExtras({ ...body, soldOutUntil }) as any;
     const base = slugify(data.name) || "plato";
     let slug = base;
     for (let i = 2; await this.prisma.product.findFirst({ where: { tenantId, slug }, select: { id: true } }); i++) slug = `${base}-${i}`;
@@ -245,16 +247,24 @@ export class FoodService {
   }
 
   async updateProduct(tenantId: string, id: string, body: any) {
-    await this.assertFood(tenantId);
+    const tenant = await this.assertFood(tenantId);
     const existing = await this.prisma.product.findFirst({ where: { id, tenantId } });
     if (!existing) throw new NotFoundException("Plato no encontrado");
     const data = await this.productData(tenantId, body, true);
     if (body?.optionGroups !== undefined || body?.tags !== undefined || body?.soldOut !== undefined) {
       const prev = normalizeProductExtras(existing.variants);
+      const soldOut = body.soldOut !== undefined ? !!body.soldOut : prev.soldOut;
+      // Al marcarlo agotado, vuelve solo a la medianoche del restaurante.
+      const soldOutUntil = !soldOut
+        ? null
+        : body.soldOut !== undefined && !prev.soldOut
+          ? nextLocalMidnight(normalizeFoodSettings((tenant.settings as any)?.food).timezone).toISOString()
+          : prev.soldOutUntil;
       data.variants = normalizeProductExtras({
         optionGroups: body.optionGroups ?? prev.optionGroups,
         tags: body.tags ?? prev.tags,
-        soldOut: body.soldOut ?? prev.soldOut,
+        soldOut,
+        soldOutUntil,
       }) as any;
     }
     const p = await this.prisma.product.update({ where: { id }, data });
@@ -339,7 +349,14 @@ export class FoodService {
       await this.prisma.product.update({ where: { id }, data: { isActive: false } });
       return { deleted: false, hidden: true };
     }
-    await this.prisma.product.delete({ where: { id } });
+    try {
+      await this.prisma.product.delete({ where: { id } });
+    } catch (err: any) {
+      // La base impide borrar un plato con pedidos (RESTRICT): si se pidió justo ahora, se oculta.
+      if (err?.code !== "P2003") throw err;
+      await this.prisma.product.update({ where: { id }, data: { isActive: false } });
+      return { deleted: false, hidden: true };
+    }
     return { deleted: true };
   }
 
@@ -414,7 +431,7 @@ export class FoodService {
     await this.assertFood(tenantId);
     const o = await this.prisma.order.findFirst({
       where: { id, tenantId, source: "food", status: { not: FOOD_AWAITING_PAYMENT } },
-      select: { id: true, paidAt: true, paymentMethod: true },
+      select: { id: true, paidAt: true, paymentMethod: true, status: true, fulfillment: true, totalAmount: true, deliveryFee: true },
     });
     if (!o) throw new NotFoundException("Pedido no encontrado");
     // Un pago en línea confirmado por la pasarela no se puede desmarcar a mano.
@@ -427,6 +444,19 @@ export class FoodService {
       data.status = body.status;
     }
     if (body?.paid !== undefined) data.paidAt = body.paid ? o.paidAt || new Date() : null;
+    if (body?.deliveryFee !== undefined) {
+      // Envío "por confirmar": el restaurante lo fija cuando ya sabe el sector, y el total se recalcula.
+      if (o.fulfillment !== "delivery") throw new BadRequestException("Este pedido no es para delivery");
+      if (o.status === "cancelled" || o.status === "delivered") throw new BadRequestException("Este pedido ya está cerrado");
+      if (o.paidAt && ONLINE_FOOD_PAYMENT_METHODS.includes(String(o.paymentMethod))) {
+        throw new BadRequestException("Este pedido ya se cobró en línea; el envío no se puede cambiar.");
+      }
+      const fee = Number(body.deliveryFee);
+      if (!Number.isFinite(fee) || fee <= 0 || fee > 1000) throw new BadRequestException("Escribe un costo de envío mayor que 0");
+      const clean = money(fee);
+      data.deliveryFee = clean;
+      data.totalAmount = money(Number(o.totalAmount) - Number(o.deliveryFee || 0) + clean);
+    }
     const updated = await this.prisma.order.update({ where: { id }, data, include: ORDER_INCLUDE });
     return this.serializeOrder(updated);
   }
@@ -572,7 +602,6 @@ export class FoodService {
     const customerName = str(body?.customerName, 80);
     const customerPhone = str(body?.customerPhone, 30);
     if (!customerName) throw new BadRequestException("Escribe tu nombre");
-    if (customerPhone.replace(/\D/g, "").length < 7) throw new BadRequestException("Escribe un teléfono válido");
 
     const fulfillment = String(body?.fulfillment || "") as Fulfillment;
     const allowed: Record<Fulfillment, boolean> = {
@@ -581,6 +610,9 @@ export class FoodService {
       dine_in: settings.dineIn.enabled,
     };
     if (!allowed[fulfillment]) throw new BadRequestException("Elige cómo quieres recibir tu pedido");
+    // En la mesa el cliente está en el local: el teléfono es opcional (si lo escribe, debe ser válido).
+    const phoneDigits = customerPhone.replace(/\D/g, "").length;
+    if ((fulfillment !== "dine_in" || phoneDigits > 0) && phoneDigits < 7) throw new BadRequestException("Escribe un teléfono válido");
     const address = str(body?.address, 300);
     if (fulfillment === "delivery" && address.length < 5) throw new BadRequestException("Escribe la dirección de entrega");
     // En el local: número o nombre de mesa (llega del QR de la mesa o lo escribe el cliente).
@@ -743,7 +775,7 @@ export class FoodService {
       ...(fulfillment === "delivery" ? [`Envío: ${deliveryFee ? fmt(deliveryFee) : "por confirmar"}`] : []),
       `*Total: ${fmt(total)}*`,
       "",
-      `👤 ${customerName} · ${customerPhone}`,
+      `👤 ${customerName}${customerPhone ? ` · ${customerPhone}` : ""}`,
       `🛵 ${FULFILLMENT_LABELS[fulfillment]}${fulfillment === "delivery" ? `: ${address}` : tableLabel ? ` · ${tableLabel}` : ""}`,
       `💳 ${PAYMENT_LABELS[paymentMethod]}${order.paidAt ? " · PAGADO" : ""}`,
       ...(notes ? [`📝 ${notes}`] : []),

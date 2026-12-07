@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { paypalReady, payphoneReady, readTenantPaymentGateway } from "../payments/tenant-payment-gateway";
+import { checkoutPaymentOptions } from "../payments/checkout-payment-options";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../prisma/prisma.service";
 import { applyCatalogToContent, isCatalogSection, renderTemplateVariantHtml, renderGenericBlockHtml, genericPageBaseCss, sanitizeTemplateContent, THEMED_TEMPLATE_VARIANTS, getTemplateThemeColors, getTemplateThemeFonts } from "@plataforma/shared";
@@ -20,6 +20,7 @@ import {
 import { resolveBlogSettings } from "../blog/blog.util";
 import { buildSnapshot, isSnapshot, snapshotPages } from "./published-snapshot";
 import { Prisma } from "@prisma/client";
+import { currencySymbol, publicShipping, readShippingSettings, storeCurrency } from "../orders/shipping";
 
 /** Ruta reservada de la página de error 404 del sitio/plantilla. */
 const ERROR_PAGE_PATH = "/404";
@@ -388,19 +389,15 @@ export class PublishingService {
         const headerBlock = defaultPage?.blocks?.find((b: any) => b.type === "header");
         const footerBlock = defaultPage?.blocks?.find((b: any) => b.type === "footer");
         const tenantSettings = (site.tenant?.settings as any) || {};
-        const gateway = readTenantPaymentGateway(tenantSettings);
+        // Una pasarela que no cobra en la moneda de la tienda no se ofrece en el checkout.
+        const { gateway, currency, paypalOn, payphoneOn, codOn, defaultMethod } = checkoutPaymentOptions(tenantSettings);
         const paypalCfg = gateway.providers.paypal;
         const payphoneCfg = gateway.providers.payphone;
-        const paypalOn = paypalReady(paypalCfg);
-        const payphoneOn = payphoneReady(payphoneCfg);
         const paymentConfig = {
-          defaultMethod:
-            gateway.defaultMethod === "paypal" && paypalOn
-              ? "paypal"
-              : gateway.defaultMethod === "payphone" && payphoneOn
-                ? "payphone"
-                : "cod",
-          currency: "USD",
+          defaultMethod,
+          cod: { enabled: codOn },
+          currency,
+          currencySymbol: currencySymbol(currency),
           paypal: {
             enabled: paypalOn,
             clientId: paypalOn ? paypalCfg.clientId : "",
@@ -416,7 +413,7 @@ export class PublishingService {
         };
         const blocks: any[] = [
           headerBlock ? ({ ...headerBlock } as any) : null,
-          { type: "checkout", content: { variant: "urban-noir", tenantId: site.tenantId, checkoutBase: resolvePublicSiteUrl(site), payment: paymentConfig }, styles: {} } as any,
+          { type: "checkout", content: { variant: "urban-noir", tenantId: site.tenantId, checkoutBase: resolvePublicSiteUrl(site), payment: paymentConfig, shipping: publicShipping(readShippingSettings(tenantSettings)) }, styles: {} } as any,
           footerBlock ? ({ ...footerBlock } as any) : null,
         ].filter(Boolean) as any[];
         site.pages.push({
@@ -570,8 +567,11 @@ export class PublishingService {
 
   private apiBaseUrl(): string {
     const url = process.env.PUBLIC_API_URL || process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
-    if (url && !url.includes("localhost")) {
-      return url.replace(/\/+$/, "");
+    // En producción una URL local es un error de configuración: se usa la API pública.
+    // Fuera de producción se respeta, para que una tienda local o de staging no mande
+    // pedidos ni pagos a la API de producción.
+    if (url && (!url.includes("localhost") || process.env.NODE_ENV !== "production")) {
+      return url.replace(/\/api\/v1\/?$/, "").replace(/\/+$/, "");
     }
     return "https://plataforma-api-rkav7vkxia-uc.a.run.app";
   }
@@ -728,15 +728,17 @@ ${blocksHtml}
       take: 500,
       select: { id: true, name: true, price: true, comparePrice: true, images: true, description: true, isActive: true, isFeatured: true, stock: true, categoryId: true, createdAt: true },
     });
+    const settings = site.tenant?.settings ?? (await this.prisma.tenant.findUnique({ where: { id: site.tenantId }, select: { settings: true } }))?.settings;
+    const symbol = currencySymbol(storeCurrency(settings));
     for (const block of catalogBlocks) {
-      block.content = applyCatalogToContent(block.type, block.content, products as any, (url) => this.absoluteUrl(url));
+      block.content = applyCatalogToContent(block.type, block.content, products as any, (url) => this.absoluteUrl(url), symbol);
     }
     return blocks;
   }
 
-  private urbanNoirCartHtml(subdomain: string, sitePublicUrl: string): string {
+  private urbanNoirCartHtml(subdomain: string, sitePublicUrl: string, currencySymbol = "$"): string {
     const api = this.apiV1Url();
-    const cfg = `window.UN_CART_CFG = { subdomain: "${subdomain}", apiBase: "${api}", siteBase: "${sitePublicUrl}" };`;
+    const cfg = `window.UN_CART_CFG = { subdomain: "${subdomain}", apiBase: "${api}", siteBase: "${sitePublicUrl}", currencySymbol: ${JSON.stringify(currencySymbol)} };`;
     return `
 <div id="un-cart-overlay" class="fixed inset-0 bg-black/50 z-[10000] hidden" aria-hidden="true"></div>
 <aside id="un-cart-drawer" aria-label="Carrito" class="fixed top-0 right-0 z-[10001] h-full w-full max-w-md bg-white flex flex-col translate-x-full transition-transform duration-300 ease-in-out">
@@ -762,11 +764,23 @@ ${blocksHtml}
 ${cfg}
 (function(){
   var cfg = window.UN_CART_CFG || {};
-  var STORE = "un_cart_v1";
+  /* Un carrito por tienda: varias tiendas comparten dominio (/p/tienda) y no deben mezclarse. */
+  var STORE = "un_cart_v1:" + (cfg.subdomain || "");
   var cart = [];
-  try { cart = JSON.parse(localStorage.getItem(STORE) || "[]") || []; } catch (e) { cart = []; }
+  try {
+    var legacy = localStorage.getItem("un_cart_v1");
+    if (legacy && !localStorage.getItem(STORE)) { localStorage.setItem(STORE, legacy); }
+    if (legacy) { localStorage.removeItem("un_cart_v1"); }
+    cart = JSON.parse(localStorage.getItem(STORE) || "[]") || [];
+  } catch (e) { cart = []; }
   if (!Array.isArray(cart)) cart = [];
+  var stockById = {};
+  var cartNotice = "";
+  function noticeHtml(){ return cartNotice ? '<div role="status" class="my-3 border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-900">' + escH(cartNotice) + '</div>' : ""; }
+  var SYM = cfg.currencySymbol || "$";
   function money(n){ return Number(n || 0).toFixed(2); }
+  function price(n){ return SYM + money(n); }
+  function escH(v){ return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function count(){ var s = 0; for (var i = 0; i < cart.length; i++) { s += (Number(cart[i].qty) || 0); } return s; }
   function totalSum(){ var s = 0; for (var j = 0; j < cart.length; j++) { s += (Number(cart[j].price) || 0) * (Number(cart[j].qty) || 0); } return s; }
   function save(){ try { localStorage.setItem(STORE, JSON.stringify(cart)); } catch (e) {} }
@@ -782,6 +796,74 @@ ${cfg}
   var coWrapEl = document.getElementById("un-co-wrap");
   var coDoneEl = document.getElementById("un-co-done");
   var coBtnAmount = document.getElementById("un-co-btn-amount");
+  var coSubtotalEl = document.getElementById("un-co-subtotal");
+  var coShippingEl = document.getElementById("un-co-shipping");
+  var coShipRow = document.getElementById("un-co-ship-row");
+  var coDiscRow = document.getElementById("un-co-discount-row");
+  var coDiscEl = document.getElementById("un-co-discount");
+  var coDiscCode = document.getElementById("un-co-discount-code");
+  var couponInput = document.getElementById("un-coupon-input");
+  var couponMsg = document.getElementById("un-coupon-msg");
+  var appliedCoupon = null;
+  function couponNote(msg, ok){
+    if (!couponMsg) return;
+    couponMsg.textContent = msg || "";
+    couponMsg.className = "text-xs mt-2 " + (ok ? "text-green-700" : "text-red-600") + (msg ? "" : " hidden");
+  }
+  /* Descuento solo para mostrarlo: el servidor lo vuelve a calcular al crear el pedido. */
+  function couponDiscount(subtotal){
+    if (!appliedCoupon) return 0;
+    if (appliedCoupon.minAmount && subtotal < appliedCoupon.minAmount) return 0;
+    var d = appliedCoupon.type === "percentage" ? subtotal * appliedCoupon.value / 100 : appliedCoupon.value;
+    return Math.round(Math.min(Math.max(d, 0), subtotal) * 100) / 100;
+  }
+  function applyCoupon(){
+    var code = couponInput ? (couponInput.value || "").trim().toUpperCase() : "";
+    if (!code) { appliedCoupon = null; couponNote(""); renderCo(); return; }
+    postJson(apiCheckoutBase + "/coupon", { code: code, subtotal: totalSum() })
+      .then(function(res){
+        var d = res.j && (res.j.data || res.j);
+        if (!res.ok || !d || !d.code) { throw new Error((res.j && res.j.message) || "Cupón inválido"); }
+        appliedCoupon = { code: d.code, type: d.type, value: Number(d.value) || 0, minAmount: d.minAmount ? Number(d.minAmount) : 0 };
+        couponNote("Cupón " + d.code + " aplicado", true);
+        renderCo();
+      })
+      .catch(function(err){ appliedCoupon = null; couponNote(err.message || "Cupón inválido", false); renderCo(); });
+  }
+  var coFormEl = document.getElementById("un-checkout-form");
+  var shipCfg = { fee: 0, freeFrom: null, zones: [] };
+  try { shipCfg = JSON.parse((coFormEl && coFormEl.getAttribute("data-shipping")) || "{}") || shipCfg; } catch (e) {}
+  if (!Array.isArray(shipCfg.zones)) shipCfg.zones = [];
+  function fulfillment(){
+    var r = document.querySelector('input[name="fulfillment"]:checked') || document.querySelector('input[name="fulfillment"][type="hidden"]');
+    return r && r.value === "pickup" ? "pickup" : "delivery";
+  }
+  /* Costo de envío solo para mostrarlo: el servidor lo vuelve a calcular. null = falta elegir la zona. */
+  function shippingFee(amount){
+    if (fulfillment() === "pickup") return 0;
+    var fee = Number(shipCfg.fee) || 0;
+    if (shipCfg.zones.length) {
+      var sel = document.querySelector('select[name="shippingZoneId"]');
+      var zid = sel ? sel.value : "";
+      var zone = null;
+      for (var z = 0; z < shipCfg.zones.length; z++) { if (shipCfg.zones[z].id === zid) { zone = shipCfg.zones[z]; } }
+      if (!zone) return null;
+      fee = Number(zone.fee) || 0;
+    }
+    if (shipCfg.freeFrom != null && amount >= Number(shipCfg.freeFrom)) fee = 0;
+    return fee;
+  }
+  /* Muestra los campos de la forma de entrega elegida; los ocultos no se exigen ni se envían. */
+  function syncFulfillment(){
+    var isPickup = fulfillment() === "pickup";
+    var del = document.getElementById("un-co-delivery");
+    var pick = document.getElementById("un-co-pickup");
+    if (del) {
+      del.classList.toggle("hidden", isPickup);
+      Array.prototype.forEach.call(del.querySelectorAll("input,select"), function(el){ el.disabled = isPickup; });
+    }
+    if (pick) { pick.classList.toggle("hidden", !isPickup); }
+  }
   var checkoutBase = cfg.siteBase || ((cfg.apiBase || "") + "/p/" + (cfg.subdomain || ""));
   var apiCheckoutBase = (cfg.apiBase || "") + "/p/" + (cfg.subdomain || "");
   var paymentBox = document.getElementById("un-payment-box");
@@ -821,14 +903,44 @@ ${cfg}
     var f = document.getElementById("un-checkout-form");
     if (!f) return null;
     Array.prototype.forEach.call(f.querySelectorAll("[name]"), function(inp){
-      if (!inp.name) return;
+      if (!inp.name || inp.disabled) return;
       if (inp.name === "payment") return;
+      if (inp.type === "radio" && !inp.checked) return;
       data[inp.name] = (inp.value || "").trim();
     });
-    if (method !== "cod" && !(data.customerName && data.customerPhone && data.address)) {
-      throw new Error("Completa tus datos de entrega antes de pagar");
+    data.fulfillment = fulfillment();
+    if (appliedCoupon) { data.couponCode = appliedCoupon.code; }
+    if (!(data.customerName && data.customerPhone)) {
+      throw new Error("Completa tu nombre y teléfono");
+    }
+    if (data.fulfillment === "delivery") {
+      if (shipCfg.zones.length && !data.shippingZoneId) { throw new Error("Elige tu zona de envío"); }
+      if (!data.address) { throw new Error("Completa tu dirección de entrega"); }
     }
     return data;
+  }
+  /* Pone el carrito al día con la tienda: precios, stock y productos que ya no se venden. */
+  function refreshCart(){
+    if (!cart.length) return;
+    var ids = cart.map(function(it){ return it.id; });
+    postJson(apiCheckoutBase + "/cart", { ids: ids }).then(function(res){
+      var items = res.ok && res.j && (res.j.data || res.j).items;
+      if (!Array.isArray(items)) return;
+      var info = {}; items.forEach(function(x){ info[x.id] = x; });
+      var notes = [];
+      cart = cart.filter(function(it){
+        var x = info[it.id];
+        if (!x) return true;
+        stockById[it.id] = x.stock;
+        if (!x.available) { notes.push((x.name || it.title || "Un producto") + (x.soldOut ? " se agotó" : " ya no está disponible") + " y lo quitamos del carrito."); return false; }
+        if (x.name) { it.title = x.name; }
+        if (Number(x.price) !== Number(it.price)) { notes.push("El precio de " + it.title + " cambió a " + price(x.price) + "."); it.price = x.price; }
+        if ((Number(it.qty) || 0) > x.stock) { it.qty = x.stock; notes.push("Solo quedan " + x.stock + " de " + it.title + "; ajustamos la cantidad."); }
+        return true;
+      });
+      if (notes.length) { cartNotice = notes.join(" "); }
+      save(); render();
+    }).catch(function(){});
   }
   function postJson(url, payload){
     return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
@@ -926,6 +1038,9 @@ ${cfg}
           throw new Error((res.j && (res.j.message || (res.j.data && res.j.data.message))) || "Error al iniciar el pago con Payphone");
         }
         pendingOrderId = res.j.data.orderId || null;
+        if (coFormEl) {
+          Array.prototype.forEach.call(coFormEl.querySelectorAll('input[name="fulfillment"],select[name="shippingZoneId"]'), function(el){ el.disabled = true; });
+        }
         var data = res.j.data;
         var provider = data.provider;
         var priv = document.getElementById("un-payphone-note");
@@ -940,7 +1055,7 @@ ${cfg}
           reference: "Pago por pedido #" + String(data.orderId || "").slice(0, 8).toUpperCase(),
           lang: "es",
           defaultMethod: "card",
-          optionalParameter: "Plataforma"
+          optionalParameter: "Klibix"
         };
         if (payload.customerEmail) { cfg.email = payload.customerEmail; }
         if (payload.customerPhone) { cfg.phoneNumber = payload.customerPhone; }
@@ -978,7 +1093,7 @@ ${cfg}
       if (coEmptyEl) { coEmptyEl.classList.remove("hidden"); }
       if (coWrapEl) { coWrapEl.classList.add("hidden"); }
       if (coDoneEl) { coDoneEl.classList.add("hidden"); }
-      if (coTotalEl) { coTotalEl.textContent = "$0.00"; }
+      if (coTotalEl) { coTotalEl.textContent = price(0); }
       if (coBtnAmount) { coBtnAmount.textContent = "0.00"; }
       return;
     }
@@ -988,18 +1103,27 @@ ${cfg}
     for (var i = 0; i < cart.length; i++) {
       var it = cart[i];
       html += '<div class="flex gap-4 py-4">' +
-        (it.image ? '<img src="' + it.image + '" alt="" class="w-20 h-24 object-cover grayscale">' : '<div class="w-20 h-24 bg-gray-100"></div>') +
+        (it.image ? '<img src="' + escH(it.image) + '" alt="" class="w-20 h-24 object-cover grayscale">' : '<div class="w-20 h-24 bg-gray-100"></div>') +
         '<div class="flex-1 min-w-0">' +
-          '<p class="font-bold text-sm uppercase tracking-wider truncate">' + (it.title || "") + '</p>' +
+          '<p class="font-bold text-sm uppercase tracking-wider truncate">' + escH(it.title || "") + '</p>' +
           '<p class="text-gray-500 text-xs mt-0.5">Cantidad: ' + (Number(it.qty) || 0) + '</p>' +
-          '<p class="text-sm font-bold mt-1">$' + money(it.price) + '</p>' +
+          '<p class="text-sm font-bold mt-1">' + price(it.price) + '</p>' +
         '</div>' +
-        '<span class="font-bold text-sm self-center">$' + money((Number(it.price) || 0) * (Number(it.qty) || 0)) + '</span>' +
+        '<span class="font-bold text-sm self-center">' + price((Number(it.price) || 0) * (Number(it.qty) || 0)) + '</span>' +
       '</div>';
     }
-    coItemsEl.innerHTML = html;
-    var total = totalSum();
-    if (coTotalEl) { coTotalEl.textContent = "$" + money(total); }
+    coItemsEl.innerHTML = noticeHtml() + html;
+    var subtotal = totalSum();
+    var discount = couponDiscount(subtotal);
+    var fee = shippingFee(subtotal - discount);
+    var total = subtotal - discount + (fee || 0);
+    if (coSubtotalEl) { coSubtotalEl.textContent = price(subtotal); }
+    if (coDiscRow) { coDiscRow.style.display = discount > 0 ? "" : "none"; }
+    if (coDiscEl) { coDiscEl.textContent = "-" + price(discount); }
+    if (coDiscCode) { coDiscCode.textContent = appliedCoupon ? "(" + appliedCoupon.code + ")" : ""; }
+    if (coShipRow) { coShipRow.style.display = fulfillment() === "pickup" ? "none" : ""; }
+    if (coShippingEl) { coShippingEl.textContent = fee === null ? "Elige tu zona" : fee > 0 ? price(fee) : "Gratis"; }
+    if (coTotalEl) { coTotalEl.textContent = price(total); }
     if (coBtnAmount) { coBtnAmount.textContent = money(total); }
   }
   function render(){
@@ -1007,17 +1131,17 @@ ${cfg}
     if (summary) { summary.style.display = cart.length ? "block" : "none"; }
     if (viewEl) {
       if (!cart.length) {
-        viewEl.innerHTML = '<div class="py-16 text-center"><p class="text-gray-400 uppercase tracking-widest text-sm mb-4">Tu carrito está vacío</p><p class="text-xs text-gray-400">Explora el catálogo y añade tus piezas.</p></div>';
-        if (subtotalEl) { subtotalEl.textContent = "$0.00"; }
+        viewEl.innerHTML = noticeHtml() + '<div class="py-16 text-center"><p class="text-gray-400 uppercase tracking-widest text-sm mb-4">Tu carrito está vacío</p><p class="text-xs text-gray-400">Explora el catálogo y añade tus piezas.</p></div>';
+        if (subtotalEl) { subtotalEl.textContent = price(0); }
       } else {
         var html = "";
         for (var i = 0; i < cart.length; i++) {
           var it = cart[i];
           html += '<div class="flex gap-4 py-4 border-b border-gray-100">' +
-            (it.image ? '<img src="' + it.image + '" alt="" class="w-20 h-24 object-cover grayscale">' : '<div class="w-20 h-24 bg-gray-100"></div>') +
+            (it.image ? '<img src="' + escH(it.image) + '" alt="" class="w-20 h-24 object-cover grayscale">' : '<div class="w-20 h-24 bg-gray-100"></div>') +
             '<div class="flex-1 min-w-0">' +
-              '<p class="font-bold text-sm uppercase tracking-wider truncate">' + (it.title || "") + '</p>' +
-              '<p class="text-sm font-bold mt-1">$' + money(it.price) + '</p>' +
+              '<p class="font-bold text-sm uppercase tracking-wider truncate">' + escH(it.title || "") + '</p>' +
+              '<p class="text-sm font-bold mt-1">' + price(it.price) + '</p>' +
               '<div class="flex items-center gap-3 mt-3">' +
                 '<button type="button" data-dec="' + i + '" aria-label="Quitar uno" class="w-7 h-7 border border-black hover:bg-black hover:text-white transition-colors">-</button>' +
                 '<span class="text-sm font-bold w-5 text-center">' + (Number(it.qty) || 0) + '</span>' +
@@ -1027,8 +1151,8 @@ ${cfg}
             '</div>' +
           '</div>';
         }
-        viewEl.innerHTML = html;
-        if (subtotalEl) { subtotalEl.textContent = "$" + money(totalSum()); }
+        viewEl.innerHTML = noticeHtml() + html;
+        if (subtotalEl) { subtotalEl.textContent = price(totalSum()); }
       }
     }
     renderCo();
@@ -1047,7 +1171,7 @@ ${cfg}
       return;
     }
     if (t.closest("#un-cart-close") || t.closest("#un-cart-overlay")) { close(); return; }
-    if (t.closest("#un-cart-btn")) { render(); open(); return; }
+    if (t.closest("#un-cart-btn")) { cartNotice = ""; render(); open(); refreshCart(); return; }
     if (t.closest("#un-go-checkout")) { window.location.href = checkoutBase + "/checkout"; return; }
     if (t.closest("#un-cart-vaciar")) { cart = []; save(); render(); return; }
     var dec = t.closest("[data-dec]"), inc = t.closest("[data-inc]"), rm = t.closest("[data-rm]");
@@ -1055,7 +1179,11 @@ ${cfg}
       var idx = Number((dec || inc || rm).getAttribute(dec ? "data-dec" : inc ? "data-inc" : "data-rm"));
       if (cart[idx]) {
         if (dec) { cart[idx].qty = Math.max(1, (Number(cart[idx].qty) || 1) - 1); }
-        else if (inc) { cart[idx].qty = (Number(cart[idx].qty) || 0) + 1; }
+        else if (inc) {
+          var max = stockById[cart[idx].id];
+          if (max != null && (Number(cart[idx].qty) || 0) >= max) { cartNotice = "No hay más unidades de " + cart[idx].title + "."; }
+          else { cart[idx].qty = (Number(cart[idx].qty) || 0) + 1; cartNotice = ""; }
+        }
         else { cart.splice(idx, 1); }
         save(); render();
       }
@@ -1066,19 +1194,25 @@ ${cfg}
   if (form) {
     form.addEventListener("submit", function(ev){
       ev.preventDefault();
+      // Enter en un campo envía el formulario: solo crea el pedido si el método elegido es contra entrega.
+      if (selectedMethod() !== "cod" || !document.querySelector('input[name="payment"][value="cod"]')) return;
       var btn = form.querySelector("button[type=submit]");
+      var btnHtml = btn ? btn.innerHTML : "";
+      function resetBtn(){ if (btn) { btn.disabled = false; btn.innerHTML = btnHtml; coBtnAmount = document.getElementById("un-co-btn-amount"); renderCo(); } }
       if (btn) { btn.disabled = true; btn.textContent = "Enviando..."; }
       var data;
-      try { data = buildPayload("cod"); } catch (err) { if (btn) { btn.disabled = false; btn.textContent = "Confirmar pedido"; } return; }
-      if (!data) { if (btn) { btn.disabled = false; btn.textContent = "Confirmar pedido"; } return; }
+      try { data = buildPayload("cod"); } catch (err) { resetBtn(); alert(err.message || "Revisa tus datos"); return; }
+      if (!data) { resetBtn(); return; }
       postJson(apiCheckoutBase + "/orders", data)
         .then(function(res){
           if (!res.ok || res.j.error) { throw new Error((res.j && res.j.message) || "Error al procesar el pedido"); }
-          if (btn) { btn.disabled = false; btn.textContent = "Confirmar pedido"; }
-          showDone("Pagarás en efectivo al recibirlo. Te contactaremos en breve para coordinar la entrega.", (res.j.data && res.j.data.id) || res.j.id || "");
+          resetBtn();
+          showDone(data.fulfillment === "pickup"
+            ? "Pagarás en efectivo al retirarlo. Te avisaremos cuando esté listo para retirar."
+            : "Pagarás en efectivo al recibirlo. Te contactaremos en breve para coordinar la entrega.", (res.j.data && res.j.data.id) || res.j.id || "");
         })
         .catch(function(err){
-          if (btn) { btn.disabled = false; btn.textContent = "Confirmar pedido"; }
+          resetBtn();
           alert(err.message || "Ocurrió un error al enviar el pedido");
         });
     });
@@ -1090,16 +1224,31 @@ if (paymentBox) {
   }
   var coForm = document.getElementById("un-checkout-form");
   if (coForm) {
+    var couponBtn = document.getElementById("un-coupon-apply");
+    if (couponBtn) { couponBtn.addEventListener("click", applyCoupon); }
+    if (couponInput) { couponInput.addEventListener("keydown", function(ev){ if (ev.key === "Enter") { ev.preventDefault(); applyCoupon(); } }); }
+    coForm.addEventListener("change", function(ev){
+      var n = ev.target && ev.target.name;
+      if (n === "fulfillment" || n === "shippingZoneId") { syncFulfillment(); renderCo(); }
+    });
     coForm.addEventListener("input", function(){
       if (!payphoneReturnHandled && selectedMethod() === "payphone" && payphoneEnabled && !payphoneRendered) {
         initPayphone();
       }
     });
   }
+  syncFulfillment();
   render();
+  refreshCart();
   setMethod(selectedMethod());
 })();
 </script>`;
+  }
+
+  /** ¿El checkout público acepta pago contra entrega en esta tienda? */
+  async codAvailable(tenantId: string): Promise<boolean> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } });
+    return checkoutPaymentOptions(tenant?.settings || {}).codOn;
   }
 
   async resolveTenantBySubdomain(subdomain: string): Promise<string | null> {
@@ -1578,7 +1727,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </head>
 <body ${this.attrsToHtml(pageBodyAttrs, {}, isTemplate ? "bg-background text-on-background font-body-md text-body-md antialiased selection:bg-tertiary-fixed-dim selection:text-on-tertiary-fixed-variant" : "")}>
 ${blocksHtml}
-${isUrbanNoir ? this.urbanNoirCartHtml(site.subdomain || site.domain || "", resolvePublicSiteUrl(site)) : ""}
+${isUrbanNoir ? this.urbanNoirCartHtml(site.subdomain || site.domain || "", resolvePublicSiteUrl(site), currencySymbol(storeCurrency(site.tenant?.settings))) : ""}
 ${waButton}
 ${apkButton}
 </body>

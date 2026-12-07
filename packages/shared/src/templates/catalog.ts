@@ -35,6 +35,8 @@ export interface CatalogItem {
   compareAt?: string;
   tag?: string;
   link?: string;
+  /** Sin stock: se muestra como agotado y sin botón de compra. */
+  soldOut?: boolean;
 }
 
 export const CATALOG_DEFAULT_LIMIT = 12;
@@ -89,12 +91,15 @@ export function selectCatalogProducts(products: CatalogProduct[], c: any): Catal
 export function catalogItem(p: CatalogProduct, resolveImage: (url: string) => string = (u) => u): CatalogItem {
   const price = Number(p.price);
   const compare = p.comparePrice != null && p.comparePrice !== "" ? Number(p.comparePrice) : null;
+  const soldOut = p.stock != null && Number(p.stock) <= 0;
   let tag: string | undefined;
-  if (compare != null && compare > price) tag = `-${Math.max(1, Math.round((1 - price / compare) * 100))}%`;
+  if (soldOut) tag = "Agotado";
+  else if (compare != null && compare > price) tag = `-${Math.max(1, Math.round((1 - price / compare) * 100))}%`;
   else if (p.isFeatured) tag = "Nuevo";
   const desc = p.description ? (p.description.length > 60 ? `${p.description.slice(0, 60)}…` : p.description) : undefined;
   const img = firstProductImage(p.images);
-  const label = encodeURIComponent(String(p.name || "Producto").replace(/\s+/g, "+"));
+  // %20 y no "+": placehold.co muestra el "+" tal cual ("Poncho+de+alpaca").
+  const label = encodeURIComponent(String(p.name || "Producto").trim().slice(0, 40));
   return {
     id: p.id,
     title: p.name,
@@ -103,6 +108,7 @@ export function catalogItem(p: CatalogProduct, resolveImage: (url: string) => st
     price: money(price),
     compareAt: compare != null && compare > price ? money(compare) : undefined,
     tag,
+    ...(soldOut ? { soldOut: true } : {}),
   };
 }
 
@@ -110,9 +116,10 @@ export function catalogItem(p: CatalogProduct, resolveImage: (url: string) => st
  * Contenido de la sección con los productos de la tienda ya puestos en `items`.
  * Si la sección es manual (o la tienda no tiene productos y no se exige el catálogo), no cambia.
  */
-export function applyCatalogToContent(type: string, content: any, products: CatalogProduct[], resolveImage?: (url: string) => string): any {
+export function applyCatalogToContent(type: string, content: any, products: CatalogProduct[], resolveImage?: (url: string) => string, currencySymbol?: string): any {
   if (!isCatalogSection(type, content)) return content;
   const selected = selectCatalogProducts(products, content);
   if (selected.length === 0 && content?.source !== "catalog") return content; // sin productos: la lista a mano
-  return { ...content, items: selected.map((p) => catalogItem(p, resolveImage)) };
+  // Los precios salen de la tienda: el símbolo también (si cambió la moneda, no queda el "$" de la plantilla).
+  return { ...content, ...(currencySymbol ? { currency: currencySymbol } : {}), items: selected.map((p) => catalogItem(p, resolveImage)) };
 }

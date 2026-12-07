@@ -3575,6 +3575,15 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
   },
   "urban-noir": {
     "checkout": {
+      "shipping": {
+        "default": {}
+      },
+      "coShipTitle": {
+        "default": "Envío a domicilio"
+      },
+      "coPickupTitle": {
+        "default": "Retiro en tienda"
+      },
       "coTitle": {
         "default": "Checkout"
       },
@@ -3590,8 +3599,11 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "coTotalLabel": {
         "default": "Total a pagar"
       },
+      "coContactTitle": {
+        "default": "Tus datos"
+      },
       "coDeliveryTitle": {
-        "default": "Datos de entrega"
+        "default": "Entrega"
       },
       "coPaymentTitle": {
         "default": "Método de pago"
@@ -3600,7 +3612,7 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
         "default": "Pago contra entrega"
       },
       "coCodDesc": {
-        "default": "Abona en efectivo cuando recibas tu pedido en la dirección indicada."
+        "default": "Pagas en efectivo al recibir o retirar tu pedido."
       },
       "coPaypalDesc": {
         "default": "Pago seguro con tu cuenta de PayPal."
@@ -3817,6 +3829,7 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           },
           "image": {},
           "title": {},
+          "soldOut": {},
           "id": {},
           "price": {},
           "link": {},
