@@ -109,7 +109,8 @@ export type JobStatus = "none" | "pending" | "verified" | "rejected";
 
 export interface JobPortfolioItem {
   title: string;
-  url: string;
+  mediaUrl: string;
+  mediaType: "image" | "video";
   description?: string | null;
 }
 

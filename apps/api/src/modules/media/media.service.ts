@@ -14,6 +14,25 @@ import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client
 import { createR2Client, r2Bucket, r2UrlFor, r2ConfigProblems, describeR2Error } from "../../common/storage/r2";
 import { ALLOWED_UPLOADS_MESSAGE, detectUploadKind, rasterizeSvg } from "./upload-type";
 
+const JOB_PORTFOLIO_MAX_BYTES = 50 * 1024 * 1024;
+
+/** Detecta MP4/WebM por firma, sin confiar en el mimetype que manda el navegador. */
+function detectVideo(buffer: Buffer): { mimeType: string; ext: string } | null {
+  if (buffer.length > 12 && buffer.subarray(4, 8).toString("latin1") === "ftyp") {
+    return { mimeType: "video/mp4", ext: ".mp4" };
+  }
+  if (
+    buffer.length >= 4 &&
+    buffer[0] === 0x1a &&
+    buffer[1] === 0x45 &&
+    buffer[2] === 0xdf &&
+    buffer[3] === 0xa3
+  ) {
+    return { mimeType: "video/webm", ext: ".webm" };
+  }
+  return null;
+}
+
 @Injectable()
 export class MediaService {
   private storagePath: string;
@@ -33,6 +52,11 @@ export class MediaService {
 
     this.s3Client = createR2Client();
     this.isR2Enabled = Boolean(this.s3Client) && Boolean(r2Bucket());
+    // En desarrollo se puede forzar disco local aunque haya credenciales R2 (p. ej. inválidas).
+    if (String(process.env.MEDIA_STORAGE || "").toLowerCase() === "local") {
+      this.s3Client = null;
+      this.isR2Enabled = false;
+    }
 
     const problems = r2ConfigProblems();
     if (problems.length) {
@@ -149,6 +173,98 @@ export class MediaService {
     }
 
     return { ...media[0], url: this.toAbsoluteUrl(media[0].url) };
+  }
+
+  /**
+   * Media pública del portafolio de Klibix Job: solo imágenes o videos (MP4/WebM).
+   * No acepta PDF ni otros archivos, y usa la misma cuota/almacenamiento del negocio.
+   */
+  async uploadJobPortfolio(tenantId: string, file: Express.Multer.File) {
+    if (!file) throw new BadRequestException("No file provided");
+    if (Number(file.size) > JOB_PORTFOLIO_MAX_BYTES) {
+      throw new BadRequestException("El archivo supera el máximo de 50 MB.");
+    }
+    if (this.requireRemote && !this.isR2Enabled) {
+      throw new ServiceUnavailableException(
+        "El almacenamiento remoto (R2) no está configurado; no se permite guardar en disco local en producción.",
+      );
+    }
+
+    const buffer = file.path ? fs.readFileSync(file.path) : file.buffer;
+    const imageKind = await detectUploadKind(buffer);
+    if (imageKind === "pdf") {
+      throw new BadRequestException("El portafolio solo acepta imágenes o videos.");
+    }
+    if (imageKind) {
+      const uploaded = await this.upload(tenantId, file, "job-portfolio");
+      return {
+        id: uploaded.id,
+        url: uploaded.url,
+        mimeType: uploaded.mimeType,
+        type: "image" as const,
+        size: Number(uploaded.size),
+      };
+    }
+
+    const video = detectVideo(buffer);
+    if (!video) {
+      if (file.path) fs.promises.unlink(file.path).catch(() => {});
+      throw new BadRequestException("Formato no permitido. Sube una imagen (JPG, PNG, WebP, GIF, AVIF) o un video MP4/WebM.");
+    }
+
+    const folder = "job-portfolio";
+    const storedName = `${uuid()}${video.ext}`;
+    const objectKey = `${tenantId}/${folder}/${storedName}`;
+    const fileSize = buffer.length;
+    let fileUrl = "";
+
+    if (this.isR2Enabled && this.s3Client) {
+      const bucket = r2Bucket();
+      if (!bucket) throw new BadRequestException("R2_BUCKET_NAME is not configured");
+      try {
+        await this.s3Client.send(
+          new PutObjectCommand({ Bucket: bucket, Key: objectKey, Body: buffer, ContentType: video.mimeType }),
+        );
+      } catch (err: any) {
+        throw new BadRequestException(`Cloudflare R2 Error: No se pudo subir el video. Detalle: ${describeR2Error(err)}`);
+      }
+      fileUrl = r2UrlFor(objectKey);
+    } else {
+      const uploadDir = path.join(this.storagePath, tenantId, folder);
+      if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+      fs.writeFileSync(path.join(uploadDir, storedName), buffer);
+      fileUrl = `/uploads/${tenantId}/${folder}/${storedName}`;
+    }
+
+    const [media] = await this.prisma.$transaction([
+      this.prisma.media.create({
+        data: {
+          tenantId,
+          originalName: file.originalname,
+          storedName,
+          mimeType: video.mimeType,
+          size: BigInt(fileSize),
+          url: fileUrl,
+          folder,
+        },
+      }),
+      this.prisma.tenant.update({
+        where: { id: tenantId },
+        data: { storageUsed: { increment: fileSize } },
+      }),
+    ]);
+
+    if (file.path) {
+      try { fs.unlinkSync(file.path); } catch {}
+    }
+
+    return {
+      id: media.id,
+      url: this.toAbsoluteUrl(media.url),
+      mimeType: media.mimeType,
+      type: "video" as const,
+      size: Number(media.size),
+    };
   }
 
   private sanitizeFolder(folder?: string): string {

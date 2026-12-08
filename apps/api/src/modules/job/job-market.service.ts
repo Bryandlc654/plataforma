@@ -187,7 +187,7 @@ export class JobMarketService {
         credentials: {
           where: { status: "verified" },
           orderBy: { createdAt: "desc" },
-          select: { id: true, type: true, title: true, issuer: true, issuedAt: true, expiresAt: true, credentialUrl: true },
+          select: { id: true, type: true, title: true, issuer: true, issuedAt: true, expiresAt: true },
         },
         _count: { select: { credentials: { where: { status: "verified" } } } },
       },

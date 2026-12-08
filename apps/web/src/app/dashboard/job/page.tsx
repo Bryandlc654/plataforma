@@ -33,6 +33,7 @@ interface ProfileForm {
   companyName: string;
   country: string;
   city: string;
+  avatarUrl: string;
   portfolio: JobPortfolioItem[];
 }
 
@@ -48,6 +49,7 @@ function emptyForm(): ProfileForm {
     companyName: "",
     country: "",
     city: "",
+    avatarUrl: "",
     portfolio: [],
   };
 }
@@ -66,7 +68,10 @@ function formFrom(me: JobMe): ProfileForm {
     companyName: p.companyName || "",
     country: p.country || "",
     city: p.city || "",
-    portfolio: Array.isArray(p.portfolio) ? p.portfolio.map((i) => ({ ...i })) : [],
+    avatarUrl: p.avatarUrl || "",
+    portfolio: Array.isArray(p.portfolio)
+      ? p.portfolio.filter((i) => i.mediaUrl).map((i) => ({ ...i }))
+      : [],
   };
 }
 
@@ -75,6 +80,13 @@ async function uploadFile(file: File, purpose: "identity" | "credential"): Promi
   fd.append("file", file);
   const res: any = await api.post(`/job/files?purpose=${purpose}`, fd);
   return unwrap<{ id: string }>(res).id;
+}
+
+async function uploadPortfolioFile(file: File): Promise<{ url: string; type: "image" | "video" }> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res: any = await api.post("/job/portfolio/media", fd);
+  return unwrap<{ url: string; type: "image" | "video" }>(res);
 }
 
 const errorMessage = (e: any, fallback: string) =>
@@ -128,12 +140,16 @@ export default function JobHomePage() {
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
   const [savingIdentity, setSavingIdentity] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
+  const [avatarChanged, setAvatarChanged] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingPortfolio, setUploadingPortfolio] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
       const data = unwrap<JobMe>(await api.get("/job/me"));
       setMe(data);
       setForm(formFrom(data));
+      setAvatarChanged(false);
       setError(null);
     } catch (e: any) {
       setError(errorMessage(e, "No pudimos cargar tu perfil de Klibix Job."));
@@ -198,15 +214,24 @@ export default function JobHomePage() {
         country: form.country,
         city: form.city,
       };
+      if (avatarChanged) payload.avatarUrl = form.avatarUrl || null;
       if (isFreelancer) {
         payload.headline = form.headline;
         payload.category = form.category || null;
         payload.skills = splitList(form.skills, 15);
         payload.languages = splitList(form.languages, 8);
         payload.hourlyRate = form.hourlyRate === "" ? null : Number(form.hourlyRate);
-        payload.portfolio = form.portfolio
-          .filter((i) => i.title.trim() || i.url.trim())
-          .map((i) => ({ title: i.title, url: i.url, description: i.description || null }));
+        const missing = form.portfolio.find((i) => !i.mediaUrl);
+        if (missing) {
+          flash("error", "Cada proyecto necesita una imagen o un video subido a Klibix.");
+          return;
+        }
+        payload.portfolio = form.portfolio.map((i) => ({
+          title: i.title,
+          mediaUrl: i.mediaUrl,
+          mediaType: i.mediaType,
+          description: i.description || null,
+        }));
       } else {
         payload.companyName = form.companyName;
       }
@@ -214,6 +239,7 @@ export default function JobHomePage() {
       const data = unwrap<JobMe>(res);
       setMe(data);
       setForm(formFrom(data));
+      setAvatarChanged(false);
       flash("success", "Perfil guardado.");
     } catch (err: any) {
       flash("error", errorMessage(err, "No pudimos guardar tu perfil."));
@@ -222,8 +248,44 @@ export default function JobHomePage() {
     }
   };
 
+  const uploadAvatar = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      flash("error", "La foto debe ser una imagen.");
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const media = await uploadPortfolioFile(file);
+      if (media.type !== "image") throw new Error("La foto debe ser una imagen.");
+      setForm((f) => ({ ...f, avatarUrl: media.url }));
+      setAvatarChanged(true);
+      flash("success", "Foto actualizada. Guarda el perfil para aplicarla.");
+    } catch (err: any) {
+      flash("error", errorMessage(err, "No pudimos subir la foto."));
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const uploadPortfolio = async (index: number, file: File) => {
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+      flash("error", "Solo se permiten imágenes o videos.");
+      return;
+    }
+    setUploadingPortfolio(index);
+    try {
+      const media = await uploadPortfolioFile(file);
+      updatePortfolio(index, { mediaUrl: media.url, mediaType: media.type });
+      flash("success", "Archivo subido. Guarda el perfil para publicarlo.");
+    } catch (err: any) {
+      flash("error", errorMessage(err, "No pudimos subir el archivo."));
+    } finally {
+      setUploadingPortfolio(null);
+    }
+  };
+
   const addPortfolio = () =>
-    setForm((f) => ({ ...f, portfolio: [...f.portfolio, { title: "", url: "", description: "" }] }));
+    setForm((f) => ({ ...f, portfolio: [...f.portfolio, { title: "", mediaUrl: "", mediaType: "image", description: "" }] }));
   const updatePortfolio = (index: number, patch: Partial<JobPortfolioItem>) =>
     setForm((f) => ({ ...f, portfolio: f.portfolio.map((item, i) => (i === index ? { ...item, ...patch } : item)) }));
   const removePortfolio = (index: number) =>
@@ -478,9 +540,30 @@ export default function JobHomePage() {
             <div className="space-y-4 lg:col-span-2">
               <section className={`${card} p-5`} id="perfil">
                 <h2 className="text-[15px] font-semibold text-[#303030]">Perfil {isFreelancer ? "profesional" : "de cliente"}</h2>
-                <p className="text-[13px] text-[#616161]">Así te verán las personas en Klibix Job.</p>
+                <p className="text-[13px] text-[#616161]">
+                  Así te verán las personas en Klibix Job.
+                  {isFreelancer && " Tu landing usa la plantilla oficial: solo editas la información, no los estilos."}
+                </p>
 
                 <form onSubmit={saveProfile} className="mt-4 space-y-4">
+                  {isFreelancer && (
+                    <div className="flex items-center gap-3 rounded-lg border border-[#e3e3e3] p-3">
+                      {form.avatarUrl ? (
+                        <img src={form.avatarUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                      ) : (
+                        <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#f4f1ec] text-[12px] font-semibold text-[#616161]">Foto</span>
+                      )}
+                      <div>
+                        <p className="text-[13px] font-medium text-[#303030]">Foto de perfil</p>
+                        <label className="mt-1 inline-flex cursor-pointer text-[13px] font-medium text-[#005bd3] hover:underline">
+                          {uploadingAvatar ? "Subiendo..." : "Cambiar foto"}
+                          <input type="file" accept="image/*" className="hidden" disabled={uploadingAvatar}
+                            onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadAvatar(f); e.target.value = ""; }} />
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className={label} htmlFor="displayName">Nombre</label>
@@ -549,22 +632,42 @@ export default function JobHomePage() {
                   {isFreelancer && (
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className={label}>Portafolio</span>
-                        <button type="button" onClick={addPortfolio} className="text-[13px] font-medium text-[#005bd3] hover:underline">+ Agregar trabajo</button>
+                        <span className={label}>Proyectos</span>
+                        <button type="button" onClick={addPortfolio} className="text-[13px] font-medium text-[#005bd3] hover:underline">+ Agregar proyecto</button>
                       </div>
+                      <p className="text-[12px] text-[#8a8a8a]">
+                        Sube solo imágenes o videos de tus proyectos. No se permiten enlaces externos ni datos de contacto; los clientes te escriben por Klibix Job.
+                      </p>
                       {form.portfolio.length === 0 ? (
-                        <p className="mt-1 text-[12px] text-[#8a8a8a]">Agrega enlaces a trabajos que hayas hecho.</p>
+                        <p className="mt-2 rounded-lg bg-[#faf8f4] p-3 text-[12px] text-[#616161]">Todavía no agregaste proyectos.</p>
                       ) : (
-                        <div className="space-y-3">
+                        <div className="mt-2 space-y-3">
                           {form.portfolio.map((item, i) => (
                             <div key={i} className="rounded-lg border border-[#e3e3e3] p-3">
-                              <div className="grid gap-2 sm:grid-cols-2">
-                                <input className="input-field" value={item.title} onChange={(e) => updatePortfolio(i, { title: e.target.value })} placeholder="Título" maxLength={80} />
-                                <input className="input-field" value={item.url} onChange={(e) => updatePortfolio(i, { url: e.target.value })} placeholder="https://..." maxLength={500} />
-                              </div>
-                              <div className="mt-2 flex gap-2">
-                                <input className="input-field" value={item.description || ""} onChange={(e) => updatePortfolio(i, { description: e.target.value })} placeholder="Descripción breve (opcional)" maxLength={200} />
-                                <button type="button" onClick={() => removePortfolio(i)} className="rounded-lg px-3 text-[13px] text-[#c70a24] hover:bg-[#fff1f0]">Quitar</button>
+                              <div className="flex flex-col gap-3 sm:flex-row">
+                                <div className="h-24 w-full shrink-0 overflow-hidden rounded-md bg-[#f4f1ec] sm:w-36">
+                                  {item.mediaUrl ? (
+                                    item.mediaType === "video" ? (
+                                      <video src={item.mediaUrl} className="h-full w-full object-cover" muted playsInline />
+                                    ) : (
+                                      <img src={item.mediaUrl} alt="" className="h-full w-full object-cover" />
+                                    )
+                                  ) : (
+                                    <span className="flex h-full w-full items-center justify-center text-[11px] text-[#8a8a8a]">Sin archivo</span>
+                                  )}
+                                </div>
+                                <div className="flex-1 space-y-2">
+                                  <input className="input-field" value={item.title} onChange={(e) => updatePortfolio(i, { title: e.target.value })} placeholder="Título del proyecto" maxLength={80} />
+                                  <input className="input-field" value={item.description || ""} onChange={(e) => updatePortfolio(i, { description: e.target.value })} placeholder="Descripción breve (opcional)" maxLength={200} />
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label className="cursor-pointer rounded-lg border border-[#d0d0d0] px-3 py-1.5 text-[12px] font-medium text-[#303030] hover:bg-[#f7f7f7]">
+                                      {uploadingPortfolio === i ? "Subiendo..." : item.mediaUrl ? "Cambiar imagen o video" : "Subir imagen o video"}
+                                      <input type="file" accept="image/*,video/mp4,video/webm" className="hidden" disabled={uploadingPortfolio === i}
+                                        onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPortfolio(i, f); e.target.value = ""; }} />
+                                    </label>
+                                    <button type="button" onClick={() => removePortfolio(i)} className="rounded-lg px-3 py-1.5 text-[12px] text-[#c70a24] hover:bg-[#fff1f0]">Quitar</button>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           ))}

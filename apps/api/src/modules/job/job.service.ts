@@ -3,8 +3,9 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { EmailService } from "../email/email.service";
 import { decryptSecret, encryptSecret } from "../../common/payments/secrets-cipher";
 import { CREDENTIAL_TYPES, DOCUMENT_TYPES, isJobCategory, JOB_CATEGORIES, JobRole } from "./job-categories";
-import { last4, normalizeJobProfile, profileCompleteness, safeUrl } from "./job-profile";
+import { assertJobPublicText, last4, normalizeJobProfile, profileCompleteness, safeUrl } from "./job-profile";
 import { JobFilesService } from "./job-files.service";
+import { MediaService } from "../media/media.service";
 
 const MAX_CREDENTIALS = 20;
 
@@ -42,6 +43,7 @@ export class JobService {
     private prisma: PrismaService,
     private files: JobFilesService,
     private email: EmailService,
+    private media: MediaService,
   ) {}
 
   categories() {
@@ -132,9 +134,46 @@ export class JobService {
 
   async updateProfile(user: JobUser, body: any) {
     const profile = await this.profileOf(user.id);
+    if (!user.tenantId) throw new ForbiddenException("No tienes una cuenta de Klibix Job activa.");
+    const tenantId = user.tenantId;
     const data = normalizeJobProfile(body, profile.role as JobRole);
+    if (typeof data.avatarUrl === "string" && data.avatarUrl) {
+      await this.assertPlatformMedia(tenantId, data.avatarUrl, "image");
+    }
+    if (Array.isArray(data.portfolio)) {
+      for (const item of data.portfolio) {
+        if (item?.mediaUrl && item?.mediaType) {
+          await this.assertPlatformMedia(tenantId, String(item.mediaUrl), item.mediaType);
+        }
+      }
+    }
     await this.prisma.jobProfile.update({ where: { id: profile.id }, data });
     return this.me(user);
+  }
+
+  /** El portafolio solo acepta imágenes o videos subidos a la plataforma (nada externo). */
+  private async assertPlatformMedia(tenantId: string, url: string, kind: "image" | "video") {
+    const relative = url.replace(/^https?:\/\/[^/]+/i, "");
+    const media = await this.prisma.media.findFirst({
+      where: { tenantId, OR: [{ url }, { url: relative }] },
+      select: { mimeType: true },
+    });
+    if (!media) {
+      throw new BadRequestException("Sube la imagen o el video desde tu panel. No se permiten enlaces externos.");
+    }
+    if (kind === "image" && !media.mimeType.startsWith("image/")) {
+      throw new BadRequestException("Ese archivo no es una imagen.");
+    }
+    if (kind === "video" && !media.mimeType.startsWith("video/")) {
+      throw new BadRequestException("Ese archivo no es un video.");
+    }
+  }
+
+  async uploadPortfolioMedia(user: JobUser, file: Express.Multer.File) {
+    const profile = await this.profileOf(user.id);
+    if (profile.role !== "freelancer") throw new ForbiddenException("El portafolio es solo para freelancers.");
+    if (!user.tenantId) throw new ForbiddenException("No tienes una cuenta de Klibix Job activa.");
+    return this.media.uploadJobPortfolio(user.tenantId, file);
   }
 
   // ─── Certificaciones ───────────────────────────────────────────────────────
@@ -151,6 +190,8 @@ export class JobService {
     const issuer = str(body?.issuer, 150);
     if (!title) throw new BadRequestException("Escribe el nombre de la certificación");
     if (!issuer) throw new BadRequestException("Escribe quién la emitió");
+    assertJobPublicText(title, "Certificación");
+    assertJobPublicText(issuer, "Emisor de la certificación");
     const issuedAt = dateOrNull(body?.issuedAt, "emisión");
     const expiresAt = dateOrNull(body?.expiresAt, "vencimiento");
     if (issuedAt && issuedAt.getTime() > Date.now()) throw new BadRequestException("La fecha de emisión no puede ser futura");

@@ -50,6 +50,15 @@ export class JobController {
     return this.files.save(user.id, String(purpose || ""), file);
   }
 
+  @Post("portfolio/media")
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 50 * 1024 * 1024, files: 1 } }))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "Sube una imagen o video para el portafolio (público)" })
+  uploadPortfolio(@CurrentUser() user: JobUser, @UploadedFile() file: Express.Multer.File) {
+    return this.job.uploadPortfolioMedia(user, file);
+  }
+
   @Get("files/:id")
   async download(@CurrentUser() user: JobUser, @Param("id") id: string, @Res() res: Response) {
     const file = await this.files.read(id, { id: user.id, isAdmin: isJobAdmin(user) });

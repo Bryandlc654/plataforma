@@ -171,17 +171,24 @@ export default function JobPublicProfilePage() {
               <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-slate-700">{profile.bio || "Este freelancer todavía no escribió su descripción."}</p>
             </section>
 
-            {profile.portfolio.length > 0 && (
+            {profile.portfolio.filter((item) => item.mediaUrl).length > 0 && (
               <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h2 className="font-display text-xl font-bold text-[#201b51]">Portafolio</h2>
-                <ul className="mt-3 space-y-3">
-                  {profile.portfolio.map((item, i) => (
-                    <li key={`${item.title}-${i}`} className="rounded-xl border border-slate-100 p-3">
-                      <a href={item.url} target="_blank" rel="noreferrer" className="font-semibold text-[#201b51] hover:underline">{item.title}</a>
-                      {item.description && <p className="mt-0.5 text-[13px] text-slate-600">{item.description}</p>}
-                    </li>
+                <h2 className="font-display text-xl font-bold text-[#201b51]">Proyectos</h2>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  {profile.portfolio.filter((item) => item.mediaUrl).map((item, i) => (
+                    <figure key={`${item.title}-${i}`} className="overflow-hidden rounded-xl border border-slate-100">
+                      {item.mediaType === "video" ? (
+                        <video src={item.mediaUrl} controls playsInline preload="metadata" className="aspect-video w-full bg-black object-cover" />
+                      ) : (
+                        <img src={item.mediaUrl} alt={item.title} loading="lazy" className="aspect-video w-full object-cover" />
+                      )}
+                      <figcaption className="p-3">
+                        <p className="font-semibold text-[#201b51]">{item.title}</p>
+                        {item.description && <p className="mt-0.5 text-[13px] text-slate-600">{item.description}</p>}
+                      </figcaption>
+                    </figure>
                   ))}
-                </ul>
+                </div>
               </section>
             )}
 
@@ -194,7 +201,6 @@ export default function JobPublicProfilePage() {
                       <div>
                         <p className="font-semibold text-slate-800">{c.title}</p>
                         <p className="text-[13px] text-slate-600">{c.issuer} · {CREDENTIAL_TYPES[c.type] || c.type}</p>
-                        {c.credentialUrl && <a href={c.credentialUrl} target="_blank" rel="noreferrer" className="text-[13px] text-[#005bd3] hover:underline">Ver verificación</a>}
                       </div>
                       <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Verificada</span>
                     </li>

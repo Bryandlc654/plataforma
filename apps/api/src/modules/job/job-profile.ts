@@ -9,6 +9,37 @@ function text(value: unknown, max: number): string | null {
   return s ? s.slice(0, max) : null;
 }
 
+/** La landing del freelancer no permite enlaces ni datos de contacto: todo pasa por Klibix. */
+const CONTACT_PATTERNS: Array<{ re: RegExp; label: string }> = [
+  { re: /(?:https?:\/\/|www\.)\S+/i, label: "enlaces" },
+  { re: /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i, label: "correos" },
+  { re: /\b\d{9,15}\b/, label: "teléfonos" },
+  { re: /\+\d{1,3}[\s.-]?(?:\(\d{1,4}\)[\s.-]?)?(?:\d{2,4}[\s.-]){1,3}\d{2,4}/, label: "teléfonos" },
+  { re: /\b\d{3,4}[\s.-]\d{3,4}[\s.-]\d{2,4}\b/, label: "teléfonos" },
+  { re: /(?:^|\s)@[a-z0-9_.]{3,}/i, label: "usuarios o redes sociales" },
+  { re: /\b(?:whats?app|telegram|signal|wa\.me|t\.me)\b/i, label: "datos de contacto" },
+];
+
+export function assertJobPublicText(value: unknown, field: string): void {
+  const s = typeof value === "string" ? value : "";
+  if (!s) return;
+  for (const pattern of CONTACT_PATTERNS) {
+    if (pattern.re.test(s)) {
+      throw new BadRequestException(
+        `${field}: no incluyas ${pattern.label} ni datos de contacto. Las personas te contactan por Klibix Job.`,
+      );
+    }
+  }
+}
+
+/** URL http(s) o ruta interna de archivos subidos a la plataforma. */
+function mediaUrl(value: unknown, max = 500): string | null {
+  const s = text(value, max);
+  if (!s) return null;
+  if (/^\/uploads\/[a-z0-9/_\-.]+$/i.test(s)) return s;
+  return safeUrl(s, max);
+}
+
 function longText(value: unknown, max: number): string | null {
   if (value === undefined || value === null) return null;
   const s = String(value).replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -54,21 +85,46 @@ export function normalizeJobProfile(body: any, role: JobRole): Record<string, an
   if (has("displayName")) {
     const name = text(body.displayName, 80);
     if (!name) throw new BadRequestException("Escribe tu nombre");
+    assertJobPublicText(name, "Nombre");
     data.displayName = name;
   }
-  if (has("bio")) data.bio = longText(body.bio, 3000);
-  if (has("country")) data.country = text(body.country, 60);
-  if (has("city")) data.city = text(body.city, 80);
-  if (has("avatarUrl")) data.avatarUrl = body.avatarUrl ? safeUrl(body.avatarUrl, 190) : null;
+  if (has("bio")) {
+    const bio = longText(body.bio, 3000);
+    assertJobPublicText(bio, "Sobre ti");
+    data.bio = bio;
+  }
+  if (has("country")) {
+    const country = text(body.country, 60);
+    assertJobPublicText(country, "País");
+    data.country = country;
+  }
+  if (has("city")) {
+    const city = text(body.city, 80);
+    assertJobPublicText(city, "Ciudad");
+    data.city = city;
+  }
+  if (has("avatarUrl")) data.avatarUrl = body.avatarUrl ? mediaUrl(body.avatarUrl, 190) : null;
 
   if (role === "freelancer") {
-    if (has("headline")) data.headline = text(body.headline, 120);
+    if (has("headline")) {
+      const headline = text(body.headline, 120);
+      assertJobPublicText(headline, "Titular profesional");
+      data.headline = headline;
+    }
     if (has("category")) {
       if (body.category && !isJobCategory(body.category)) throw new BadRequestException("Elige una categoría de la lista");
       data.category = body.category || null;
     }
-    if (has("skills")) data.skills = list(body.skills, LIMITS.skills, 40);
-    if (has("languages")) data.languages = list(body.languages, LIMITS.languages, 30);
+    if (has("skills")) {
+      const skills = list(body.skills, LIMITS.skills, 40);
+      skills.forEach((s) => assertJobPublicText(s, "Habilidad"));
+      data.skills = skills;
+    }
+    if (has("languages")) {
+      const languages = list(body.languages, LIMITS.languages, 30);
+      languages.forEach((s) => assertJobPublicText(s, "Idioma"));
+      data.languages = languages;
+    }
     if (has("hourlyRate")) {
       const raw = body.hourlyRate;
       if (raw === "" || raw === null || raw === undefined) data.hourlyRate = null;
@@ -80,14 +136,21 @@ export function normalizeJobProfile(body: any, role: JobRole): Record<string, an
     }
     if (has("portfolio")) {
       const items = Array.isArray(body.portfolio) ? body.portfolio : [];
-      const out: Array<{ title: string; url: string; description: string | null }> = [];
+      const out: Array<{ title: string; mediaUrl: string; mediaType: "image" | "video"; description: string | null }> = [];
       for (const item of items.slice(0, LIMITS.portfolio)) {
         const title = text(item?.title, 80);
-        const url = safeUrl(item?.url);
-        if (!title && !item?.url) continue;
-        if (!title) throw new BadRequestException("Cada trabajo del portafolio necesita un título");
-        if (!url) throw new BadRequestException(`El enlace de "${title}" no es válido`);
-        out.push({ title, url, description: text(item?.description, 200) });
+        const url = mediaUrl(item?.mediaUrl);
+        const type = item?.mediaType === "video" ? "video" : item?.mediaType === "image" ? "image" : null;
+        const description = text(item?.description, 200);
+        if (!title && !url) continue;
+        if (item?.url) {
+          throw new BadRequestException("El portafolio usa imágenes o videos subidos a Klibix; no se permiten enlaces externos.");
+        }
+        if (!title) throw new BadRequestException("Cada proyecto del portafolio necesita un título");
+        if (!url || !type) throw new BadRequestException(`Sube una imagen o un video para "${title}"`);
+        assertJobPublicText(title, "Título del proyecto");
+        assertJobPublicText(description, "Descripción del proyecto");
+        out.push({ title, mediaUrl: url, mediaType: type, description });
       }
       data.portfolio = out;
     }

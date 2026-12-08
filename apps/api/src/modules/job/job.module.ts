@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { PlatformModule } from "../platform/platform.module";
+import { MediaModule } from "../media/media.module";
 import { JobAdminController, JobController } from "./job.controller";
 import { JobMarketController } from "./job-market.controller";
 import { JobChatController } from "./job-chat.controller";
@@ -18,7 +19,7 @@ import { JobDisputesService } from "./job-disputes.service";
 import { JobFilesService } from "./job-files.service";
 
 @Module({
-  imports: [PlatformModule],
+  imports: [PlatformModule, MediaModule],
   controllers: [
     JobAdminController,
     JobController,

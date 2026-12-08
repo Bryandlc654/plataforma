@@ -81,6 +81,22 @@ async function upload(token, tenantId, purpose, name = "qa.png") {
   return item.id;
 }
 
+async function uploadPortfolio(token, tenantId, name = "portfolio.png") {
+  const form = new FormData();
+  form.append("file", new Blob([PNG], { type: "image/png" }), name);
+  const headers = { Authorization: `Bearer ${token}` };
+  if (tenantId) headers["X-Tenant-Id"] = tenantId;
+  const res = await fetch(`${BASE}/job/portfolio/media`, { method: "POST", headers, body: form });
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {}
+  const item = unwrap(data);
+  must(res.ok && item?.url && item?.type, `no se pudo subir media del portafolio: HTTP ${res.status} ${text.slice(0, 200)}`);
+  return item;
+}
+
 async function registerJob(email) {
   const start = await req("POST", "/auth/start", { body: { email, product: "job" } });
   must(start.status === 200, `auth/start ${email}: HTTP ${start.status} ${start.text.slice(0, 200)}`);
@@ -244,6 +260,7 @@ async function main() {
   });
   check("Guardar perfil de cliente", clientProfile.status === 200);
 
+  const portfolioMedia = await uploadPortfolio(freelancer.token, freelancer.tenantId);
   const freelancerProfile = await req("PUT", "/job/profile", {
     token: freelancer.token,
     tenantId: freelancer.tenantId,
@@ -257,10 +274,31 @@ async function main() {
       hourlyRate: 20,
       country: "Ecuador",
       city: "Quito",
-      portfolio: [{ title: "Proyecto QA", url: "https://example.com/qa", description: "Demo E2E" }],
+      portfolio: [
+        {
+          title: "Proyecto QA",
+          mediaUrl: portfolioMedia.url,
+          mediaType: portfolioMedia.type,
+          description: "Demo E2E",
+        },
+      ],
     },
   });
   check("Guardar perfil de freelancer", freelancerProfile.status === 200);
+
+  const externalLink = await req("PUT", "/job/profile", {
+    token: freelancer.token,
+    tenantId: freelancer.tenantId,
+    body: { portfolio: [{ title: "Enlace externo", url: "https://example.com/qa" }] },
+  });
+  check("El portafolio rechaza enlaces externos", externalLink.status === 400, `HTTP ${externalLink.status}`);
+
+  const contactData = await req("PUT", "/job/profile", {
+    token: freelancer.token,
+    tenantId: freelancer.tenantId,
+    body: { bio: "Escríbeme a freelancer@example.com o al 099 123 4567" },
+  });
+  check("El perfil rechaza datos de contacto", contactData.status === 400, `HTTP ${contactData.status}`);
 
   // Identidad
   for (const person of [
