@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveApiBaseUrl } from "@/lib/api-config";
+import { errorPageResponse } from "@/lib/error-html";
 
 export async function GET(
   request: Request,
@@ -8,7 +9,7 @@ export async function GET(
   const { subdomain } = await params;
 
   if (!subdomain || subdomain === "favicon.ico" || subdomain === "_next") {
-    return new NextResponse("Not Found", { status: 404 });
+    return errorPageResponse("not-found", { homeLink: true });
   }
 
   try {
@@ -25,7 +26,9 @@ export async function GET(
     // A non-OK HTML response is the site's own status page (404 / maintenance).
     // Anything else (JSON) is "site not found".
     if (!res.ok && !looksHtml) {
-      return new NextResponse("Site Not Found", { status: 404 });
+      // Un 5xx del API es una falla temporal: 503 para que los buscadores no lo den por borrado.
+      if (res.status >= 500) return errorPageResponse("unavailable", { homeLink: true });
+      return errorPageResponse("site-not-found", { homeLink: true });
     }
 
     // Return the exact raw HTML from the API
@@ -39,7 +42,8 @@ export async function GET(
         "Access-Control-Allow-Headers": "Content-Type",
       },
     });
-  } catch (error) {
-    return new NextResponse("Internal Server Error", { status: 500 });
+  } catch {
+    // El API no respondió: no es que el sitio no exista.
+    return errorPageResponse("unavailable", { homeLink: true });
   }
 }

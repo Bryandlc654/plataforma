@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorPageResponse } from "@/lib/error-html";
 import type { NextRequest } from "next/server";
 import { resolveApiBaseUrl } from "@/lib/api-config";
 
@@ -79,7 +80,8 @@ export async function middleware(request: NextRequest) {
     } catch {}
 
     // No site is mapped to this custom domain: never show the platform app here
-    return new NextResponse("Site not found", { status: 404 });
+    // (por eso la página de error no enlaza a Klibix).
+    return errorPageResponse("site-not-found");
   }
 
   // Regular auth middleware for platform routes

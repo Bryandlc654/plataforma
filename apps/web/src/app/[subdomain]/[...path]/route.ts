@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveApiBaseUrl } from "@/lib/api-config";
+import { errorPageResponse } from "@/lib/error-html";
 
 export async function GET(
   request: Request,
@@ -8,7 +9,7 @@ export async function GET(
   const { subdomain, path } = await params;
 
   if (!subdomain || subdomain === "favicon.ico" || subdomain === "_next") {
-    return new NextResponse("Not Found", { status: 404 });
+    return errorPageResponse("not-found", { homeLink: true });
   }
 
   const apiBase = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
@@ -30,7 +31,7 @@ export async function GET(
         },
       });
     } catch {
-      return new NextResponse("Internal Server Error", { status: 500 });
+      return new NextResponse("Service Unavailable", { status: 503, headers: { "Retry-After": "60" } });
     }
   }
 
@@ -45,7 +46,9 @@ export async function GET(
     const looksHtml = /^\s*(<!doctype|<html)/i.test(html);
     // A non-OK HTML response is the site's own status page (404 / maintenance).
     if (!res.ok && !looksHtml) {
-      return new NextResponse("Page Not Found", { status: 404 });
+      // Un 5xx del API es una falla temporal: 503 para que los buscadores no lo den por borrado.
+      if (res.status >= 500) return errorPageResponse("unavailable", { homeLink: true });
+      return errorPageResponse("not-found", { homeLink: true });
     }
     return new NextResponse(html, {
       status: res.status,
@@ -58,6 +61,7 @@ export async function GET(
       },
     });
   } catch {
-    return new NextResponse("Internal Server Error", { status: 500 });
+    // El API no respondió: no es que la página no exista.
+    return errorPageResponse("unavailable", { homeLink: true });
   }
 }
