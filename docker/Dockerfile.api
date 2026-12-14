@@ -55,4 +55,14 @@ ENV NODE_ENV=production
 ENV PORT=8080
 EXPOSE 8080
 
+# Sin root: si alguien llega a ejecutar código en el proceso, no puede modificar la imagen.
+# El código queda de root (solo lectura para el API); solo son escribibles las carpetas que
+# el API usa en tiempo de ejecución:
+#   uploads/ (y uploads/_temp, que media.controller crea al arrancar), logs/ (winston),
+#   private-uploads/ (documentos de Job en local) y /cloudsql (socket del Cloud SQL Proxy
+#   en el paso de migraciones de cloudbuild.yaml, que usa esta misma imagen).
+RUN mkdir -p uploads/_temp logs private-uploads /cloudsql \
+  && chown -R node:node uploads logs private-uploads /cloudsql
+USER node
+
 CMD ["node", "apps/api/dist/main"]
