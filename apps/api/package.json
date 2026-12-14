@@ -10,6 +10,7 @@
     "start:prod": "node dist/main",
     "postinstall": "prisma generate --schema=../../packages/database/prisma/schema.prisma",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest"
   },
   "dependencies": {
