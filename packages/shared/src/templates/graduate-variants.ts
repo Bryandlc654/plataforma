@@ -415,7 +415,7 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
   <div class="graduate-pill w-full bg-white">
     <div class="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center gap-6">
       <a href="${C.brandUrl}" class="flex items-center gap-2 shrink-0">
-        ${C.logoImage ? `<img src="${C.logoImage}" alt="${C.brand}" class="h-9 w-auto object-contain"/>` : `<div class="w-9 h-9 bg-[#fa7202] rounded-lg flex items-center justify-center text-white font-bold">${C.brandInitial}</div>
+        ${C.logoImage ? `<img src="${C.logoImage}" alt="${C.brand}" class="h-14 w-auto object-contain"/>` : `<div class="w-9 h-9 bg-[#fa7202] rounded-lg flex items-center justify-center text-white font-bold">${C.brandInitial}</div>
         <span class="text-xl font-bold text-black tracking-tight">${C.brand}</span>`}
       </a>
       <div class="flex items-center gap-6 xl:gap-11">
@@ -537,7 +537,7 @@ return `${head}
 <section id="inicio" class="graduate-poppins relative z-10 bg-[#f6f6ff]">
   <div class="relative overflow-hidden">
     <div class="absolute bottom-16 lg:bottom-5 left-0 w-full pointer-events-none select-none" aria-hidden="true">
-      <div class="graduate-marquee flex w-max whitespace-nowrap font-bold leading-tight text-6xl lg:text-[84px] text-[#2d2e81]/40">${track}</div>
+      <div class="graduate-marquee flex w-max whitespace-nowrap font-bold leading-tight text-6xl lg:text-[84px] text-[#2d2e81] opacity-40">${track}</div>
     </div>
     <div class="relative max-w-7xl mx-auto px-6 pt-40 lg:pt-[124px] grid lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_522px] gap-12 lg:gap-6">
       <div class="lg:pt-[106px] lg:pb-40">
@@ -562,8 +562,9 @@ return `${head}
       </div>
       <div class="relative w-full max-w-[522px] mx-auto h-[510px] sm:h-[700px] lg:h-[642px] lg:mt-[46px] lg:self-end">
         <div class="absolute left-0 sm:-left-4 lg:-left-[100px] xl:-left-[120px] top-0 lg:top-[102px] w-[270px] xl:w-[340px] h-[104px] xl:h-[142px] rounded-2xl border border-[#fa7202] ${C.heroCutoutImage ? "bg-white/40" : "bg-white/80 z-10"}"></div>
-        <div class="absolute inset-x-0 bottom-0 lg:bottom-11 mx-auto w-full max-w-[400px] sm:max-w-[522px] aspect-square rounded-full overflow-hidden bg-[#2d2e81]/40">
-          ${C.heroCutoutImage ? "" : `<img src="${C.heroImage}" alt="${C.titleLine1} ${C.titleHighlight} ${C.titleLine2}" class="w-full h-full object-cover"/>`}
+        <div class="absolute inset-x-0 bottom-0 lg:bottom-11 mx-auto w-full max-w-[400px] sm:max-w-[522px] aspect-square rounded-full overflow-hidden">
+          <div class="absolute inset-0 bg-[#2d2e81] opacity-40"></div>
+          ${C.heroCutoutImage ? "" : `<img src="${C.heroImage}" alt="${C.titleLine1} ${C.titleHighlight} ${C.titleLine2}" class="relative w-full h-full object-cover"/>`}
         </div>
         <div class="absolute left-0 sm:-left-4 lg:-left-[100px] xl:-left-[120px] top-0 lg:top-[102px] h-[104px] xl:h-[142px] ${C.heroCutoutImage ? "" : "z-10"} flex items-center gap-4 xl:gap-7 pl-5 xl:pl-7">
           <div class="w-16 h-16 xl:w-[102px] xl:h-[102px] shrink-0 rounded-full bg-[#fa7202] text-white flex items-center justify-center text-2xl xl:text-4xl"><i class="${C.badgeIcon}"></i></div>
