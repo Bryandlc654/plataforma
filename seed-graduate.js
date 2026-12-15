@@ -30,6 +30,7 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "#inicio",
+          headerStyle: "barra",
           topbarPhone: "+593 96 731 8085",
           topbarEmail: "info@graduate.ec",
           topbarSocials: [
@@ -49,7 +50,7 @@ const tpl = {
 
         { type: "hero", content: {
           variant: "graduate",
-          heroStyle: "light",
+          heroStyle: "certificaciones",
           // Foto normal dentro del círculo. Con un PNG sin fondo en heroCutoutImage, la persona sobresale del círculo.
           heroImage: IMG.cardAgency,
           heroCutoutImage: IMG.heroCutout,
@@ -296,6 +297,7 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "/",
+          headerStyle: "barra",
           topbarPhone: "+593 96 731 8085",
           topbarEmail: "info@graduate.ec",
           topbarSocials: [
@@ -479,6 +481,7 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "/",
+          headerStyle: "barra",
           topbarPhone: "+593 96 731 8085",
           topbarEmail: "info@graduate.ec",
           topbarSocials: [

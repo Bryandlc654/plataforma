@@ -2572,6 +2572,9 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           }
         }
       },
+      "headerStyle": {
+        "default": ""
+      },
       "topbarPhone": {
         "default": "+593 99 123 4567"
       },
@@ -2630,9 +2633,6 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "heroStyle": {
         "default": "carousel"
       },
-      "marqueeText": {
-        "default": "Marketing, Ads, Diseño, Tecnología, Contenido"
-      },
       "tag": {
         "default": "Agencia & Academia Digital"
       },
@@ -2644,6 +2644,36 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       },
       "titleLine2": {
         "default": "de tu negocio."
+      },
+      "subtitle": {
+        "default": "Construimos ecosistemas digitales que venden. Si no estás aprovechando la publicidad digital y las redes sociales, tu competencia sí lo está haciendo."
+      },
+      "primaryButtonUrl": {
+        "default": "#servicios"
+      },
+      "primaryButtonText": {
+        "default": "Escalar mi negocio"
+      },
+      "secondaryButtonUrl": {
+        "default": "#contacto"
+      },
+      "secondaryButtonText": {
+        "default": "Asesoría Gratuita"
+      },
+      "heroImage": {
+        "default": "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=900&auto=format&fit=crop"
+      },
+      "badgeIcon": {
+        "default": "fa-solid fa-graduation-cap"
+      },
+      "badgeValue": {
+        "default": "+500 Alumnos"
+      },
+      "badgeLabel": {
+        "default": "Comunidad"
+      },
+      "marqueeText": {
+        "default": "Marketing, Ads, Diseño, Tecnología, Contenido"
       },
       "studentAvatars": {
         "list": true,
@@ -2680,32 +2710,8 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "studentsLabel": {
         "default": "Estudiantes"
       },
-      "primaryButtonUrl": {
-        "default": "#servicios"
-      },
-      "primaryButtonText": {
-        "default": "Escalar mi negocio"
-      },
-      "secondaryButtonUrl": {
-        "default": "#contacto"
-      },
-      "secondaryButtonText": {
-        "default": "Asesoría Gratuita"
-      },
       "heroCutoutImage": {
         "default": ""
-      },
-      "heroImage": {
-        "default": "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=900&auto=format&fit=crop"
-      },
-      "badgeIcon": {
-        "default": "fa-solid fa-graduation-cap"
-      },
-      "badgeValue": {
-        "default": "+500 Alumnos"
-      },
-      "badgeLabel": {
-        "default": "Comunidad"
       },
       "countryImage": {
         "default": "https://flagcdn.com/w320/ec.png"
@@ -2721,9 +2727,6 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       },
       "backgroundImage": {
         "default": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?q=80&w=2070&auto=format&fit=crop"
-      },
-      "subtitle": {
-        "default": "Construimos ecosistemas digitales que venden. Si no estás aprovechando la publicidad digital y las redes sociales, tu competencia sí lo está haciendo."
       },
       "cards": {
         "list": true,

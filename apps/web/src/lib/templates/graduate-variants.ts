@@ -49,6 +49,8 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
       { icon: "fa-brands fa-whatsapp", url: "#" },
       { icon: "fa-brands fa-tiktok", url: "#" },
     ],
+    // "barra" = cabecera con barra de contacto y botón naranja; vacío = cabecera original.
+    headerStyle: c.headerStyle || "",
     links: c.links || [],
     ctaText: c.ctaText || "Hablemos",
     ctaUrl: c.ctaUrl || "#contacto",
@@ -398,7 +400,8 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
         { label: "Servicios", url: "#servicios" },
         { label: "Academia", url: "#academia" },
       ];
-return `${head}
+      if (C.headerStyle === "barra") {
+        return `${head}
 <header class="graduate-poppins absolute top-0 left-0 w-full z-50">
   ${C.topbarEnabled ? `
   <div class="w-full bg-[#2d2e81] text-white">
@@ -432,10 +435,104 @@ return `${head}
     </nav>
   </div>
 </header>`;
+      }
+return `${head}
+<header class="absolute top-0 left-0 w-full z-50">
+  ${C.topbarEnabled ? `
+  <div class="w-full bg-[#2d2e81] text-white/90">
+    <div class="max-w-7xl mx-auto px-6 py-2 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-[13px] font-semibold">
+        ${C.topbarPhone ? `<a href="tel:${C.topbarPhone.replace(/\s/g, "")}" class="flex items-center gap-2 hover:text-[#7dd958] transition-colors"><i class="fa-solid fa-phone-volume text-[#7dd958]"></i>${C.topbarPhone}</a>` : ""}
+        ${C.topbarEmail ? `<a href="mailto:${C.topbarEmail}" class="flex items-center gap-2 hover:text-[#7dd958] transition-colors"><i class="fa-solid fa-envelope text-[#fa7202]"></i>${C.topbarEmail}</a>` : ""}
+      </div>
+      <div class="flex items-center gap-2">
+        ${C.topbarSocials.map((s: any) => `<a href="${s.url || "#"}" class="w-7 h-7 rounded-md bg-white/10 hover:bg-[#fa7202] flex items-center justify-center text-xs hover:text-white transition-colors" aria-label="${s.icon || "social"}"><i class="${s.icon || "fa-brands fa-facebook-f"}"></i></a>`).join("")}
+      </div>
+    </div>
+  </div>` : ""}
+  <div class="graduate-pill w-full bg-white/85 backdrop-blur-xl border-b border-gray-200/70 shadow-sm">
+    <div class="max-w-7xl mx-auto px-6 py-3 flex justify-between items-center">
+      <a href="${C.brandUrl}" class="flex items-center gap-2 group">
+        ${C.logoImage ? `<img src="${C.logoImage}" alt="${C.brand}" class="h-11 md:h-14 w-auto object-contain group-hover:scale-105 transition-transform"/>` : `<div class="w-8 h-8 bg-gradient-to-br from-[#fa7202] to-pink-500 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-lg group-hover:scale-105 transition-transform">${C.brandInitial}</div>
+        <span class="text-xl font-black text-gray-900 tracking-tight">${C.brand}</span>`}
+      </a>
+      <nav class="hidden md:flex space-x-1 font-medium text-gray-600 text-sm">
+        ${navLinks.map((l: any) => `<a href="${l.url}" class="px-4 py-2 rounded-full hover:text-[#fa7202] hover:bg-[#fa7202]/5 transition-colors">${l.label}</a>`).join("")}
+      </nav>
+      <div class="hidden sm:block">
+        <a href="${C.ctaUrl}" class="bg-[#2d2e81] text-white font-bold text-sm py-2.5 px-6 rounded-full hover:bg-[#23246b] transition-colors shadow-lg shadow-[#2d2e81]/20">${C.ctaText}</a>
+      </div>
+      <button class="md:hidden text-gray-900 text-xl" aria-label="Menú" type="button" onclick="this.closest('.graduate-pill').classList.toggle('graduate-menu-open')"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <nav class="graduate-mobile-nav hidden md:hidden flex-col gap-1 px-6 pb-5 bg-white/95 backdrop-blur-xl border-t border-gray-100">
+      ${navLinks.map((l: any) => `<a href="${l.url}" class="px-4 py-2.5 rounded-xl hover:bg-gray-100 text-gray-800 font-medium text-sm">${l.label}</a>`).join("")}
+    </nav>
+  </div>
+</header>`;
     }
 
     case "hero": {
       if (C.heroStyle === "light") {
+        return `
+<section id="inicio" class="relative bg-[#f4f7ff] overflow-hidden">
+  <div class="absolute top-20 right-0 w-96 h-96 bg-[#21b1fe]/15 rounded-full blur-[120px] pointer-events-none"></div>
+  <div class="absolute bottom-0 left-0 w-72 h-72 bg-[#fa7202]/10 rounded-full blur-[120px] pointer-events-none"></div>
+  <div class="absolute top-0 left-1/3 w-64 h-64 bg-[#7dd958]/10 rounded-full blur-[100px] pointer-events-none"></div>
+  <div class="max-w-7xl mx-auto px-6 py-28 lg:py-36 grid lg:grid-cols-2 gap-16 items-center relative z-10">
+    <div class="space-y-8 max-w-xl">
+      <div class="inline-flex items-center gap-2 bg-[#2d2e81]/5 border border-[#2d2e81]/10 px-4 py-1.5 rounded-full text-xs font-bold tracking-widest uppercase text-[#2d2e81] backdrop-blur-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#7dd958] animate-pulse"></span>
+        ${C.tag}
+      </div>
+      <h1 class="font-black tracking-tighter text-gray-900">
+        <span class="block text-3xl md:text-4xl xl:text-5xl leading-[1.15] tracking-tight text-gray-700">${C.titleLine1}</span>
+        <span class="block text-5xl md:text-6xl xl:text-7xl leading-[1.02] text-gray-900"><span class="text-[#fa7202]">${C.titleHighlight}</span> ${C.titleLine2}</span>
+      </h1>
+      <p class="text-lg md:text-xl text-gray-500 font-medium leading-relaxed">${C.subtitle}</p>
+      <div class="flex flex-col sm:flex-row gap-4">
+        <a href="${C.primaryButtonUrl}" class="relative group flex items-center justify-center gap-3 bg-[#2d2e81] text-white font-extrabold text-lg py-4 px-8 rounded-full overflow-hidden shadow-[0_20px_40px_rgba(45,46,129,0.35)] hover:shadow-[0_20px_50px_rgba(45,46,129,0.45)] transition-all hover:scale-105">
+          <span class="relative z-10">${C.primaryButtonText}</span>
+          <i class="fa-solid fa-arrow-right relative z-10 group-hover:translate-x-1 transition-transform"></i>
+        </a>
+        <a href="${C.secondaryButtonUrl}" class="flex items-center justify-center gap-3 bg-white border border-gray-200 hover:border-[#fa7202]/40 hover:text-[#fa7202] text-gray-700 font-bold text-lg py-4 px-8 rounded-full shadow-sm transition-all">
+          <i class="fa-regular fa-circle-play"></i>
+          ${C.secondaryButtonText}
+        </a>
+      </div>
+      <div class="flex flex-wrap gap-6 pt-2">
+        <div class="flex items-center gap-2 text-sm font-semibold text-gray-500">
+          <div class="w-8 h-8 rounded-lg bg-[#7dd958]/10 border border-[#7dd958]/20 flex items-center justify-center text-[#58a83a]"><i class="fa-solid fa-certificate text-sm"></i></div>
+          Certificado avalado
+        </div>
+        <div class="flex items-center gap-2 text-sm font-semibold text-gray-500">
+          <div class="w-8 h-8 rounded-lg bg-[#21b1fe]/10 border border-[#21b1fe]/20 flex items-center justify-center text-[#21b1fe]"><i class="fa-solid fa-users text-sm"></i></div>
+          +500 graduados
+        </div>
+        <div class="flex items-center gap-2 text-sm font-semibold text-gray-500">
+          <div class="w-8 h-8 rounded-lg bg-[#fa7202]/10 border border-[#fa7202]/20 flex items-center justify-center text-[#fa7202]"><i class="fa-solid fa-bolt text-sm"></i></div>
+          100% práctico
+        </div>
+      </div>
+    </div>
+    <div class="relative">
+      <div class="absolute -inset-4 bg-gradient-to-tr from-[#2d2e81]/10 via-[#21b1fe]/10 to-[#7dd958]/10 rounded-[2.5rem] blur-2xl pointer-events-none"></div>
+      <img src="${C.heroImage}" alt="Certificaciones Graduate" class="relative z-10 w-full h-auto"/>
+      <div class="absolute -bottom-6 left-6 z-20 bg-white rounded-2xl shadow-xl border border-gray-100 px-5 py-4 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#7dd958] to-[#68bd49] text-white flex items-center justify-center shadow-lg"><i class="${C.badgeIcon}"></i></div>
+        <div>
+          <p class="font-black text-gray-900 text-lg leading-none">${C.badgeValue}</p>
+          <p class="text-[11px] font-bold uppercase tracking-widest text-gray-400 mt-1">${C.badgeLabel}</p>
+        </div>
+      </div>
+      <div class="absolute top-8 -right-4 z-20 bg-white rounded-2xl shadow-xl border border-gray-100 px-4 py-3 flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-[#21b1fe]/10 border border-[#21b1fe]/20 flex items-center justify-center text-[#21b1fe]"><i class="fa-solid fa-shield-halved text-sm"></i></div>
+        <p class="font-bold text-gray-800 text-sm">Programas<br/><span class="text-gray-400 font-medium">actualizados</span></p>
+      </div>
+    </div>
+  </div>
+</section>`;
+      }
+      if (C.heroStyle === "certificaciones") {
         const words = String(C.marqueeText).split(",").map((w) => w.trim()).filter(Boolean);
         // La pista se repite para que el desplazamiento (-50%) no tenga cortes.
         const track = [...words, ...words, ...words, ...words].map((w) => `<span class="mr-10 lg:mr-12">${w}</span>`).join("");
