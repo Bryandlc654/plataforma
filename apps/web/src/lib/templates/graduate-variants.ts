@@ -721,8 +721,9 @@ return `${head}
 
     case "clients": {
       if (c.sectionStyle === "certificaciones") {
-        // La pista se duplica para que el desplazamiento (-50%) no tenga cortes.
+        // Dos mitades iguales (el desplazamiento es -50%), cada una con al menos 8 logos para cubrir el ancho.
         const track = (c.clients || []).map((l: any) => `<img src="${l.image || ""}" alt="${l.alt || "Logo"}" class="h-14 md:h-[74px] w-auto max-w-none object-contain mr-14 md:mr-24"/>`).join("");
+        const half = track.repeat(Math.ceil(8 / Math.max(1, (c.clients || []).length)));
         return `
 <section class="graduate-poppins bg-[#2d2e81] relative overflow-hidden">
   <div class="max-w-7xl mx-auto px-6 pt-20 lg:pt-14 pb-14">
@@ -734,7 +735,7 @@ return `${head}
       <a href="${c.clientsButtonUrl || "/nosotros"}" class="${CERT_BTN_WHITE} text-[#2d2e81] self-start md:self-auto shrink-0">${c.clientsButtonText || "Más sobre nosotros"}</a>
     </div>
     ${track ? `<div class="mt-8 xl:-mx-[52px] rounded-[32px] bg-white overflow-hidden py-8">
-      <div class="graduate-marquee flex items-center w-max">${track}${track}${track}${track}</div>
+      <div class="graduate-marquee flex items-center w-max">${half}${half}</div>
     </div>` : ""}
   </div>
 </section>`;
