@@ -2630,6 +2630,9 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "heroStyle": {
         "default": "carousel"
       },
+      "marqueeText": {
+        "default": "Marketing, Ads, Diseño, Tecnología, Contenido"
+      },
       "tag": {
         "default": "Agencia & Academia Digital"
       },
@@ -2642,8 +2645,40 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "titleLine2": {
         "default": "de tu negocio."
       },
-      "subtitle": {
-        "default": "Construimos ecosistemas digitales que venden. Si no estás aprovechando la publicidad digital y las redes sociales, tu competencia sí lo está haciendo."
+      "studentAvatars": {
+        "list": true,
+        "default": [
+          {
+            "image": "https://i.pravatar.cc/150?img=11",
+            "alt": "Estudiante"
+          },
+          {
+            "image": "https://i.pravatar.cc/150?img=32",
+            "alt": "Estudiante"
+          },
+          {
+            "image": "https://i.pravatar.cc/150?img=59",
+            "alt": "Estudiante"
+          },
+          {
+            "image": "https://i.pravatar.cc/150?img=47",
+            "alt": "Estudiante"
+          }
+        ],
+        "items": {
+          "image": {
+            "default": "https://i.pravatar.cc/150?img=11"
+          },
+          "alt": {
+            "default": "Estudiante"
+          }
+        }
+      },
+      "studentsValue": {
+        "default": "+200"
+      },
+      "studentsLabel": {
+        "default": "Estudiantes"
       },
       "primaryButtonUrl": {
         "default": "#servicios"
@@ -2657,6 +2692,9 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "secondaryButtonText": {
         "default": "Asesoría Gratuita"
       },
+      "heroCutoutImage": {
+        "default": ""
+      },
       "heroImage": {
         "default": "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=900&auto=format&fit=crop"
       },
@@ -2669,8 +2707,23 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "badgeLabel": {
         "default": "Comunidad"
       },
+      "countryImage": {
+        "default": "https://flagcdn.com/w320/ec.png"
+      },
+      "countryLabel": {
+        "default": "Ecuatorianos"
+      },
+      "countryValue": {
+        "default": "100%"
+      },
+      "scrollUrl": {
+        "default": "#academia"
+      },
       "backgroundImage": {
         "default": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?q=80&w=2070&auto=format&fit=crop"
+      },
+      "subtitle": {
+        "default": "Construimos ecosistemas digitales que venden. Si no estás aprovechando la publicidad digital y las redes sociales, tu competencia sí lo está haciendo."
       },
       "cards": {
         "list": true,

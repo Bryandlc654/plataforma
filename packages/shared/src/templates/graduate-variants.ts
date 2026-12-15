@@ -3,7 +3,7 @@
 // Shared head: Inter font + Font Awesome + custom CSS that the template relies on.
 // Injected once via the header block so it also works in the editor build.
 const GRADUATE_FONTS =
-  '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />' +
+  '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />' +
   '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />';
 
 const GRADUATE_STYLE = `<style>
@@ -12,6 +12,10 @@ const GRADUATE_STYLE = `<style>
   .graduate-3d { transform-style: preserve-3d; }
   .graduate-carousel-card { -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform, opacity; }
   .graduate-menu-open .graduate-mobile-nav { display: flex; }
+  .graduate-poppins { font-family: 'Poppins', 'Inter', sans-serif; }
+  .graduate-marquee { animation: graduate-marquee 40s linear infinite; }
+  @keyframes graduate-marquee { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .graduate-marquee { animation: none; } }
 </style>`;
 
 const gradDotGrid =
@@ -91,6 +95,20 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
     badgeLabel: c.badgeLabel || "Comunidad",
     badgeValue: c.badgeValue || "+500 Alumnos",
     heroStyle: c.heroStyle || c.sub || "carousel",
+    heroCutoutImage: c.heroCutoutImage || "",
+    studentsValue: c.studentsValue || "+200",
+    studentsLabel: c.studentsLabel || "Estudiantes",
+    studentAvatars: c.studentAvatars || [
+      { image: "https://i.pravatar.cc/150?img=11", alt: "Estudiante" },
+      { image: "https://i.pravatar.cc/150?img=32", alt: "Estudiante" },
+      { image: "https://i.pravatar.cc/150?img=59", alt: "Estudiante" },
+      { image: "https://i.pravatar.cc/150?img=47", alt: "Estudiante" },
+    ],
+    countryImage: c.countryImage || "https://flagcdn.com/w320/ec.png",
+    countryValue: c.countryValue || "100%",
+    countryLabel: c.countryLabel || "Ecuatorianos",
+    marqueeText: c.marqueeText || "Marketing, Ads, Diseño, Tecnología, Contenido",
+    scrollUrl: c.scrollUrl || "#academia",
     heroImage: c.heroImage || "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=900&auto=format&fit=crop",
 
     // About / Nosotros
@@ -378,35 +396,36 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
         { label: "Academia", url: "#academia" },
       ];
 return `${head}
-<header class="absolute top-0 left-0 w-full z-50">
+<header class="graduate-poppins absolute top-0 left-0 w-full z-50">
   ${C.topbarEnabled ? `
-  <div class="w-full bg-[#2d2e81] text-white/90">
-    <div class="max-w-7xl mx-auto px-6 py-2 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-[13px] font-semibold">
-        ${C.topbarPhone ? `<a href="tel:${C.topbarPhone.replace(/\s/g, "")}" class="flex items-center gap-2 hover:text-[#7dd958] transition-colors"><i class="fa-solid fa-phone-volume text-[#7dd958]"></i>${C.topbarPhone}</a>` : ""}
-        ${C.topbarEmail ? `<a href="mailto:${C.topbarEmail}" class="flex items-center gap-2 hover:text-[#7dd958] transition-colors"><i class="fa-solid fa-envelope text-[#fa7202]"></i>${C.topbarEmail}</a>` : ""}
+  <div class="w-full bg-[#2d2e81] text-white">
+    <div class="max-w-7xl mx-auto px-6 py-2 flex items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+        ${C.topbarPhone ? `<a href="tel:${C.topbarPhone.replace(/\s/g, "")}" class="flex items-center gap-2 hover:opacity-80 transition-opacity"><i class="fa-solid fa-phone"></i>${C.topbarPhone}</a>` : ""}
+        ${C.topbarEmail ? `<a href="mailto:${C.topbarEmail}" class="flex items-center gap-2 hover:opacity-80 transition-opacity"><i class="fa-regular fa-envelope"></i>${C.topbarEmail}</a>` : ""}
       </div>
-      <div class="flex items-center gap-2">
-        ${C.topbarSocials.map((s: any) => `<a href="${s.url || "#"}" class="w-7 h-7 rounded-md bg-white/10 hover:bg-[#fa7202] flex items-center justify-center text-xs hover:text-white transition-colors" aria-label="${s.icon || "social"}"><i class="${s.icon || "fa-brands fa-facebook-f"}"></i></a>`).join("")}
+      <div class="flex items-center gap-3 shrink-0">
+        ${C.topbarSocials.map((s: any) => `<a href="${s.url || "#"}" class="w-5 h-5 rounded-full bg-white text-[#2d2e81] hover:bg-[#fa7202] hover:text-white flex items-center justify-center text-[11px] transition-colors" aria-label="${s.icon || "social"}"><i class="${s.icon || "fa-brands fa-facebook-f"}"></i></a>`).join("")}
       </div>
     </div>
   </div>` : ""}
-  <div class="graduate-pill w-full bg-white/85 backdrop-blur-xl border-b border-gray-200/70 shadow-sm">
-    <div class="max-w-7xl mx-auto px-6 py-3 flex justify-between items-center">
-      <a href="${C.brandUrl}" class="flex items-center gap-2 group">
-        ${C.logoImage ? `<img src="${C.logoImage}" alt="${C.brand}" class="h-11 md:h-14 w-auto object-contain group-hover:scale-105 transition-transform"/>` : `<div class="w-8 h-8 bg-gradient-to-br from-[#fa7202] to-pink-500 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-lg group-hover:scale-105 transition-transform">${C.brandInitial}</div>
-        <span class="text-xl font-black text-gray-900 tracking-tight">${C.brand}</span>`}
+  <div class="graduate-pill w-full bg-white">
+    <div class="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center gap-6">
+      <a href="${C.brandUrl}" class="flex items-center gap-2 shrink-0">
+        ${C.logoImage ? `<img src="${C.logoImage}" alt="${C.brand}" class="h-9 w-auto object-contain"/>` : `<div class="w-9 h-9 bg-[#fa7202] rounded-lg flex items-center justify-center text-white font-bold">${C.brandInitial}</div>
+        <span class="text-xl font-bold text-black tracking-tight">${C.brand}</span>`}
       </a>
-      <nav class="hidden md:flex space-x-1 font-medium text-gray-600 text-sm">
-        ${navLinks.map((l: any) => `<a href="${l.url}" class="px-4 py-2 rounded-full hover:text-[#fa7202] hover:bg-[#fa7202]/5 transition-colors">${l.label}</a>`).join("")}
-      </nav>
-      <div class="hidden sm:block">
-        <a href="${C.ctaUrl}" class="bg-[#2d2e81] text-white font-bold text-sm py-2.5 px-6 rounded-full hover:bg-[#23246b] transition-colors shadow-lg shadow-[#2d2e81]/20">${C.ctaText}</a>
+      <div class="flex items-center gap-6 xl:gap-11">
+        <nav class="hidden lg:flex items-center gap-6 xl:gap-9 text-sm text-gray-500">
+          ${navLinks.map((l: any) => `<a href="${l.url}" class="hover:text-[#fa7202] transition-colors">${l.label}</a>`).join("")}
+        </nav>
+        <a href="${C.ctaUrl}" class="hidden sm:inline-flex items-center justify-center bg-[#fa7202] hover:bg-[#e86602] text-white font-medium text-sm h-[46px] px-9 rounded-2xl transition-colors">${C.ctaText}</a>
+        <button class="lg:hidden text-gray-900 text-xl" aria-label="Menú" type="button" onclick="this.closest('.graduate-pill').classList.toggle('graduate-menu-open')"><i class="fa-solid fa-bars"></i></button>
       </div>
-      <button class="md:hidden text-gray-900 text-xl" aria-label="Menú" type="button" onclick="this.closest('.graduate-pill').classList.toggle('graduate-menu-open')"><i class="fa-solid fa-bars"></i></button>
     </div>
-    <nav class="graduate-mobile-nav hidden md:hidden flex-col gap-1 px-6 pb-5 bg-white/95 backdrop-blur-xl border-t border-gray-100">
+    <nav class="graduate-mobile-nav hidden lg:hidden flex-col gap-1 px-6 pb-5 bg-white border-t border-gray-100">
       ${navLinks.map((l: any) => `<a href="${l.url}" class="px-4 py-2.5 rounded-xl hover:bg-gray-100 text-gray-800 font-medium text-sm">${l.label}</a>`).join("")}
+      <a href="${C.ctaUrl}" class="sm:hidden mt-2 px-4 py-3 rounded-2xl bg-[#fa7202] text-white text-center font-medium text-sm">${C.ctaText}</a>
     </nav>
   </div>
 </header>`;
@@ -414,63 +433,60 @@ return `${head}
 
     case "hero": {
       if (C.heroStyle === "light") {
+        const words = String(C.marqueeText).split(",").map((w) => w.trim()).filter(Boolean);
+        // La pista se repite para que el desplazamiento (-50%) no tenga cortes.
+        const track = [...words, ...words, ...words, ...words].map((w) => `<span class="mr-10 lg:mr-12">${w}</span>`).join("");
         return `
-<section id="inicio" class="relative bg-[#f4f7ff] overflow-hidden">
-  <div class="absolute top-20 right-0 w-96 h-96 bg-[#21b1fe]/15 rounded-full blur-[120px] pointer-events-none"></div>
-  <div class="absolute bottom-0 left-0 w-72 h-72 bg-[#fa7202]/10 rounded-full blur-[120px] pointer-events-none"></div>
-  <div class="absolute top-0 left-1/3 w-64 h-64 bg-[#7dd958]/10 rounded-full blur-[100px] pointer-events-none"></div>
-  <div class="max-w-7xl mx-auto px-6 py-28 lg:py-36 grid lg:grid-cols-2 gap-16 items-center relative z-10">
-    <div class="space-y-8 max-w-xl">
-      <div class="inline-flex items-center gap-2 bg-[#2d2e81]/5 border border-[#2d2e81]/10 px-4 py-1.5 rounded-full text-xs font-bold tracking-widest uppercase text-[#2d2e81] backdrop-blur-sm">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#7dd958] animate-pulse"></span>
-        ${C.tag}
-      </div>
-      <h1 class="font-black tracking-tighter text-gray-900">
-        <span class="block text-3xl md:text-4xl xl:text-5xl leading-[1.15] tracking-tight text-gray-700">${C.titleLine1}</span>
-        <span class="block text-5xl md:text-6xl xl:text-7xl leading-[1.02] text-gray-900"><span class="text-[#fa7202]">${C.titleHighlight}</span> ${C.titleLine2}</span>
-      </h1>
-      <p class="text-lg md:text-xl text-gray-500 font-medium leading-relaxed">${C.subtitle}</p>
-      <div class="flex flex-col sm:flex-row gap-4">
-        <a href="${C.primaryButtonUrl}" class="relative group flex items-center justify-center gap-3 bg-[#2d2e81] text-white font-extrabold text-lg py-4 px-8 rounded-full overflow-hidden shadow-[0_20px_40px_rgba(45,46,129,0.35)] hover:shadow-[0_20px_50px_rgba(45,46,129,0.45)] transition-all hover:scale-105">
-          <span class="relative z-10">${C.primaryButtonText}</span>
-          <i class="fa-solid fa-arrow-right relative z-10 group-hover:translate-x-1 transition-transform"></i>
-        </a>
-        <a href="${C.secondaryButtonUrl}" class="flex items-center justify-center gap-3 bg-white border border-gray-200 hover:border-[#fa7202]/40 hover:text-[#fa7202] text-gray-700 font-bold text-lg py-4 px-8 rounded-full shadow-sm transition-all">
-          <i class="fa-regular fa-circle-play"></i>
-          ${C.secondaryButtonText}
-        </a>
-      </div>
-      <div class="flex flex-wrap gap-6 pt-2">
-        <div class="flex items-center gap-2 text-sm font-semibold text-gray-500">
-          <div class="w-8 h-8 rounded-lg bg-[#7dd958]/10 border border-[#7dd958]/20 flex items-center justify-center text-[#58a83a]"><i class="fa-solid fa-certificate text-sm"></i></div>
-          Certificado avalado
-        </div>
-        <div class="flex items-center gap-2 text-sm font-semibold text-gray-500">
-          <div class="w-8 h-8 rounded-lg bg-[#21b1fe]/10 border border-[#21b1fe]/20 flex items-center justify-center text-[#21b1fe]"><i class="fa-solid fa-users text-sm"></i></div>
-          +500 graduados
-        </div>
-        <div class="flex items-center gap-2 text-sm font-semibold text-gray-500">
-          <div class="w-8 h-8 rounded-lg bg-[#fa7202]/10 border border-[#fa7202]/20 flex items-center justify-center text-[#fa7202]"><i class="fa-solid fa-bolt text-sm"></i></div>
-          100% práctico
-        </div>
-      </div>
+<section id="inicio" class="graduate-poppins relative z-10 bg-[#f6f6ff]">
+  <div class="relative overflow-hidden">
+    <div class="absolute bottom-16 lg:bottom-5 left-0 w-full pointer-events-none select-none" aria-hidden="true">
+      <div class="graduate-marquee flex w-max whitespace-nowrap font-bold leading-tight text-6xl lg:text-[84px] text-[#2d2e81]/40">${track}</div>
     </div>
-    <div class="relative">
-      <div class="absolute -inset-4 bg-gradient-to-tr from-[#2d2e81]/10 via-[#21b1fe]/10 to-[#7dd958]/10 rounded-[2.5rem] blur-2xl pointer-events-none"></div>
-      <img src="${C.heroImage}" alt="Certificaciones Graduate" class="relative z-10 w-full h-auto"/>
-      <div class="absolute -bottom-6 left-6 z-20 bg-white rounded-2xl shadow-xl border border-gray-100 px-5 py-4 flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#7dd958] to-[#68bd49] text-white flex items-center justify-center shadow-lg"><i class="${C.badgeIcon}"></i></div>
-        <div>
-          <p class="font-black text-gray-900 text-lg leading-none">${C.badgeValue}</p>
-          <p class="text-[11px] font-bold uppercase tracking-widest text-gray-400 mt-1">${C.badgeLabel}</p>
+    <div class="relative max-w-7xl mx-auto px-6 pt-40 lg:pt-[124px] grid lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_522px] gap-12 lg:gap-6">
+      <div class="lg:pt-[106px] lg:pb-40">
+        <span class="inline-block border border-[#fa7202] rounded-full px-5 py-1.5 text-xs font-semibold text-black">${C.tag}</span>
+        <h1 class="mt-3 font-bold">
+          <span class="block text-3xl sm:text-4xl xl:text-[44px] leading-tight text-black">${C.titleLine1}</span>
+          <span class="block text-5xl sm:text-7xl lg:text-6xl xl:text-[84px] leading-[1.08] xl:leading-[1.07] font-extrabold tracking-tight text-[#fa7202]">${C.titleHighlight}<br/>${C.titleLine2}</span>
+        </h1>
+        <div class="mt-7 flex items-center gap-6">
+          <div class="flex -space-x-3">
+            ${(C.studentAvatars || []).map((s: any) => `<img src="${s.image}" alt="${s.alt || "Estudiante"}" class="w-14 h-14 rounded-full border-2 border-white object-cover"/>`).join("")}
+          </div>
+          <div class="text-black">
+            <p class="text-3xl xl:text-4xl font-bold leading-none">${C.studentsValue}</p>
+            <p class="text-base font-medium leading-tight">${C.studentsLabel}</p>
+          </div>
+        </div>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="${C.primaryButtonUrl}" class="inline-flex items-center justify-center min-w-[178px] h-[46px] px-6 rounded-2xl bg-[#fa7202] hover:bg-[#e86602] border border-[#fa7202] text-white text-sm font-medium transition-colors">${C.primaryButtonText}</a>
+          <a href="${C.secondaryButtonUrl}" class="inline-flex items-center justify-center min-w-[178px] h-[46px] px-6 rounded-2xl bg-white border border-[#fa7202] text-[#fa7202] hover:bg-[#fa7202] hover:text-white text-sm font-medium transition-colors">${C.secondaryButtonText}</a>
         </div>
       </div>
-      <div class="absolute top-8 -right-4 z-20 bg-white rounded-2xl shadow-xl border border-gray-100 px-4 py-3 flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-[#21b1fe]/10 border border-[#21b1fe]/20 flex items-center justify-center text-[#21b1fe]"><i class="fa-solid fa-shield-halved text-sm"></i></div>
-        <p class="font-bold text-gray-800 text-sm">Programas<br/><span class="text-gray-400 font-medium">actualizados</span></p>
+      <div class="relative w-full max-w-[522px] mx-auto h-[510px] sm:h-[700px] lg:h-[642px] lg:mt-[46px] lg:self-end">
+        <div class="absolute left-0 sm:-left-4 lg:-left-[100px] xl:-left-[120px] top-0 lg:top-[102px] w-[270px] xl:w-[340px] h-[104px] xl:h-[142px] rounded-2xl border border-[#fa7202] ${C.heroCutoutImage ? "bg-white/40" : "bg-white/80 z-10"}"></div>
+        <div class="absolute inset-x-0 bottom-0 lg:bottom-11 mx-auto w-full max-w-[400px] sm:max-w-[522px] aspect-square rounded-full overflow-hidden bg-[#2d2e81]/40">
+          ${C.heroCutoutImage ? "" : `<img src="${C.heroImage}" alt="${C.titleLine1} ${C.titleHighlight} ${C.titleLine2}" class="w-full h-full object-cover"/>`}
+        </div>
+        <div class="absolute left-0 sm:-left-4 lg:-left-[100px] xl:-left-[120px] top-0 lg:top-[102px] h-[104px] xl:h-[142px] ${C.heroCutoutImage ? "" : "z-10"} flex items-center gap-4 xl:gap-7 pl-5 xl:pl-7">
+          <div class="w-16 h-16 xl:w-[102px] xl:h-[102px] shrink-0 rounded-full bg-[#fa7202] text-white flex items-center justify-center text-2xl xl:text-4xl"><i class="${C.badgeIcon}"></i></div>
+          <div class="text-black">
+            <p class="text-3xl xl:text-[40px] font-bold leading-none">${C.badgeValue}</p>
+            <p class="mt-2 text-base xl:text-xl font-medium leading-tight">${C.badgeLabel}</p>
+          </div>
+        </div>
+        ${C.heroCutoutImage ? `<img src="${C.heroCutoutImage}" alt="${C.titleLine1} ${C.titleHighlight} ${C.titleLine2}" class="absolute -left-[6.7%] bottom-0 w-[113.4%] max-w-none h-[calc(100%-90px)] lg:h-full object-contain object-bottom"/>` : ""}
+        <div class="absolute right-0 min-[1440px]:-right-[78px] bottom-7 w-[140px] xl:w-[209px] py-4 xl:py-6 rounded-2xl border border-[#fa7202] bg-white/60 backdrop-blur-[2px] flex flex-col items-center text-center text-black">
+          <img src="${C.countryImage}" alt="${C.countryLabel}" class="w-16 h-16 xl:w-[108px] xl:h-[108px] rounded-full object-cover"/>
+          <p class="mt-3 xl:mt-4 text-2xl xl:text-[40px] font-bold leading-none">${C.countryValue}</p>
+          <p class="mt-1 xl:mt-2 text-sm xl:text-xl font-medium leading-tight">${C.countryLabel}</p>
+        </div>
       </div>
     </div>
   </div>
+  <a href="${C.scrollUrl}" aria-label="Ver más" class="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2 w-24 h-24 lg:w-[146px] lg:h-[146px] rounded-full bg-white/50 flex items-center justify-center group">
+    <span class="w-[76px] h-[76px] lg:w-[116px] lg:h-[116px] rounded-full bg-white text-[#fa7202] flex items-center justify-center text-2xl lg:text-4xl"><i class="fa-solid fa-arrow-down group-hover:translate-y-1 transition-transform"></i></span>
+  </a>
 </section>`;
       }
       if (C.heroStyle === "intro") {

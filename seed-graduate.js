@@ -3,6 +3,9 @@ const { PrismaClient } = require("@prisma/client");
 const p = new PrismaClient();
 
 const IMG = {
+  // Se sirven desde apps/web/public: la web debe estar desplegada antes de ejecutar este seed.
+  heroCutout: "https://klibix.com/images/templates/graduate/hero-estudiante.webp",
+  flagEcuador: "https://klibix.com/images/templates/graduate/bandera-ecuador.webp",
   heroBg: "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?q=80&w=2070&auto=format&fit=crop",
   cardAgency: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=600&auto=format&fit=crop",
   cardEcom: "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?q=80&w=600&auto=format&fit=crop",
@@ -27,32 +30,47 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "#inicio",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
           links: [
             { label: "Inicio", url: "#inicio" },
-            { label: "Nosotros", url: "/nosotros" },
+            { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "#academia" },
+            { label: "Contacto", url: "#contacto" },
           ],
-          ctaText: "Hablemos",
+          ctaText: "Inscríbete aquí",
           ctaUrl: "#contacto",
         }, sortOrder: 0 },
 
         { type: "hero", content: {
           variant: "graduate",
           heroStyle: "light",
+          // Foto normal dentro del círculo. Con un PNG sin fondo en heroCutoutImage, la persona sobresale del círculo.
           heroImage: IMG.cardAgency,
-          tag: "Agencia & Academia Digital",
+          heroCutoutImage: IMG.heroCutout,
+          tag: "¡Impulsa tu futuro!",
           titleLine1: "Certificaciones en",
           titleHighlight: "Marketing y",
-          titleLine2: "Tecnología.",
-          subtitle: "Certifícate en marketing digital y tecnología con programas 100% prácticos. Aprende con expertos que escalan marcas reales en Ecuador, con mentoría y certificado avalado.",
-          primaryButtonText: "Ver certificaciones",
-          primaryButtonUrl: "#academia",
-          secondaryButtonText: "Asesoría Gratuita",
-          secondaryButtonUrl: "#contacto",
-          badgeIcon: "fa-solid fa-award",
-          badgeLabel: "Graduados",
-          badgeValue: "+500",
+          titleLine2: "Tecnología",
+          studentsValue: "+200",
+          studentsLabel: "Estudiantes",
+          primaryButtonText: "Inscríbete ahora",
+          primaryButtonUrl: "#contacto",
+          secondaryButtonText: "Ver cursos",
+          secondaryButtonUrl: "/cursos",
+          badgeIcon: "fa-solid fa-graduation-cap",
+          badgeValue: "3",
+          badgeLabel: "Certificaciones",
+          countryImage: IMG.flagEcuador,
+          countryValue: "100%",
+          countryLabel: "Ecuatorianos",
+          marqueeText: "Marketing, Ads, Diseño, Tecnología, Contenido",
+          scrollUrl: "#academia",
         }, sortOrder: 1 },
 
         { type: "clients", content: {
@@ -278,13 +296,20 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "/",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
           links: [
             { label: "Inicio", url: "/" },
-            { label: "Nosotros", url: "/nosotros" },
+            { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "/#academia" },
+            { label: "Contacto", url: "/#contacto" },
           ],
-          ctaText: "Hablemos",
+          ctaText: "Inscríbete aquí",
           ctaUrl: "/#contacto",
         }, sortOrder: 0 },
 
@@ -454,13 +479,20 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "/",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
           links: [
             { label: "Inicio", url: "/" },
-            { label: "Nosotros", url: "/nosotros" },
+            { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "/#academia" },
+            { label: "Contacto", url: "/#contacto" },
           ],
-          ctaText: "Hablemos",
+          ctaText: "Inscríbete aquí",
           ctaUrl: "/#contacto",
         }, sortOrder: 0 },
 
@@ -651,7 +683,8 @@ async function main() {
 
   let template;
   if (existing) {
-    await p.templatePage.deleteMany({ where: { templateId: existing.id } });
+    // Solo se reemplazan las páginas de este seed: otras (p. ej. /404) se conservan.
+    await p.templatePage.deleteMany({ where: { templateId: existing.id, path: { in: tpl.pages.map((page) => page.path) } } });
     template = await p.template.update({
       where: { id: existing.id },
       data: {
