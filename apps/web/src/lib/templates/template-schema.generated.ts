@@ -2776,15 +2776,30 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       }
     },
     "clients": {
+      "sectionStyle": {},
       "clients": {
         "list": true,
         "default": [],
         "items": {
-          "image": {},
+          "image": {
+            "default": ""
+          },
           "alt": {
             "default": "Logo"
           }
         }
+      },
+      "clientsEyebrow": {
+        "default": "Formación de calidad"
+      },
+      "clientsHeadline": {
+        "default": "Con respaldo oficial y alianzas estratégicas"
+      },
+      "clientsButtonUrl": {
+        "default": "/nosotros"
+      },
+      "clientsButtonText": {
+        "default": "Más sobre nosotros"
       },
       "clientsTitle": {
         "default": "Formación de calidad"
@@ -3022,6 +3037,116 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       }
     },
     "about": {
+      "sectionStyle": {},
+      "mainImage": {
+        "default": "https://images.unsplash.com/photo-1552664730-d307ca884978?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
+      },
+      "mainImageAlt": {
+        "default": "Equipo"
+      },
+      "aboutStats": {
+        "list": true,
+        "default": [
+          {
+            "value": "+5",
+            "label": "Años de Experiencia"
+          },
+          {
+            "value": "+4",
+            "label": "Cursos y Capacitaciones"
+          }
+        ],
+        "items": {
+          "value": {
+            "default": "+5"
+          },
+          "label": {
+            "default": "Años de Experiencia"
+          }
+        }
+      },
+      "secondaryImage": {
+        "default": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80"
+      },
+      "secondaryImageAlt": {
+        "default": "Trabajo en equipo"
+      },
+      "aboutEyebrow": {
+        "default": "Reconocidos a nivel nacional"
+      },
+      "aboutHeadline": {
+        "default": "Impulsando tu futuro con formación certificada"
+      },
+      "aboutText": {
+        "default": "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación."
+      },
+      "aboutItems": {
+        "list": true,
+        "default": [
+          {
+            "icon": "fa-solid fa-award",
+            "title": "Certificaciones",
+            "desc": "Avaladas por el Ministerio del Trabajo y Educación"
+          },
+          {
+            "icon": "fa-regular fa-building",
+            "title": "Convenios",
+            "desc": "Con empresas líderes para potenciar tu empleabilidad"
+          }
+        ],
+        "items": {
+          "icon": {
+            "default": "fa-solid fa-award"
+          },
+          "title": {
+            "default": "Certificaciones"
+          },
+          "desc": {
+            "default": "Avaladas por el Ministerio del Trabajo y Educación"
+          }
+        }
+      },
+      "aboutButtonUrl": {
+        "default": "/nosotros"
+      },
+      "aboutButtonText": {
+        "default": "Más sobre nosotros"
+      },
+      "studentAvatars": {
+        "list": true,
+        "default": [
+          {
+            "image": "https://i.pravatar.cc/150?img=11",
+            "alt": "Estudiante"
+          },
+          {
+            "image": "https://i.pravatar.cc/150?img=32",
+            "alt": "Estudiante"
+          },
+          {
+            "image": "https://i.pravatar.cc/150?img=59",
+            "alt": "Estudiante"
+          },
+          {
+            "image": "https://i.pravatar.cc/150?img=47",
+            "alt": "Estudiante"
+          }
+        ],
+        "items": {
+          "image": {
+            "default": "https://i.pravatar.cc/150?img=11"
+          },
+          "alt": {
+            "default": "Estudiante"
+          }
+        }
+      },
+      "studentsValue": {
+        "default": "+200"
+      },
+      "studentsLabel": {
+        "default": "Estudiantes"
+      },
       "features": {
         "list": true,
         "default": [
@@ -3068,18 +3193,6 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "description": {
         "default": "En <strong>Academia Graduate</strong> no somos una agencia tradicional. Somos tu equipo de crecimiento estratégico. Olvídate de los \"likes\" vacíos; nos enfocamos en el <strong>ROI (Retorno de Inversión)</strong> y en enseñar metodologías 100% prácticas."
       },
-      "mainImage": {
-        "default": "https://images.unsplash.com/photo-1552664730-d307ca884978?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
-      },
-      "mainImageAlt": {
-        "default": "Equipo"
-      },
-      "secondaryImage": {
-        "default": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80"
-      },
-      "secondaryImageAlt": {
-        "default": "Trabajo en equipo"
-      },
       "badgeValue": {
         "default": "+5"
       },
@@ -3088,6 +3201,68 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       }
     },
     "services": {
+      "sectionStyle": {},
+      "promoIcon": {
+        "default": "fa-solid fa-user-graduate"
+      },
+      "promoEyebrow": {
+        "default": "Potencia tu talento"
+      },
+      "promoTitle": {
+        "default": "Con nuestras capacitaciones certificadas"
+      },
+      "promoButtonUrl": {
+        "default": "/cursos"
+      },
+      "promoButtonText": {
+        "default": "Ver capacitaciones"
+      },
+      "offers": {
+        "list": true,
+        "default": [
+          {
+            "eyebrow": "Oferta",
+            "title": "Inscríbete con un amigo y obtén un descuento en tu matrícula",
+            "value": "25%",
+            "valueLabel": "de descuento",
+            "buttonText": "Inscríbete aquí",
+            "buttonUrl": "#contacto",
+            "image": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop"
+          },
+          {
+            "eyebrow": "Oferta",
+            "title": "Descuentos especiales para grupos empresariales ¡Capacita a tu equipo ahora!",
+            "value": "35%",
+            "valueLabel": "de descuento",
+            "buttonText": "Inscríbete aquí",
+            "buttonUrl": "#contacto",
+            "image": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop"
+          }
+        ],
+        "items": {
+          "eyebrow": {
+            "default": "Oferta"
+          },
+          "title": {
+            "default": "Inscríbete con un amigo y obtén un descuento en tu matrícula"
+          },
+          "value": {
+            "default": "25%"
+          },
+          "valueLabel": {
+            "default": "de descuento"
+          },
+          "buttonText": {
+            "default": "Inscríbete aquí"
+          },
+          "buttonUrl": {
+            "default": "#contacto"
+          },
+          "image": {
+            "default": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop"
+          }
+        }
+      },
       "servicesId": {
         "default": "servicios"
       },
@@ -3223,71 +3398,50 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       }
     },
     "features": {
+      "sectionStyle": {},
+      "coursesEyebrow": {
+        "default": "Nuestros cursos"
+      },
+      "coursesTitle": {
+        "default": "Cursos Certificados con Aval Oficial"
+      },
+      "coursesButtonUrl": {
+        "default": "/cursos"
+      },
+      "coursesButtonText": {
+        "default": "Ver cursos"
+      },
       "courses": {
         "list": true,
-        "default": [
-          {
-            "number": "01",
-            "numberColor": "group-hover:text-[#2d2e81]",
-            "title": "Master en Meta Ads",
-            "titleColor": "group-hover:text-[#21b1fe]",
-            "desc": "Domina campañas rentables en Facebook e Instagram. Segmentación y Pixel.",
-            "badges": [
-              {
-                "text": "Online / Presencial"
-              },
-              {
-                "icon": "fa-regular fa-clock",
-                "text": "12 Horas"
-              }
-            ],
-            "circleColor": "group-hover:bg-[#2d2e81] group-hover:border-[#2d2e81]"
-          },
-          {
-            "number": "02",
-            "numberColor": "group-hover:text-[#7dd958]",
-            "title": "Cierre por WhatsApp",
-            "titleColor": "group-hover:text-[#7dd958]",
-            "desc": "Convierte chats en ventas. WhatsApp Business, automatizaciones y scripts persuasivos.",
-            "badges": [
-              {
-                "text": "Online"
-              },
-              {
-                "icon": "fa-regular fa-clock",
-                "text": "8 Horas"
-              }
-            ],
-            "circleColor": "group-hover:bg-[#7dd958] group-hover:border-[#7dd958]"
-          },
-          {
-            "number": "03",
-            "numberColor": "group-hover:text-pink-500",
-            "title": "Contenido Viral & TikTok",
-            "titleColor": "group-hover:text-pink-500",
-            "desc": "Fórmula para videos cortos que enganchen y generen visualizaciones orgánicas.",
-            "badges": [
-              {
-                "text": "Próximamente",
-                "highlight": true
-              },
-              {
-                "icon": "fa-regular fa-clock",
-                "text": "10 Horas"
-              }
-            ],
-            "circleColor": "group-hover:bg-pink-500 group-hover:border-pink-500"
-          }
-        ],
+        "default": [],
         "items": {
+          "image": {
+            "default": "https://placehold.co/600x400/f97316/white?text=Curso"
+          },
+          "title": {
+            "default": "Curso"
+          },
+          "duration": {},
+          "pricePresencial": {},
+          "labelPresencial": {
+            "default": "Presencial"
+          },
+          "priceOnline": {},
+          "labelOnline": {
+            "default": "Online"
+          },
+          "note": {},
+          "buttonUrl": {
+            "default": "#contacto"
+          },
+          "buttonText": {
+            "default": "Inscríbete aquí"
+          },
           "number": {
             "default": "01"
           },
           "numberColor": {
             "default": "group-hover:text-[#2d2e81]"
-          },
-          "title": {
-            "default": "Master en Meta Ads"
           },
           "titleColor": {
             "default": "group-hover:text-[#21b1fe]"
@@ -3309,15 +3463,7 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           "circleColor": {
             "default": "group-hover:bg-[#2d2e81] group-hover:border-[#2d2e81]"
           },
-          "image": {
-            "default": "https://placehold.co/600x400/f97316/white?text=Curso"
-          },
-          "badge": {},
-          "duration": {},
-          "buttonUrl": {},
-          "buttonText": {
-            "default": "Inscríbete"
-          }
+          "badge": {}
         }
       },
       "academiaEyebrowIcon": {
@@ -3343,38 +3489,23 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       }
     },
     "testimonials": {
+      "sectionStyle": {},
       "testimonials": {
         "list": true,
-        "default": [
-          {
-            "large": true,
-            "gradient": "from-[#2d2e81] to-[#0a0b2e]",
-            "starColor": "text-[#fa7202]",
-            "quote": "\"Antes sentía que gastaba dinero en redes sociales sin ver retorno. Desde que aplicaron su estrategia y tomé su taller de ventas, nuestra facturación en la tienda física creció un 40% en apenas dos meses.\"",
-            "name": "María Fernanda L.",
-            "role": "Dueña de Boutique (Quito)",
-            "roleColor": "text-blue-200",
-            "avatar": "https://i.pravatar.cc/150?img=32",
-            "online": true
-          },
-          {
-            "starColor": "text-[#21b1fe]",
-            "borderHover": "hover:border-[#21b1fe]/30",
-            "quote": "\"El curso de Meta Ads fue un antes y un después. Por fin entiendo cómo funciona el Pixel y mis campañas ahora sí son rentables.\"",
-            "name": "Carlos M.",
-            "role": "Emprendedor E-commerce",
-            "avatar": "https://i.pravatar.cc/150?img=11"
-          },
-          {
-            "starColor": "text-[#fa7202]",
-            "borderHover": "hover:border-[#fa7202]/30",
-            "quote": "\"La paciencia y el conocimiento del equipo Graduate es increíble. Nuestra clínica dental duplicó sus pacientes en 3 meses.\"",
-            "name": "Dra. Andrea V.",
-            "role": "Centro Odontológico",
-            "avatar": "https://i.pravatar.cc/150?img=47"
-          }
-        ],
+        "default": [],
         "items": {
+          "quote": {
+            "default": ""
+          },
+          "avatar": {
+            "default": "https://i.pravatar.cc/150?img=32"
+          },
+          "name": {
+            "default": ""
+          },
+          "role": {
+            "default": ""
+          },
           "large": {
             "default": true
           },
@@ -3384,26 +3515,55 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           "starColor": {
             "default": "text-[#fa7202]"
           },
-          "quote": {
-            "default": "\"Antes sentía que gastaba dinero en redes sociales sin ver retorno. Desde que aplicaron su estrategia y tomé su taller de ventas, nuestra facturación en la tienda física creció un 40% en apenas dos meses.\""
-          },
-          "name": {
-            "default": "María Fernanda L."
-          },
-          "role": {
-            "default": "Dueña de Boutique (Quito)"
-          },
           "roleColor": {
             "default": "text-blue-200"
-          },
-          "avatar": {
-            "default": "https://i.pravatar.cc/150?img=32"
           },
           "online": {
             "default": true
           },
           "borderHover": {
             "default": "hover:border-[#21b1fe]/30"
+          }
+        }
+      },
+      "videoUrl": {
+        "default": ""
+      },
+      "videoImage": {
+        "default": ""
+      },
+      "testiPill": {
+        "default": "Testimonios"
+      },
+      "testiHeadline": {
+        "default": "Historias de Éxito: Nuestra Mejor Garantía"
+      },
+      "resultStats": {
+        "list": true,
+        "default": [
+          {
+            "value": "+200",
+            "label": "Estudiantes"
+          },
+          {
+            "value": "+50",
+            "label": "Empresas capacitadas"
+          },
+          {
+            "value": "+5",
+            "label": "Años de Experiencia"
+          },
+          {
+            "value": "100%",
+            "label": "De satisfacción"
+          }
+        ],
+        "items": {
+          "value": {
+            "default": "+200"
+          },
+          "label": {
+            "default": "Estudiantes"
           }
         }
       },
@@ -3469,7 +3629,70 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
         }
       }
     },
+    "gallery": {
+      "blogEyebrow": {
+        "default": "Nuestro Blog"
+      },
+      "blogTitle": {
+        "default": "Descubre, Aprende y Crece"
+      },
+      "posts": {
+        "list": true,
+        "default": [
+          {
+            "title": "Certificaciones Avaladas: Tu Pasaporte al Éxito",
+            "desc": "Descubre cómo nuestras certificaciones reconocidas por el Ministerio del Trabajo y la SENESCYT pueden impulsar tu carrera y abrir nuevas oportunidades.",
+            "image": "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?q=80&w=800&auto=format&fit=crop",
+            "linkText": "Ver artículo",
+            "url": "/blog"
+          },
+          {
+            "title": "Capacita a Tu Equipo y Potencia Resultados",
+            "desc": "Conoce los beneficios de nuestras capacitaciones para grupos empresariales y cómo mejorar el rendimiento de tu equipo con formación de calidad.",
+            "image": "https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=800&auto=format&fit=crop",
+            "linkText": "Ver artículo",
+            "url": "/blog"
+          },
+          {
+            "title": "Cursos Actualizados para el Mundo Laboral",
+            "desc": "Explora nuestros cursos diseñados por profesionales del sector y mantente a la vanguardia con conocimientos clave para el mercado actual.",
+            "image": "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=800&auto=format&fit=crop",
+            "linkText": "Ver artículo",
+            "url": "/blog"
+          }
+        ],
+        "items": {
+          "title": {
+            "default": "Certificaciones Avaladas: Tu Pasaporte al Éxito"
+          },
+          "desc": {
+            "default": "Descubre cómo nuestras certificaciones reconocidas por el Ministerio del Trabajo y la SENESCYT pueden impulsar tu carrera y abrir nuevas oportunidades."
+          },
+          "image": {
+            "default": "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?q=80&w=800&auto=format&fit=crop"
+          },
+          "linkText": {
+            "default": "Ver artículo"
+          },
+          "url": {
+            "default": "/blog"
+          }
+        }
+      }
+    },
     "cta": {
+      "sectionStyle": {},
+      "ctaBackground": {},
+      "ctaImage": {},
+      "ctaHeadline": {
+        "default": "¡Da el siguiente paso en tu crecimiento profesional!"
+      },
+      "ctaButtonUrl": {
+        "default": "#contacto"
+      },
+      "ctaButtonText": {
+        "default": "Inscríbete aquí"
+      },
       "ctaBadge": {
         "default": "Disponibilidad Inmediata"
       },
@@ -3496,17 +3719,16 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       }
     },
     "footer": {
+      "sectionStyle": {},
       "brandUrl": {
-        "default": "#"
+        "default": "/"
       },
-      "brandInitial": {
-        "default": "G"
-      },
+      "footerLogo": {},
       "brand": {
         "default": "Graduate."
       },
-      "brandDesc": {
-        "default": "Agencia y academia de marketing digital. Transformamos la manera en que los negocios crecen y se comunican en Ecuador."
+      "footerText": {
+        "default": "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación."
       },
       "socials": {
         "list": true,
@@ -3547,8 +3769,8 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           }
         }
       },
-      "navTitle": {
-        "default": "Navegación"
+      "menuTitle": {
+        "default": "Menú"
       },
       "navLinks": {
         "list": true,
@@ -3579,26 +3801,8 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           }
         }
       },
-      "contactTitle": {
-        "default": "Contacto"
-      },
-      "locationTitle": {
-        "default": "Quito, Ecuador"
-      },
-      "locationSub": {
-        "default": "Servicio remoto a nivel nacional."
-      },
-      "phoneTel": {
-        "default": "+593000000000"
-      },
-      "phone": {
-        "default": "+593 99 999 9999"
-      },
-      "email": {
-        "default": "hola@graduate.com.ec"
-      },
-      "copyright": {
-        "default": "© 2026 Academia Graduate. Todos los derechos reservados."
+      "companyTitle": {
+        "default": "La empresa"
       },
       "legalLinks": {
         "list": true,
@@ -3620,6 +3824,39 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
             "default": "#"
           }
         }
+      },
+      "contactHeading": {
+        "default": "Contáctanos"
+      },
+      "phoneTel": {
+        "default": "+593000000000"
+      },
+      "phone": {
+        "default": "+593 99 999 9999"
+      },
+      "locationTitle": {
+        "default": "Quito, Ecuador"
+      },
+      "locationSub": {
+        "default": "Servicio remoto a nivel nacional."
+      },
+      "email": {
+        "default": "hola@graduate.com.ec"
+      },
+      "copyright": {
+        "default": "© 2026 Academia Graduate. Todos los derechos reservados."
+      },
+      "brandInitial": {
+        "default": "G"
+      },
+      "brandDesc": {
+        "default": "Agencia y academia de marketing digital. Transformamos la manera en que los negocios crecen y se comunican en Ecuador."
+      },
+      "navTitle": {
+        "default": "Navegación"
+      },
+      "contactTitle": {
+        "default": "Contacto"
       },
       "reviewLinkText": {
         "default": "Dejar una reseña"
