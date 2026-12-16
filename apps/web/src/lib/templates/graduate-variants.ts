@@ -6,7 +6,7 @@
 // Shared head: Inter font + Font Awesome + custom CSS that the template relies on.
 // Injected once via the header block so it also works in the editor build.
 const GRADUATE_FONTS =
-  '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />' +
+  '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />' +
   '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />';
 
 const GRADUATE_STYLE = `<style>
@@ -15,6 +15,10 @@ const GRADUATE_STYLE = `<style>
   .graduate-3d { transform-style: preserve-3d; }
   .graduate-carousel-card { -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform, opacity; }
   .graduate-menu-open .graduate-mobile-nav { display: flex; }
+  .graduate-poppins { font-family: 'Poppins', 'Inter', sans-serif; }
+  .graduate-marquee { animation: graduate-marquee 40s linear infinite; }
+  @keyframes graduate-marquee { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .graduate-marquee { animation: none; } }
 </style>`;
 
 const gradDotGrid =
@@ -22,6 +26,13 @@ const gradDotGrid =
 
 const gradLineGrid =
   "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCI+CjxwYXRoIGQ9Ik0wIDBoNDB2NDBIMHoiIGZpbGw9Im5vbmUiLz4KPHBhdGggZD0iTTAgMTBoNDBNMTAgMHY0MCIgc3Ryb2tlPSJyZ2FzYSgyMjksMjQxLDIwMCwwLjA1KSIgc3Ryb2tlLXdpZHRoPSIxIi8+Cjwvc3ZnPg==";
+
+// Piezas comunes del diseño "certificaciones" (se activa por bloque con sectionStyle).
+const CERT_PILL = "inline-block border border-[#fa7202] rounded-full px-5 py-1.5 text-xs font-semibold text-black bg-white";
+const CERT_TITLE = "mt-3 text-2xl md:text-[34px] font-semibold leading-tight md:leading-[1.05] text-black";
+const CERT_BTN = "inline-flex items-center justify-center min-w-[190px] h-[47px] px-6 rounded-2xl text-sm font-medium transition-colors";
+const CERT_BTN_ORANGE = CERT_BTN + " bg-[#fa7202] hover:bg-[#e86602] text-white";
+const CERT_BTN_WHITE = CERT_BTN + " bg-white hover:bg-gray-100";
 
 export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?: any): string | null {
   if (c.variant !== "graduate") return null;
@@ -45,6 +56,8 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
       { icon: "fa-brands fa-whatsapp", url: "#" },
       { icon: "fa-brands fa-tiktok", url: "#" },
     ],
+    // "barra" = cabecera con barra de contacto y botón naranja; vacío = cabecera original.
+    headerStyle: c.headerStyle || "",
     links: c.links || [],
     ctaText: c.ctaText || "Hablemos",
     ctaUrl: c.ctaUrl || "#contacto",
@@ -94,6 +107,20 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
     badgeLabel: c.badgeLabel || "Comunidad",
     badgeValue: c.badgeValue || "+500 Alumnos",
     heroStyle: c.heroStyle || c.sub || "carousel",
+    heroCutoutImage: c.heroCutoutImage || "",
+    studentsValue: c.studentsValue || "+200",
+    studentsLabel: c.studentsLabel || "Estudiantes",
+    studentAvatars: c.studentAvatars || [
+      { image: "https://i.pravatar.cc/150?img=11", alt: "Estudiante" },
+      { image: "https://i.pravatar.cc/150?img=32", alt: "Estudiante" },
+      { image: "https://i.pravatar.cc/150?img=59", alt: "Estudiante" },
+      { image: "https://i.pravatar.cc/150?img=47", alt: "Estudiante" },
+    ],
+    countryImage: c.countryImage || "https://flagcdn.com/w320/ec.png",
+    countryValue: c.countryValue || "100%",
+    countryLabel: c.countryLabel || "Ecuatorianos",
+    marqueeText: c.marqueeText || "Marketing, Ads, Diseño, Tecnología, Contenido",
+    scrollUrl: c.scrollUrl || "#academia",
     heroImage: c.heroImage || "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=900&auto=format&fit=crop",
 
     // About / Nosotros
@@ -380,6 +407,42 @@ export function getGraduateHtml(type: string, c: any, apiBaseUrl?: string, site?
         { label: "Servicios", url: "#servicios" },
         { label: "Academia", url: "#academia" },
       ];
+      if (C.headerStyle === "barra") {
+        return `${head}
+<header class="graduate-poppins absolute top-0 left-0 w-full z-50">
+  ${C.topbarEnabled ? `
+  <div class="w-full bg-[#2d2e81] text-white">
+    <div class="max-w-7xl mx-auto px-6 py-2 flex items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+        ${C.topbarPhone ? `<a href="tel:${C.topbarPhone.replace(/\s/g, "")}" class="flex items-center gap-2 hover:opacity-80 transition-opacity"><i class="fa-solid fa-phone"></i>${C.topbarPhone}</a>` : ""}
+        ${C.topbarEmail ? `<a href="mailto:${C.topbarEmail}" class="flex items-center gap-2 hover:opacity-80 transition-opacity"><i class="fa-regular fa-envelope"></i>${C.topbarEmail}</a>` : ""}
+      </div>
+      <div class="flex items-center gap-3 shrink-0">
+        ${C.topbarSocials.map((s: any) => `<a href="${s.url || "#"}" class="w-5 h-5 rounded-full bg-white text-[#2d2e81] hover:bg-[#fa7202] hover:text-white flex items-center justify-center text-[11px] transition-colors" aria-label="${s.icon || "social"}"><i class="${s.icon || "fa-brands fa-facebook-f"}"></i></a>`).join("")}
+      </div>
+    </div>
+  </div>` : ""}
+  <div class="graduate-pill w-full bg-white">
+    <div class="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center gap-6">
+      <a href="${C.brandUrl}" class="flex items-center gap-2 shrink-0">
+        ${C.logoImage ? `<img src="${C.logoImage}" alt="${C.brand}" class="h-14 w-auto object-contain"/>` : `<div class="w-9 h-9 bg-[#fa7202] rounded-lg flex items-center justify-center text-white font-bold">${C.brandInitial}</div>
+        <span class="text-xl font-bold text-black tracking-tight">${C.brand}</span>`}
+      </a>
+      <div class="flex items-center gap-6 xl:gap-11">
+        <nav class="hidden lg:flex items-center gap-6 xl:gap-9 text-sm text-gray-500">
+          ${navLinks.map((l: any) => `<a href="${l.url}" class="hover:text-[#fa7202] transition-colors">${l.label}</a>`).join("")}
+        </nav>
+        <a href="${C.ctaUrl}" class="hidden sm:inline-flex items-center justify-center bg-[#fa7202] hover:bg-[#e86602] text-white font-medium text-sm h-[46px] px-9 rounded-2xl transition-colors">${C.ctaText}</a>
+        <button class="lg:hidden text-gray-900 text-xl" aria-label="Menú" type="button" onclick="this.closest('.graduate-pill').classList.toggle('graduate-menu-open')"><i class="fa-solid fa-bars"></i></button>
+      </div>
+    </div>
+    <nav class="graduate-mobile-nav hidden lg:hidden flex-col gap-1 px-6 pb-5 bg-white border-t border-gray-100">
+      ${navLinks.map((l: any) => `<a href="${l.url}" class="px-4 py-2.5 rounded-xl hover:bg-gray-100 text-gray-800 font-medium text-sm">${l.label}</a>`).join("")}
+      <a href="${C.ctaUrl}" class="sm:hidden mt-2 px-4 py-3 rounded-2xl bg-[#fa7202] text-white text-center font-medium text-sm">${C.ctaText}</a>
+    </nav>
+  </div>
+</header>`;
+      }
 return `${head}
 <header class="absolute top-0 left-0 w-full z-50">
   ${C.topbarEnabled ? `
@@ -474,6 +537,64 @@ return `${head}
       </div>
     </div>
   </div>
+</section>`;
+      }
+      if (C.heroStyle === "certificaciones") {
+        const words = String(C.marqueeText).split(",").map((w) => w.trim()).filter(Boolean);
+        // La pista se repite para que el desplazamiento (-50%) no tenga cortes.
+        const track = [...words, ...words, ...words, ...words].map((w) => `<span class="mr-10 lg:mr-12">${w}</span>`).join("");
+        return `
+<section id="inicio" class="graduate-poppins relative z-10 bg-[#f6f6ff]">
+  <div class="relative overflow-hidden">
+    <div class="absolute bottom-16 lg:bottom-5 left-0 w-full pointer-events-none select-none" aria-hidden="true">
+      <div class="graduate-marquee flex w-max whitespace-nowrap font-bold leading-tight text-6xl lg:text-[84px] text-[#2d2e81] opacity-40">${track}</div>
+    </div>
+    <div class="relative max-w-7xl mx-auto px-6 pt-40 lg:pt-[124px] grid lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_522px] gap-12 lg:gap-6">
+      <div class="lg:pt-[106px] lg:pb-40">
+        <span class="inline-block border border-[#fa7202] rounded-full px-5 py-1.5 text-xs font-semibold text-black">${C.tag}</span>
+        <h1 class="mt-3 font-bold">
+          <span class="block text-3xl sm:text-4xl xl:text-[44px] leading-tight text-black">${C.titleLine1}</span>
+          <span class="block text-5xl sm:text-7xl lg:text-6xl xl:text-[84px] leading-[1.08] xl:leading-[1.07] font-extrabold tracking-tight text-[#fa7202]">${C.titleHighlight}<br/>${C.titleLine2}</span>
+        </h1>
+        <div class="mt-7 flex items-center gap-6">
+          <div class="flex -space-x-3">
+            ${(C.studentAvatars || []).map((s: any) => `<img src="${s.image}" alt="${s.alt || "Estudiante"}" class="w-14 h-14 rounded-full border-2 border-white object-cover"/>`).join("")}
+          </div>
+          <div class="text-black">
+            <p class="text-3xl xl:text-4xl font-bold leading-none">${C.studentsValue}</p>
+            <p class="text-base font-medium leading-tight">${C.studentsLabel}</p>
+          </div>
+        </div>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="${C.primaryButtonUrl}" class="inline-flex items-center justify-center min-w-[178px] h-[46px] px-6 rounded-2xl bg-[#fa7202] hover:bg-[#e86602] border border-[#fa7202] text-white text-sm font-medium transition-colors">${C.primaryButtonText}</a>
+          <a href="${C.secondaryButtonUrl}" class="inline-flex items-center justify-center min-w-[178px] h-[46px] px-6 rounded-2xl bg-white border border-[#fa7202] text-[#fa7202] hover:bg-[#fa7202] hover:text-white text-sm font-medium transition-colors">${C.secondaryButtonText}</a>
+        </div>
+      </div>
+      <div class="relative w-full max-w-[522px] mx-auto h-[510px] sm:h-[700px] lg:h-[642px] lg:mt-[46px] lg:self-end">
+        <div class="absolute left-0 sm:-left-4 lg:-left-[100px] xl:-left-[120px] top-0 lg:top-[102px] w-[270px] xl:w-[340px] h-[104px] xl:h-[142px] rounded-2xl border border-[#fa7202] ${C.heroCutoutImage ? "bg-white/40" : "bg-white/80 z-10"}"></div>
+        <div class="absolute inset-x-0 bottom-0 lg:bottom-11 mx-auto w-full max-w-[400px] sm:max-w-[522px] aspect-square rounded-full overflow-hidden">
+          <div class="absolute inset-0 bg-[#2d2e81] opacity-40"></div>
+          ${C.heroCutoutImage ? "" : `<img src="${C.heroImage}" alt="${C.titleLine1} ${C.titleHighlight} ${C.titleLine2}" class="relative w-full h-full object-cover"/>`}
+        </div>
+        <div class="absolute left-0 sm:-left-4 lg:-left-[100px] xl:-left-[120px] top-0 lg:top-[102px] h-[104px] xl:h-[142px] ${C.heroCutoutImage ? "" : "z-10"} flex items-center gap-4 xl:gap-7 pl-5 xl:pl-7">
+          <div class="w-16 h-16 xl:w-[102px] xl:h-[102px] shrink-0 rounded-full bg-[#fa7202] text-white flex items-center justify-center text-2xl xl:text-4xl"><i class="${C.badgeIcon}"></i></div>
+          <div class="text-black">
+            <p class="text-3xl xl:text-[40px] font-bold leading-none">${C.badgeValue}</p>
+            <p class="mt-2 text-base xl:text-xl font-medium leading-tight">${C.badgeLabel}</p>
+          </div>
+        </div>
+        ${C.heroCutoutImage ? `<img src="${C.heroCutoutImage}" alt="${C.titleLine1} ${C.titleHighlight} ${C.titleLine2}" class="absolute -left-[6.7%] bottom-0 w-[113.4%] max-w-none h-[calc(100%-90px)] lg:h-full object-contain object-bottom"/>` : ""}
+        <div class="absolute right-0 min-[1440px]:-right-[78px] bottom-7 w-[140px] xl:w-[209px] py-4 xl:py-6 rounded-2xl border border-[#fa7202] bg-white/60 backdrop-blur-[2px] flex flex-col items-center text-center text-black">
+          <img src="${C.countryImage}" alt="${C.countryLabel}" class="w-16 h-16 xl:w-[108px] xl:h-[108px] rounded-full object-cover"/>
+          <p class="mt-3 xl:mt-4 text-2xl xl:text-[40px] font-bold leading-none">${C.countryValue}</p>
+          <p class="mt-1 xl:mt-2 text-sm xl:text-xl font-medium leading-tight">${C.countryLabel}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <a href="${C.scrollUrl}" aria-label="Ver más" class="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2 w-24 h-24 lg:w-[146px] lg:h-[146px] rounded-full bg-white/50 flex items-center justify-center group">
+    <span class="w-[76px] h-[76px] lg:w-[116px] lg:h-[116px] rounded-full bg-white text-[#fa7202] flex items-center justify-center text-2xl lg:text-4xl"><i class="fa-solid fa-arrow-down group-hover:translate-y-1 transition-transform"></i></span>
+  </a>
 </section>`;
       }
       if (C.heroStyle === "intro") {
@@ -599,6 +720,26 @@ return `${head}
     }
 
     case "clients": {
+      if (c.sectionStyle === "certificaciones") {
+        // Dos mitades iguales (el desplazamiento es -50%), cada una con al menos 8 logos para cubrir el ancho.
+        const track = (c.clients || []).map((l: any) => `<img src="${l.image || ""}" alt="${l.alt || "Logo"}" class="h-14 md:h-[74px] w-auto max-w-none object-contain mr-14 md:mr-24"/>`).join("");
+        const half = track.repeat(Math.ceil(8 / Math.max(1, (c.clients || []).length)));
+        return `
+<section class="graduate-poppins bg-[#2d2e81] relative overflow-hidden">
+  <div class="max-w-7xl mx-auto px-6 pt-20 lg:pt-14 pb-14">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div>
+        <span class="inline-block border border-white rounded-full px-5 py-1.5 text-xs font-medium text-white">${c.clientsEyebrow || "Formación de calidad"}</span>
+        <h2 class="mt-3 text-2xl md:text-[34px] font-semibold leading-tight md:leading-[1.05] text-white max-w-md">${c.clientsHeadline || "Con respaldo oficial y alianzas estratégicas"}</h2>
+      </div>
+      <a href="${c.clientsButtonUrl || "/nosotros"}" class="${CERT_BTN_WHITE} text-[#2d2e81] self-start md:self-auto shrink-0">${c.clientsButtonText || "Más sobre nosotros"}</a>
+    </div>
+    ${track ? `<div class="mt-8 xl:-mx-[52px] rounded-[32px] bg-white overflow-hidden py-8">
+      <div class="graduate-marquee flex items-center w-max">${half}${half}</div>
+    </div>` : ""}
+  </div>
+</section>`;
+      }
       const logos = C.clients || [];
       if (!logos.length) return null;
       return `
@@ -694,6 +835,56 @@ return `${head}
     }
 
     case "about": {
+      if (c.sectionStyle === "certificaciones") {
+        return `
+<section id="nosotros" class="graduate-poppins bg-white">
+  <div class="max-w-7xl mx-auto px-6 py-16 lg:py-20 grid lg:grid-cols-[582px_minmax(0,1fr)] gap-14 xl:gap-[114px] items-start">
+    <div class="grid grid-cols-2 gap-4 max-w-[582px] w-full mx-auto items-start">
+      <img src="${C.mainImage}" alt="${C.mainImageAlt}" class="w-full h-[300px] sm:h-[435px] object-cover rounded-[22px]"/>
+      <div class="space-y-5">
+        <div class="grid grid-cols-2 gap-4">
+          ${(c.aboutStats || [{ value: "+5", label: "Años de Experiencia" }, { value: "+4", label: "Cursos y Capacitaciones" }]).map((st: any, i: number) => `
+          <div class="h-[110px] sm:h-[140px] rounded-[20px] ${i % 2 ? "bg-[#fa7202]" : "bg-[#2d2e81]"} text-white flex flex-col items-center justify-center text-center px-1">
+            <p class="text-3xl sm:text-5xl font-bold leading-none">${st.value || ""}</p>
+            <p class="mt-1.5 text-[10px] sm:text-xs font-medium leading-tight">${st.label || ""}</p>
+          </div>`).join("")}
+        </div>
+        <img src="${C.secondaryImage}" alt="${C.secondaryImageAlt}" class="w-full h-[240px] sm:h-[375px] object-cover rounded-[22px]"/>
+      </div>
+    </div>
+    <div>
+      <span class="${CERT_PILL}">${c.aboutEyebrow || "Reconocidos a nivel nacional"}</span>
+      <h2 class="${CERT_TITLE}">${c.aboutHeadline || "Impulsando tu futuro con formación certificada"}</h2>
+      <p class="mt-5 text-base text-gray-500 leading-snug max-w-[430px]">${c.aboutText || "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación."}</p>
+      <div class="mt-8 space-y-10">
+        ${(c.aboutItems || [
+          { icon: "fa-solid fa-award", title: "Certificaciones", desc: "Avaladas por el Ministerio del Trabajo y Educación" },
+          { icon: "fa-regular fa-building", title: "Convenios", desc: "Con empresas líderes para potenciar tu empleabilidad" },
+        ]).map((f: any) => `
+        <div class="flex items-start gap-6">
+          <div class="w-[73px] h-[73px] shrink-0 rounded-full bg-[#2d2e81] text-white flex items-center justify-center text-2xl"><i class="${f.icon || "fa-solid fa-check"}"></i></div>
+          <div>
+            <h3 class="text-xl font-semibold text-black">${f.title || ""}</h3>
+            <p class="mt-2 text-base text-gray-500 leading-snug max-w-[330px]">${f.desc || ""}</p>
+          </div>
+        </div>`).join("")}
+      </div>
+      <div class="mt-9 pt-7 border-t border-gray-200 flex flex-wrap items-center gap-6">
+        <a href="${c.aboutButtonUrl || "/nosotros"}" class="${CERT_BTN_ORANGE}">${c.aboutButtonText || "Más sobre nosotros"}</a>
+        <div class="flex items-center gap-4">
+          <div class="flex -space-x-2.5">
+            ${(C.studentAvatars || []).map((a: any) => `<img src="${a.image}" alt="${a.alt || "Estudiante"}" class="w-11 h-11 rounded-full border-2 border-white object-cover"/>`).join("")}
+          </div>
+          <div class="text-black">
+            <p class="text-2xl font-bold leading-none">${C.studentsValue}</p>
+            <p class="text-xs font-medium">${C.studentsLabel}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`;
+      }
       const feats = (C.aboutFeatures && C.aboutFeatures.length) ? C.aboutFeatures : [];
       return `
 <section id="nosotros" class="py-24 bg-white relative overflow-hidden">
@@ -742,6 +933,43 @@ return `${head}
     }
 
     case "services": {
+      if (c.sectionStyle === "certificaciones") {
+        return `
+<section id="capacitaciones" class="graduate-poppins bg-white">
+  <div class="relative px-6">
+    <div class="absolute inset-x-0 top-0 h-1/2 bg-[#f6f6ff]"></div>
+    <div class="relative max-w-[715px] mx-auto rounded-[32px] border border-[#a8dcfa] bg-[#d6effe] px-6 md:px-10 py-8 flex flex-col md:flex-row items-center gap-5 text-center md:text-left">
+      <i class="${c.promoIcon || "fa-solid fa-user-graduate"} text-5xl text-[#5d6b7a]"></i>
+      <div class="flex-1 text-[#5d6b7a]">
+        <p class="text-sm font-medium">${c.promoEyebrow || "Potencia tu talento"}</p>
+        <h2 class="text-xl font-semibold leading-tight">${c.promoTitle || "Con nuestras capacitaciones certificadas"}</h2>
+      </div>
+      <a href="${c.promoButtonUrl || "/cursos"}" class="${CERT_BTN_ORANGE} shrink-0">${c.promoButtonText || "Ver capacitaciones"}</a>
+    </div>
+  </div>
+  <div class="max-w-7xl mx-auto px-6 pt-16 lg:pt-[90px] pb-16 lg:pb-20 grid lg:grid-cols-2 gap-7">
+    ${(c.offers || [
+      { eyebrow: "Oferta", title: "Inscríbete con un amigo y obtén un descuento en tu matrícula", value: "25%", valueLabel: "de descuento", buttonText: "Inscríbete aquí", buttonUrl: "#contacto", image: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop" },
+      { eyebrow: "Oferta", title: "Descuentos especiales para grupos empresariales ¡Capacita a tu equipo ahora!", value: "35%", valueLabel: "de descuento", buttonText: "Inscríbete aquí", buttonUrl: "#contacto", image: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop" },
+    ]).map((o: any, i: number) => `
+    <div class="relative rounded-[32px] overflow-hidden isolate min-h-[264px] flex items-center ${i % 2 ? "bg-[#2d2e81]" : "bg-[#fa7202]"}">
+      ${o.image ? `<img src="${o.image}" alt="" class="absolute inset-0 w-full h-full object-cover grayscale"/>` : ""}
+      <div class="absolute inset-0 ${i % 2 ? "bg-[#2d2e81]" : "bg-[#fa7202]"} ${o.image ? "mix-blend-multiply" : ""}"></div>
+      <div class="relative w-full p-8 md:px-14 flex flex-col sm:flex-row sm:items-center justify-between gap-6 text-white">
+        <div class="max-w-[300px]">
+          <p class="text-xs font-medium">${o.eyebrow || ""}</p>
+          <h3 class="text-xl font-semibold leading-tight">${o.title || ""}</h3>
+          <a href="${o.buttonUrl || "#contacto"}" class="mt-5 ${i % 2 ? CERT_BTN_ORANGE : CERT_BTN_WHITE + " text-[#fa7202]"}">${o.buttonText || "Inscríbete aquí"}</a>
+        </div>
+        <div class="shrink-0">
+          <p class="text-6xl xl:text-[80px] font-extrabold leading-none">${o.value || ""}</p>
+          <p class="mt-1 text-sm font-medium">${o.valueLabel || ""}</p>
+        </div>
+      </div>
+    </div>`).join("")}
+  </div>
+</section>`;
+      }
       return `
 <section id="${C.servicesId}" class="py-24 bg-[#f8fafc] relative">
   <div class="max-w-7xl mx-auto px-6">
@@ -809,6 +1037,38 @@ return `${head}
     }
 
     case "features": {
+      if (c.sectionStyle === "certificaciones") {
+        return `
+<section id="academia" class="graduate-poppins bg-[#f6f6ff]">
+  <div class="max-w-7xl mx-auto px-6 pt-20 lg:pt-[104px] pb-14">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div>
+        <span class="${CERT_PILL}">${c.coursesEyebrow || "Nuestros cursos"}</span>
+        <h2 class="${CERT_TITLE} max-w-md">${c.coursesTitle || "Cursos Certificados con Aval Oficial"}</h2>
+      </div>
+      <a href="${c.coursesButtonUrl || "/cursos"}" class="${CERT_BTN_ORANGE} self-start md:self-auto shrink-0">${c.coursesButtonText || "Ver cursos"}</a>
+    </div>
+    <div class="mt-10 grid md:grid-cols-2 lg:grid-cols-3 gap-8 xl:gap-[58px]">
+      ${(c.courses || []).map((course: any) => `
+      <div class="bg-white rounded-[18px] p-2.5 pb-5 flex flex-col">
+        <div class="relative h-[272px] rounded-[18px] overflow-hidden bg-[#d9d9d9]">
+          ${course.image ? `<img src="${course.image}" alt="${course.title || "Curso"}" class="w-full h-full object-cover"/>` : ""}
+          ${course.duration ? `<span class="absolute top-4 left-5 inline-flex items-center gap-2 h-12 px-5 rounded-full bg-[#fa7202] text-white text-base font-medium"><i class="fa-regular fa-clock"></i>${course.duration}</span>` : ""}
+        </div>
+        <div class="px-5 pt-5 flex flex-col flex-1">
+          <h3 class="text-xl font-semibold leading-tight text-black flex-1">${course.title || ""}</h3>
+          <ul class="mt-5 pt-5 border-t border-gray-100 space-y-3 text-base text-gray-500">
+            ${course.pricePresencial ? `<li class="flex items-center justify-between gap-3"><span class="flex items-center gap-2.5"><i class="fa-regular fa-user w-4 text-center text-[#fa7202]"></i>${course.labelPresencial || "Presencial"}</span><span>${course.pricePresencial}</span></li>` : ""}
+            ${course.priceOnline ? `<li class="flex items-center justify-between gap-3"><span class="flex items-center gap-2.5"><i class="fa-solid fa-video w-4 text-center text-[#fa7202]"></i>${course.labelOnline || "Online"}</span><span>${course.priceOnline}</span></li>` : ""}
+            ${course.note ? `<li class="flex items-center gap-2.5"><i class="fa-solid fa-award w-4 text-center text-[#fa7202]"></i>${course.note}</li>` : ""}
+          </ul>
+        </div>
+        <a href="${course.buttonUrl || "#contacto"}" class="mt-5 mx-1 h-[51px] rounded-full bg-[#fa7202] hover:bg-[#e86602] text-white text-lg font-medium flex items-center justify-center transition-colors">${course.buttonText || "Inscríbete aquí"}</a>
+      </div>`).join("")}
+    </div>
+  </div>
+</section>`;
+      }
       const courses = (C.courses && C.courses.length ? C.courses : C.courses) || [];
       return `
 <section id="academia" class="py-24 bg-white relative overflow-hidden">
@@ -844,6 +1104,55 @@ return `${head}
     }
 
     case "testimonials": {
+      if (c.sectionStyle === "certificaciones") {
+        const quotes = c.testimonials || [];
+        const isFile = /\.(mp4|webm)(\?|$)/i.test(c.videoUrl || "");
+        const go = "var r=this.closest('.graduate-testi'),t=r.querySelector('.graduate-track'),i=+this.dataset.i;t.scrollTo({left:t.clientWidth*i,behavior:'smooth'})";
+        const sync = "var i=Math.round(this.scrollLeft/this.clientWidth);this.closest('.graduate-testi').querySelectorAll('[data-i]').forEach(function(d,n){d.style.opacity=n===i?1:.25})";
+        return `
+<section class="graduate-poppins bg-white relative">
+  <div class="absolute inset-x-0 bottom-0 top-[40%] lg:top-[290px] bg-[#2d2e81]"></div>
+  <div class="relative max-w-[1188px] mx-auto px-6 pt-10">
+    <div class="grid ${c.videoImage || c.videoUrl ? "lg:grid-cols-[minmax(0,1fr)_458px]" : ""} gap-5">
+      <div class="graduate-testi bg-white rounded-[32px] shadow-[0_10px_30px_rgba(0,0,0,0.12)] px-6 py-8 md:px-[82px] md:py-8 min-h-[468px] flex flex-col min-w-0">
+        <div><span class="${CERT_PILL}">${c.testiPill || "Testimonios"}</span></div>
+        <h2 class="${CERT_TITLE} max-w-[420px]">${c.testiHeadline || "Historias de Éxito: Nuestra Mejor Garantía"}</h2>
+        <div class="graduate-track mt-7 flex-1 flex overflow-x-auto snap-x snap-mandatory" style="scrollbar-width:none" onscroll="${sync}">
+          ${quotes.map((t: any) => `
+          <div class="w-full shrink-0 snap-start flex flex-col justify-between gap-7">
+            <p class="text-base text-gray-500 leading-[1.45]">${t.quote || ""}</p>
+            <div class="flex items-center gap-4">
+              ${t.avatar ? `<img src="${t.avatar}" alt="${t.name || ""}" class="w-[68px] h-[68px] rounded-full object-cover"/>` : `<div class="w-[68px] h-[68px] rounded-full bg-[#d9d9d9]"></div>`}
+              <div>
+                <p class="text-xl font-semibold text-black">${t.name || ""}</p>
+                <p class="text-base text-[#2d2e81]">${t.role || ""}</p>
+              </div>
+            </div>
+          </div>`).join("")}
+        </div>
+        ${quotes.length > 1 ? `<div class="mt-6 flex justify-center gap-2">${quotes.map((_t: any, i: number) => `<button type="button" data-i="${i}" aria-label="Testimonio ${i + 1}" class="w-2.5 h-2.5 rounded-full bg-[#fa7202]" style="opacity:${i ? ".25" : "1"}" onclick="${go}"></button>`).join("")}</div>` : ""}
+      </div>
+      ${c.videoImage || c.videoUrl ? `<div class="relative rounded-[32px] overflow-hidden min-h-[468px] bg-[#d9d9d9]">
+        ${isFile ? `<video src="${c.videoUrl}" poster="${c.videoImage || ""}" controls playsinline preload="none" class="absolute inset-0 w-full h-full object-cover"></video>` : `
+        ${c.videoImage ? `<img src="${c.videoImage}" alt="${c.testiPill || "Testimonios"}" class="absolute inset-0 w-full h-full object-cover"/>` : ""}
+        ${c.videoUrl ? `<a href="${c.videoUrl}" target="_blank" rel="noopener" aria-label="Ver video" class="absolute inset-0 flex items-center justify-center group"><span class="w-[120px] h-[120px] rounded-full bg-white text-[#fa7202] text-5xl flex items-center justify-center group-hover:scale-105 transition-transform"><i class="fa-regular fa-circle-play"></i></span></a>` : ""}`}
+      </div>` : ""}
+    </div>
+  </div>
+  <div class="relative max-w-7xl mx-auto px-6 pt-16 lg:pt-[92px] pb-16 lg:pb-[96px] grid grid-cols-2 lg:grid-cols-4 gap-y-12 text-white text-center">
+    ${(c.resultStats || [
+      { value: "+200", label: "Estudiantes" },
+      { value: "+50", label: "Empresas capacitadas" },
+      { value: "+5", label: "Años de Experiencia" },
+      { value: "100%", label: "De satisfacción" },
+    ]).map((r: any, i: number) => `
+    <div class="px-2 ${i ? "lg:border-l border-white" : ""}">
+      <p class="text-5xl xl:text-[78px] font-bold leading-none">${r.value || ""}</p>
+      <p class="mt-3 mx-auto max-w-[130px] text-base font-medium leading-tight">${r.label || ""}</p>
+    </div>`).join("")}
+  </div>
+</section>`;
+      }
       const items = (C.testimonials && C.testimonials.length ? C.testimonials : C.testimonials) || [];
       return `
 <section class="py-24 bg-white relative overflow-hidden">
@@ -904,7 +1213,48 @@ return `${head}
 </section>`;
     }
 
+    case "gallery": {
+      return `
+<section id="blog" class="graduate-poppins bg-white">
+  <div class="max-w-7xl mx-auto px-6 pt-16 lg:pt-[120px] pb-16">
+    <span class="${CERT_PILL}">${c.blogEyebrow || "Nuestro Blog"}</span>
+    <h2 class="${CERT_TITLE} max-w-[380px]">${c.blogTitle || "Descubre, Aprende y Crece"}</h2>
+    <div class="mt-9 grid md:grid-cols-2 lg:grid-cols-3 gap-10 xl:gap-[60px]">
+      ${(c.posts || [
+        { title: "Certificaciones Avaladas: Tu Pasaporte al Éxito", desc: "Descubre cómo nuestras certificaciones reconocidas por el Ministerio del Trabajo y la SENESCYT pueden impulsar tu carrera y abrir nuevas oportunidades.", image: "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?q=80&w=800&auto=format&fit=crop", linkText: "Ver artículo", url: "/blog" },
+        { title: "Capacita a Tu Equipo y Potencia Resultados", desc: "Conoce los beneficios de nuestras capacitaciones para grupos empresariales y cómo mejorar el rendimiento de tu equipo con formación de calidad.", image: "https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=800&auto=format&fit=crop", linkText: "Ver artículo", url: "/blog" },
+        { title: "Cursos Actualizados para el Mundo Laboral", desc: "Explora nuestros cursos diseñados por profesionales del sector y mantente a la vanguardia con conocimientos clave para el mercado actual.", image: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=800&auto=format&fit=crop", linkText: "Ver artículo", url: "/blog" },
+      ]).map((p: any) => `
+      <article class="flex flex-col">
+        <img src="${p.image || ""}" alt="${p.title || ""}" class="w-full h-[260px] lg:h-[310px] object-cover rounded-[40px] bg-[#d9d9d9]"/>
+        <h3 class="mt-9 text-xl font-semibold leading-tight text-black">${p.title || ""}</h3>
+        <p class="mt-5 text-base text-gray-500 leading-snug flex-1">${p.desc || ""}</p>
+        <a href="${p.url || "/blog"}" class="mt-6 inline-flex items-center gap-3 text-base font-medium text-[#2d2e81] group">${p.linkText || "Ver artículo"}<span class="w-[34px] h-[34px] rounded-full bg-[#2d2e81] text-white text-sm flex items-center justify-center"><i class="fa-solid fa-arrow-right -rotate-45"></i></span></a>
+      </article>`).join("")}
+    </div>
+  </div>
+</section>`;
+    }
+
     case "cta":
+      if (c.sectionStyle === "certificaciones") {
+        return `
+<section class="graduate-poppins bg-white relative pt-20">
+  <div class="absolute inset-x-0 bottom-0 h-[117px] bg-[#2d2e81]"></div>
+  <div class="relative px-6">
+    <div class="relative max-w-[966px] mx-auto min-h-[234px]">
+      <div class="absolute inset-0 rounded-[40px] overflow-hidden isolate bg-[#fa7202]">
+        ${c.ctaBackground ? `<img src="${c.ctaBackground}" alt="" class="absolute inset-0 w-full h-full object-cover grayscale"/><div class="absolute inset-0 bg-[#fa7202] mix-blend-multiply"></div>` : ""}
+      </div>
+      ${c.ctaImage ? `<img src="${c.ctaImage}" alt="" class="hidden md:block absolute left-6 bottom-0 h-[313px] w-auto max-w-[300px] object-contain object-bottom"/>` : ""}
+      <div class="relative min-h-[234px] flex flex-col justify-center items-start px-8 py-10 ${c.ctaImage ? "md:pl-[356px]" : "md:items-center md:text-center"}">
+        <h2 class="text-2xl md:text-[32px] font-semibold leading-tight text-white max-w-[460px]">${c.ctaHeadline || "¡Da el siguiente paso en tu crecimiento profesional!"}</h2>
+        <a href="${c.ctaButtonUrl || "#contacto"}" class="mt-5 ${CERT_BTN_WHITE} text-[#fa7202]">${c.ctaButtonText || "Inscríbete aquí"}</a>
+      </div>
+    </div>
+  </div>
+</section>`;
+      }
       return `
 <section class="py-24 bg-white relative overflow-hidden">
   <div class="max-w-7xl mx-auto px-6 relative z-10">
@@ -933,6 +1283,40 @@ return `${head}
 </section>`;
 
     case "footer":
+      if (c.sectionStyle === "certificaciones") {
+        const head2 = "text-xl font-semibold text-white after:block after:mt-1.5 after:w-7 after:h-0.5 after:bg-white";
+        return `
+<footer id="contacto" class="graduate-poppins bg-[#2d2e81] text-white">
+  <div class="max-w-7xl mx-auto px-6 pt-12 pb-10">
+    <div class="grid sm:grid-cols-2 lg:grid-cols-[1.75fr_0.9fr_1.1fr_1.5fr] gap-10">
+      <div>
+        <a href="${c.brandUrl || "/"}" class="inline-block">${c.footerLogo ? `<img src="${c.footerLogo}" alt="${C.footerBrand}" class="h-[76px] w-auto object-contain"/>` : `<span class="text-3xl font-bold">${C.footerBrand}</span>`}</a>
+        <p class="mt-6 text-base leading-snug max-w-[300px]">${c.footerText || "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación."}</p>
+        <div class="mt-7 flex gap-3">
+          ${(C.socials || []).map((n: any) => `<a href="${n.url || "#"}" aria-label="${n.label || n.icon || "social"}" class="w-8 h-8 rounded-full bg-white text-[#2d2e81] hover:bg-[#fa7202] hover:text-white flex items-center justify-center transition-colors"><i class="${n.icon || "fa-brands fa-facebook-f"}"></i></a>`).join("")}
+        </div>
+      </div>
+      <div>
+        <h4 class="${head2}">${c.menuTitle || "Menú"}</h4>
+        <ul class="mt-7 space-y-5 text-base font-medium">${(C.navLinks || []).map((l: any) => `<li><a href="${l.url || "#"}" class="hover:text-[#fa7202] transition-colors">${l.label}</a></li>`).join("")}</ul>
+      </div>
+      <div>
+        <h4 class="${head2}">${c.companyTitle || "La empresa"}</h4>
+        <ul class="mt-7 space-y-5 text-base font-medium">${(C.legalLinks || []).map((l: any) => `<li><a href="${l.url || "#"}" class="hover:text-[#fa7202] transition-colors">${l.label}</a></li>`).join("")}</ul>
+      </div>
+      <div>
+        <h4 class="${head2}">${c.contactHeading || "Contáctanos"}</h4>
+        <ul class="mt-7 space-y-5 text-base font-medium">
+          <li class="flex items-center gap-3"><i class="fa-solid fa-phone w-5 text-center"></i><a href="tel:${C.phoneTel}" class="hover:text-[#fa7202] transition-colors">${C.phone}</a></li>
+          <li class="flex items-start gap-3"><i class="fa-solid fa-location-dot w-5 text-center mt-1"></i><span class="leading-tight">${C.locationTitle}<br/>${C.locationSub}</span></li>
+          <li class="flex items-center gap-3"><i class="fa-regular fa-envelope w-5 text-center"></i><a href="mailto:${C.email}" class="hover:text-[#fa7202] transition-colors">${C.email}</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="mt-16 text-center text-sm font-medium">${C.copyright}</p>
+  </div>
+</footer>`;
+      }
       return `
 <footer id="contacto" class="bg-[#030312] text-white pt-20 pb-10 relative overflow-hidden">
   <div class="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-[#fa7202]/50 to-transparent"></div>

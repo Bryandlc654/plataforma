@@ -3,6 +3,10 @@ const { PrismaClient } = require("@prisma/client");
 const p = new PrismaClient();
 
 const IMG = {
+  // Se sirven desde apps/web/public: la web debe estar desplegada antes de ejecutar este seed.
+  heroCutout: "https://klibix.com/images/templates/graduate/hero-estudiante.webp",
+  logoClaro: "https://klibix.com/images/templates/graduate/logo-claro.webp",
+  flagEcuador: "https://klibix.com/images/templates/graduate/bandera-ecuador.webp",
   heroBg: "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?q=80&w=2070&auto=format&fit=crop",
   cardAgency: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=600&auto=format&fit=crop",
   cardEcom: "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?q=80&w=600&auto=format&fit=crop",
@@ -27,247 +31,339 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "#inicio",
+          headerStyle: "barra",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
           links: [
             { label: "Inicio", url: "#inicio" },
-            { label: "Nosotros", url: "/nosotros" },
+            { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "#academia" },
+            { label: "Contacto", url: "#contacto" },
           ],
-          ctaText: "Hablemos",
+          ctaText: "Inscríbete aquí",
           ctaUrl: "#contacto",
         }, sortOrder: 0 },
 
         { type: "hero", content: {
           variant: "graduate",
-          heroStyle: "light",
+          heroStyle: "certificaciones",
+          // Foto normal dentro del círculo. Con un PNG sin fondo en heroCutoutImage, la persona sobresale del círculo.
           heroImage: IMG.cardAgency,
-          tag: "Agencia & Academia Digital",
+          heroCutoutImage: IMG.heroCutout,
+          tag: "¡Impulsa tu futuro!",
           titleLine1: "Certificaciones en",
           titleHighlight: "Marketing y",
-          titleLine2: "Tecnología.",
-          subtitle: "Certifícate en marketing digital y tecnología con programas 100% prácticos. Aprende con expertos que escalan marcas reales en Ecuador, con mentoría y certificado avalado.",
-          primaryButtonText: "Ver certificaciones",
-          primaryButtonUrl: "#academia",
-          secondaryButtonText: "Asesoría Gratuita",
-          secondaryButtonUrl: "#contacto",
-          badgeIcon: "fa-solid fa-award",
-          badgeLabel: "Graduados",
-          badgeValue: "+500",
+          titleLine2: "Tecnología",
+          studentsValue: "+200",
+          studentsLabel: "Estudiantes",
+          primaryButtonText: "Inscríbete ahora",
+          primaryButtonUrl: "#contacto",
+          secondaryButtonText: "Ver cursos",
+          secondaryButtonUrl: "/cursos",
+          badgeIcon: "fa-solid fa-graduation-cap",
+          badgeValue: "3",
+          badgeLabel: "Certificaciones",
+          countryImage: IMG.flagEcuador,
+          countryValue: "100%",
+          countryLabel: "Ecuatorianos",
+          marqueeText: "Marketing, Ads, Diseño, Tecnología, Contenido",
+          scrollUrl: "#academia",
         }, sortOrder: 1 },
 
         { type: "clients", content: {
           variant: "graduate",
-          clientsTitle: "Formación de calidad",
+          sectionStyle: "certificaciones",
+          clientsEyebrow: "Formación de calidad",
+          clientsHeadline: "Con respaldo oficial y alianzas estratégicas",
+          clientsButtonText: "Más sobre nosotros",
+          clientsButtonUrl: "/nosotros",
           clients: [
-            { image: "https://placehold.co/200x80/ffffff/6b7280?text=Graduate", alt: "Graduate" },
-            { image: "https://placehold.co/200x80/ffffff/6b7280?text=Meta Ads", alt: "Meta Ads" },
-            { image: "https://placehold.co/200x80/ffffff/6b7280?text=E-commerce", alt: "E-commerce" },
-            { image: "https://placehold.co/200x80/ffffff/6b7280?text=IA", alt: "Inteligencia Artificial" },
-          ],
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=Graduate",
+              alt: "Graduate"
+            },
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=Meta Ads",
+              alt: "Meta Ads"
+            },
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=E-commerce",
+              alt: "E-commerce"
+            },
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=IA",
+              alt: "Inteligencia Artificial"
+            }
+          ]
         }, sortOrder: 2 },
 
         { type: "features", content: {
           variant: "graduate",
-          academiaEyebrow: "Nuestra Formación",
-          academiaEyebrowIcon: "fa-solid fa-graduation-cap",
-          academiaTitleLine1: "Nuestros",
-          academiaHighlight: "Cursos.",
-          academiaRightText: "Programas 100% prácticos que te preparan para vender, comunicar y crecer en el mundo digital.",
-          academiaLinkText: "Ver todos los programas",
-          academiaLinkUrl: "#contacto",
+          sectionStyle: "certificaciones",
+          coursesEyebrow: "Nuestros cursos",
+          coursesTitle: "Cursos Certificados con Aval Oficial",
+          coursesButtonText: "Ver cursos",
+          coursesButtonUrl: "/cursos",
           courses: [
             {
-              image: "https://placehold.co/600x400/f97316/white?text=Meta+Ads",
-              badge: "Más solicitado",
-              title: "Master en Meta Ads",
-              desc: "Domina campañas rentables en Facebook e Instagram. Segmentación, Pixel y optimización real.",
-              duration: "12 Horas",
-              buttonText: "Inscríbete",
-              buttonUrl: "#contacto",
+              image: "",
+              duration: "80 horas",
+              title: "Curso completo de marketing digital",
+              labelPresencial: "Presencial",
+              pricePresencial: "$ 350.00 + IVA",
+              labelOnline: "Online",
+              priceOnline: "$ 175.00 + IVA",
+              note: "Incluye Certificación",
+              buttonText: "Inscríbete aquí",
+              buttonUrl: "#contacto"
             },
             {
-              image: "https://placehold.co/600x400/2d2e81/white?text=Marketing+Digital",
-              title: "Marketing Digital Ecuador",
-              desc: "Aprende a vender con WhatsApp Business, contenido y la mejor estrategia para el mercado local.",
-              duration: "16 Horas",
-              buttonText: "Inscríbete",
-              buttonUrl: "#contacto",
+              image: "",
+              duration: "30 horas",
+              title: "Curso de especialización en ADS",
+              labelPresencial: "Presencial",
+              pricePresencial: "$ 475.00 + IVA",
+              labelOnline: "Online",
+              priceOnline: "$ 250.00 + IVA",
+              note: "Incluye Certificación",
+              buttonText: "Inscríbete aquí",
+              buttonUrl: "#contacto"
             },
             {
-              image: "https://placehold.co/600x400/e86602/white?text=Contenido",
-              title: "Estrategia de Contenido",
-              desc: "Crea un plan de contenido infalible para vender con Reels, TikToks y posts de alto impacto.",
-              duration: "10 Horas",
-              buttonText: "Inscríbete",
-              buttonUrl: "#contacto",
-            },
-          ],
+              image: "",
+              duration: "40 horas",
+              title: "Curso de creación y diseño de páginas web",
+              labelPresencial: "Presencial",
+              pricePresencial: "$ 450.00 + IVA",
+              labelOnline: "Online",
+              priceOnline: "$ 250.00 + IVA",
+              note: "Incluye Certificación",
+              buttonText: "Inscríbete aquí",
+              buttonUrl: "#contacto"
+            }
+          ]
         }, sortOrder: 3 },
-
-        { type: "about", content: {
-          variant: "graduate",
-          eyebrow: "Nuestra Esencia",
-          aboutTitleLine1: "Transformamos",
-          aboutTitleHighlight1: "seguidores en",
-          aboutTitleHighlight2: "clientes reales.",
-          description: 'En <strong>Academia Graduate</strong> no somos una agencia tradicional. Somos tu equipo de crecimiento estratégico. Olvídate de los "likes" vacíos; nos enfocamos en el <strong>ROI (Retorno de Inversión)</strong> y en enseñar metodologías 100% prácticas.',
-          features: [
-            { icon: "fa-solid fa-bullseye", color: "#7dd958", title: "Estrategia Local", desc: "Conocemos el mercado ecuatoriano y cómo conectar con tu audiencia." },
-            { icon: "fa-solid fa-handshake", color: "#21b1fe", title: "Acompañamiento", desc: "No te dejamos solo. Te educamos mientras crecemos juntos." },
-          ],
-          mainImage: IMG.aboutMain,
-          mainImageAlt: "Equipo",
-          secondaryImage: IMG.aboutSecondary,
-          secondaryImageAlt: "Trabajo en equipo",
-          badgeValue: "+5",
-          badgeLabel: "Años de<br/>Experiencia",
-        }, sortOrder: 4 },
 
         { type: "services", content: {
           variant: "graduate",
-          servicesEyebrow: "Lo que hacemos por ti",
-          servicesEyebrowIcon: "fa-solid fa-fire",
-          servicesTitleLine1: "Soluciones Integrales",
-          servicesTitleLine2: "de",
-          servicesHighlight: "Marketing",
-          servicesSubtitle: "No ofrecemos paquetes genéricos. Diseñamos ecosistemas digitales a medida para escalar las ventas de tu negocio.",
-          cards: [
+          sectionStyle: "certificaciones",
+          promoIcon: "fa-solid fa-user-graduate",
+          promoEyebrow: "Potencia tu talento",
+          promoTitle: "Con nuestras capacitaciones certificadas",
+          promoButtonText: "Ver capacitaciones",
+          promoButtonUrl: "/cursos",
+          offers: [
             {
-              colSpan: "lg:col-span-2",
-              dark: false,
-              icon: "fa-solid fa-bullhorn",
-              iconBg: "from-[#2d2e81] to-blue-600",
-              iconShadow: "shadow-blue-500/30",
-              title: "Tráfico y Captación (Ads)",
-              titleSize: "text-3xl",
-              desc: "Campañas de alta conversión en Meta (Facebook/Instagram) y Google Ads. Llevamos a tu cliente ideal directamente a tu WhatsApp o página web.",
-              blob: "from-blue-100",
-              checks: ["Segmentación avanzada", "Optimización de presupuesto", "Retargeting estratégico", "Reportes de rendimiento"],
-            },
-            {
-              icon: "fa-solid fa-pen-nib",
-              iconBg: "from-[#fa7202] to-[#ffb347]",
-              iconShadow: "shadow-orange-500/30",
-              title: "Contenido que Vende",
-              titleSize: "text-2xl",
-              desc: "Estrategias orgánicas, guiones para Reels/TikToks y diseño de posts que construyen autoridad y educan a tu cliente.",
-              blob: "from-orange-100",
-              linkColor: "text-[#fa7202]",
-              linkText: "Saber más",
-              linkUrl: "#contacto",
-            },
-            {
-              icon: "fa-solid fa-laptop-code",
-              iconBg: "from-[#21b1fe] to-sky-400",
-              iconShadow: "shadow-sky-500/30",
-              title: "Digitalización Web",
-              titleSize: "text-2xl",
-              desc: "Diseño de landing pages, embudos de venta y tiendas virtuales optimizadas específicamente para maximizar conversiones.",
-              blob: "from-sky-100",
-              linkColor: "text-[#21b1fe]",
-              linkText: "Saber más",
-              linkUrl: "#contacto",
-            },
-            {
-              colSpan: "lg:col-span-2",
-              dark: true,
-              badge: "Para Equipos y Empresas",
-              icon: "fa-solid fa-users-gear",
-              title: "Capacitación In-House",
-              desc: "No solo te damos el pescado, te enseñamos a pescar. Entrenamos a tu equipo comercial o de marketing con tácticas modernas de cierre de ventas, atención por WhatsApp y gestión digital.",
-              buttonText: "Agendar Entrenamiento",
+              eyebrow: "Oferta",
+              title: "Inscríbete con un amigo y obtén un descuento en tu matrícula",
+              value: "25%",
+              valueLabel: "de descuento",
+              buttonText: "Inscríbete aquí",
               buttonUrl: "#contacto",
+              image: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop"
             },
+            {
+              eyebrow: "Oferta",
+              title: "Descuentos especiales para grupos empresariales ¡Capacita a tu equipo ahora!",
+              value: "35%",
+              valueLabel: "de descuento",
+              buttonText: "Inscríbete aquí",
+              buttonUrl: "#contacto",
+              image: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop"
+            }
+          ]
+        }, sortOrder: 4 },
+
+        { type: "about", content: {
+          variant: "graduate",
+          sectionStyle: "certificaciones",
+          mainImage: "https://images.unsplash.com/photo-1552664730-d307ca884978?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+          mainImageAlt: "Estudiantes de Graduate",
+          secondaryImage: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80",
+          secondaryImageAlt: "Entrega de certificados",
+          aboutStats: [
+            {
+              value: "+5",
+              label: "Años de Experiencia"
+            },
+            {
+              value: "+4",
+              label: "Cursos y Capacitaciones"
+            }
           ],
+          aboutEyebrow: "Reconocidos a nivel nacional",
+          aboutHeadline: "Impulsando tu futuro con formación certificada",
+          aboutText: "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación.",
+          aboutItems: [
+            {
+              icon: "fa-solid fa-award",
+              title: "Certificaciones",
+              desc: "Avaladas por el Ministerio del Trabajo y Educación"
+            },
+            {
+              icon: "fa-regular fa-building",
+              title: "Convenios",
+              desc: "Con empresas líderes para potenciar tu empleabilidad"
+            }
+          ],
+          aboutButtonText: "Más sobre nosotros",
+          aboutButtonUrl: "/nosotros",
+          studentsValue: "+200",
+          studentsLabel: "Estudiantes"
         }, sortOrder: 5 },
 
         { type: "testimonials", content: {
           variant: "graduate",
-          testiEyebrow: "Casos de Éxito",
-          testiTitleLine1: "Resultados que hablan por",
-          testiHighlight: "sí solos.",
-          testiSubtitle: "Únete a las decenas de emprendedores y empresas en Ecuador que ya escalaron sus ventas con nosotros.",
+          sectionStyle: "certificaciones",
+          testiPill: "Testimonios",
+          testiHeadline: "Historias de Éxito: Nuestra Mejor Garantía",
           testimonials: [
             {
-              large: true,
-              gradient: "from-[#2d2e81] to-[#0a0b2e]",
-              starColor: "text-[#fa7202]",
-              quote: '"Antes sentía que gastaba dinero en redes sociales sin ver retorno. Desde que aplicaron su estrategia y tomé su taller de ventas, nuestra facturación en la tienda física creció un 40% en apenas dos meses."',
+              quote: "Antes sentía que gastaba dinero en redes sociales sin ver retorno. Desde que aplicaron su estrategia y tomé su taller de ventas, nuestra facturación en la tienda física creció un 40% en apenas dos meses.",
               name: "María Fernanda L.",
               role: "Dueña de Boutique (Quito)",
-              roleColor: "text-blue-200",
-              avatar: IMG.avatar1,
-              online: true,
+              avatar: "https://i.pravatar.cc/150?img=32"
             },
             {
-              starColor: "text-[#21b1fe]",
-              borderHover: "hover:border-[#21b1fe]/30",
-              quote: '"El curso de Meta Ads fue un antes y un después. Por fin entiendo cómo funciona el Pixel y mis campañas ahora sí son rentables."',
+              quote: "El curso de Meta Ads fue un antes y un después. Por fin entiendo cómo funciona el Pixel y mis campañas ahora sí son rentables.",
               name: "Carlos M.",
               role: "Emprendedor E-commerce",
-              avatar: IMG.avatar2,
+              avatar: "https://i.pravatar.cc/150?img=11"
             },
             {
-              starColor: "text-[#fa7202]",
-              borderHover: "hover:border-[#fa7202]/30",
-              quote: '"La paciencia y el conocimiento del equipo Graduate es increíble. Nuestra clínica dental duplicó sus pacientes en 3 meses."',
+              quote: "La paciencia y el conocimiento del equipo Graduate es increíble. Nuestra clínica dental duplicó sus pacientes en 3 meses.",
               name: "Dra. Andrea V.",
               role: "Centro Odontológico",
-              avatar: IMG.avatar3,
+              avatar: "https://i.pravatar.cc/150?img=47"
+            }
+          ],
+          videoImage: "",
+          videoUrl: "",
+          resultStats: [
+            {
+              value: "+200",
+              label: "Estudiantes"
             },
-          ],
-          brands: [
-            { classes: "text-xl md:text-2xl font-black font-serif", title: "BRAND", accent: "ONE", color: "#2d2e81" },
-            { classes: "text-xl md:text-2xl font-black tracking-tighter", title: "STUDIO", accent: ".", color: "#fa7202" },
-            { classes: "text-xl md:text-2xl font-bold italic text-gray-600", title: "NaturaEcuador", accent: "", color: "#2d2e81" },
-            { classes: "text-xl md:text-2xl font-black font-mono", title: "Tech", accent: "Corp", color: "#7dd958" },
-          ],
+            {
+              value: "+50",
+              label: "Empresas capacitadas"
+            },
+            {
+              value: "+5",
+              label: "Años de Experiencia"
+            },
+            {
+              value: "100%",
+              label: "De satisfacción"
+            }
+          ]
         }, sortOrder: 6 },
+
+        { type: "gallery", content: {
+          variant: "graduate",
+          sectionStyle: "certificaciones",
+          blogEyebrow: "Nuestro Blog",
+          blogTitle: "Descubre, Aprende y Crece",
+          posts: [
+            {
+              title: "Certificaciones Avaladas: Tu Pasaporte al Éxito",
+              desc: "Descubre cómo nuestras certificaciones reconocidas por el Ministerio del Trabajo y la SENESCYT pueden impulsar tu carrera y abrir nuevas oportunidades.",
+              image: "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?q=80&w=800&auto=format&fit=crop",
+              linkText: "Ver artículo",
+              url: "/blog"
+            },
+            {
+              title: "Capacita a Tu Equipo y Potencia Resultados",
+              desc: "Conoce los beneficios de nuestras capacitaciones para grupos empresariales y cómo mejorar el rendimiento de tu equipo con formación de calidad.",
+              image: "https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=800&auto=format&fit=crop",
+              linkText: "Ver artículo",
+              url: "/blog"
+            },
+            {
+              title: "Cursos Actualizados para el Mundo Laboral",
+              desc: "Explora nuestros cursos diseñados por profesionales del sector y mantente a la vanguardia con conocimientos clave para el mercado actual.",
+              image: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=800&auto=format&fit=crop",
+              linkText: "Ver artículo",
+              url: "/blog"
+            }
+          ]
+        }, sortOrder: 7 },
 
         { type: "cta", content: {
           variant: "graduate",
-          ctaBadge: "Disponibilidad Inmediata",
-          ctaTitleLine1: "¿Listo para dar el",
-          ctaHighlight: "siguiente paso?",
-          ctaTitleGradient: "from-[#21b1fe] to-[#7dd958]",
-          ctaSubtitle: "Digitaliza y promociona tu negocio hoy mismo. No dejes que tu competencia se quede con los clientes que te buscan.",
-          cardTitle: "Hablemos ahora",
-          cardSubtitle: "Te asesoramos sin compromiso sobre la mejor estrategia para ti.",
-          whatsappButtonText: "Iniciar chat",
-          whatsappNumber: "593000000000",
-        }, sortOrder: 7 },
+          sectionStyle: "certificaciones",
+          ctaHeadline: "¡Da el siguiente paso en tu crecimiento profesional!",
+          ctaButtonText: "Inscríbete aquí",
+          ctaButtonUrl: "#contacto",
+          ctaBackground: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop",
+          ctaImage: ""
+        }, sortOrder: 8 },
 
         { type: "footer", content: {
           variant: "graduate",
+          sectionStyle: "certificaciones",
           brand: "Graduate.",
-          brandInitial: "g",
-          brandDesc: "Agencia y academia de marketing digital. Transformamos la manera en que los negocios crecen y se comunican en Ecuador.",
+          brandUrl: "/",
+          footerLogo: IMG.logoClaro,
+          footerText: "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación.",
           socials: [
-            { icon: "fa-brands fa-facebook-f", url: "#", hover: "hover:bg-[#2d2e81] hover:border-[#2d2e81]" },
-            { icon: "fa-brands fa-instagram", url: "#", hover: "hover:bg-gradient-to-tr hover:from-orange-500 hover:to-pink-500 hover:border-transparent" },
-            { icon: "fa-brands fa-whatsapp text-lg", url: "#", hover: "hover:bg-[#7dd958] hover:border-[#7dd958]" },
-            { icon: "fa-brands fa-tiktok", url: "#", hover: "hover:bg-black hover:border-black" },
+            {
+              icon: "fa-brands fa-facebook-f",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-instagram",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-tiktok",
+              url: "#"
+            }
           ],
-          navTitle: "Navegación",
+          menuTitle: "Menú",
           navLinks: [
-            { label: "Inicio", url: "#inicio" },
-            { label: "Nosotros", url: "/nosotros" },
-            { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "#academia" },
+            {
+              label: "Inicio",
+              url: "#inicio"
+            },
+            {
+              label: "Sobre Graduate",
+              url: "/nosotros"
+            },
+            {
+              label: "Cursos",
+              url: "/cursos"
+            },
+            { label: "Blog", url: "/blog" },
+            {
+              label: "Contáctanos",
+              url: "#contacto"
+            }
           ],
-          contactTitle: "Contacto",
-          locationTitle: "Quito, Ecuador",
-          locationSub: "Servicio remoto a nivel nacional.",
-          phone: "+593 99 999 9999",
-          phoneTel: "+593000000000",
-          email: "hola@graduate.com.ec",
-          copyright: "© 2026 Academia Graduate. Todos los derechos reservados.",
+          companyTitle: "La empresa",
           legalLinks: [
-            { label: "Términos de Servicio", url: "#" },
-            { label: "Privacidad", url: "#" },
+            {
+              label: "Políticas de privacidad",
+              url: "#"
+            },
+            {
+              label: "Términos y condiciones",
+              url: "#"
+            }
           ],
-          giantText: "GRADUATE",
-        }, sortOrder: 8 },
+          contactHeading: "Contáctanos",
+          phone: "+593 96 731 8085",
+          phoneTel: "+593967318085",
+          locationTitle: "Sto. Domingo de los Tsáchilas",
+          locationSub: "Av. Río Leila",
+          email: "info@graduate.ec",
+          copyright: "Copyright © graduate.ec | Todos los derechos reservados"
+        }, sortOrder: 9 },
       ]
     },
     {
@@ -278,13 +374,21 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "/",
+          headerStyle: "barra",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
           links: [
             { label: "Inicio", url: "/" },
-            { label: "Nosotros", url: "/nosotros" },
+            { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "/#academia" },
+            { label: "Contacto", url: "/#contacto" },
           ],
-          ctaText: "Hablemos",
+          ctaText: "Inscríbete aquí",
           ctaUrl: "/#contacto",
         }, sortOrder: 0 },
 
@@ -415,34 +519,63 @@ const tpl = {
 
         { type: "footer", content: {
           variant: "graduate",
+          sectionStyle: "certificaciones",
           brand: "Graduate.",
-          brandInitial: "g",
-          brandDesc: "Agencia y academia de marketing digital. Transformamos la manera en que los negocios crecen y se comunican en Ecuador.",
+          brandUrl: "/",
+          footerLogo: IMG.logoClaro,
+          footerText: "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación.",
           socials: [
-            { icon: "fa-brands fa-facebook-f", url: "#", hover: "hover:bg-[#2d2e81] hover:border-[#2d2e81]" },
-            { icon: "fa-brands fa-instagram", url: "#", hover: "hover:bg-gradient-to-tr hover:from-orange-500 hover:to-pink-500 hover:border-transparent" },
-            { icon: "fa-brands fa-whatsapp text-lg", url: "#", hover: "hover:bg-[#7dd958] hover:border-[#7dd958]" },
-            { icon: "fa-brands fa-tiktok", url: "#", hover: "hover:bg-black hover:border-black" },
+            {
+              icon: "fa-brands fa-facebook-f",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-instagram",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-tiktok",
+              url: "#"
+            }
           ],
-          navTitle: "Navegación",
+          menuTitle: "Menú",
           navLinks: [
-            { label: "Inicio", url: "/" },
-            { label: "Nosotros", url: "/nosotros" },
-            { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "/#academia" },
+            {
+              label: "Inicio",
+              url: "/"
+            },
+            {
+              label: "Sobre Graduate",
+              url: "/nosotros"
+            },
+            {
+              label: "Cursos",
+              url: "/cursos"
+            },
+            { label: "Blog", url: "/blog" },
+            {
+              label: "Contáctanos",
+              url: "/#contacto"
+            }
           ],
-          contactTitle: "Contacto",
-          locationTitle: "Quito, Ecuador",
-          locationSub: "Servicio remoto a nivel nacional.",
-          phone: "+593 99 999 9999",
-          phoneTel: "+593000000000",
-          email: "hola@graduate.com.ec",
-          copyright: "© 2026 Academia Graduate. Todos los derechos reservados.",
+          companyTitle: "La empresa",
           legalLinks: [
-            { label: "Términos de Servicio", url: "#" },
-            { label: "Privacidad", url: "#" },
+            {
+              label: "Políticas de privacidad",
+              url: "#"
+            },
+            {
+              label: "Términos y condiciones",
+              url: "#"
+            }
           ],
-          giantText: "GRADUATE",
+          contactHeading: "Contáctanos",
+          phone: "+593 96 731 8085",
+          phoneTel: "+593967318085",
+          locationTitle: "Sto. Domingo de los Tsáchilas",
+          locationSub: "Av. Río Leila",
+          email: "info@graduate.ec",
+          copyright: "Copyright © graduate.ec | Todos los derechos reservados"
         }, sortOrder: 7 },
       ]
     },
@@ -454,13 +587,21 @@ const tpl = {
           brand: "Graduate.",
           brandInitial: "g",
           brandUrl: "/",
+          headerStyle: "barra",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
           links: [
             { label: "Inicio", url: "/" },
-            { label: "Nosotros", url: "/nosotros" },
+            { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "/#academia" },
+            { label: "Contacto", url: "/#contacto" },
           ],
-          ctaText: "Hablemos",
+          ctaText: "Inscríbete aquí",
           ctaUrl: "/#contacto",
         }, sortOrder: 0 },
 
@@ -596,34 +737,63 @@ whatsappNumber: "593000000000",
 
         { type: "footer", content: {
           variant: "graduate",
+          sectionStyle: "certificaciones",
           brand: "Graduate.",
-          brandInitial: "g",
-          brandDesc: "Agencia y academia de marketing digital. Transformamos la manera en que los negocios crecen y se comunican en Ecuador.",
+          brandUrl: "/",
+          footerLogo: IMG.logoClaro,
+          footerText: "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación.",
           socials: [
-            { icon: "fa-brands fa-facebook-f", url: "#", hover: "hover:bg-[#2d2e81] hover:border-[#2d2e81]" },
-            { icon: "fa-brands fa-instagram", url: "#", hover: "hover:bg-gradient-to-tr hover:from-orange-500 hover:to-pink-500 hover:border-transparent" },
-            { icon: "fa-brands fa-whatsapp text-lg", url: "#", hover: "hover:bg-[#7dd958] hover:border-[#7dd958]" },
-            { icon: "fa-brands fa-tiktok", url: "#", hover: "hover:bg-black hover:border-black" },
+            {
+              icon: "fa-brands fa-facebook-f",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-instagram",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-tiktok",
+              url: "#"
+            }
           ],
-          navTitle: "Navegación",
+          menuTitle: "Menú",
           navLinks: [
-            { label: "Inicio", url: "/" },
-            { label: "Nosotros", url: "/nosotros" },
-            { label: "Cursos", url: "/cursos" },
-            { label: "Academia", url: "/#academia" },
+            {
+              label: "Inicio",
+              url: "/"
+            },
+            {
+              label: "Sobre Graduate",
+              url: "/nosotros"
+            },
+            {
+              label: "Cursos",
+              url: "/cursos"
+            },
+            { label: "Blog", url: "/blog" },
+            {
+              label: "Contáctanos",
+              url: "/#contacto"
+            }
           ],
-          contactTitle: "Contacto",
-          locationTitle: "Quito, Ecuador",
-          locationSub: "Servicio remoto a nivel nacional.",
-          phone: "+593 99 999 9999",
-          phoneTel: "+593000000000",
-          email: "hola@graduate.com.ec",
-          copyright: "© 2026 Academia Graduate. Todos los derechos reservados.",
+          companyTitle: "La empresa",
           legalLinks: [
-            { label: "Términos de Servicio", url: "#" },
-            { label: "Privacidad", url: "#" },
+            {
+              label: "Políticas de privacidad",
+              url: "#"
+            },
+            {
+              label: "Términos y condiciones",
+              url: "#"
+            }
           ],
-          giantText: "GRADUATE",
+          contactHeading: "Contáctanos",
+          phone: "+593 96 731 8085",
+          phoneTel: "+593967318085",
+          locationTitle: "Sto. Domingo de los Tsáchilas",
+          locationSub: "Av. Río Leila",
+          email: "info@graduate.ec",
+          copyright: "Copyright © graduate.ec | Todos los derechos reservados"
         }, sortOrder: 5 },
       ]
     }
@@ -651,7 +821,8 @@ async function main() {
 
   let template;
   if (existing) {
-    await p.templatePage.deleteMany({ where: { templateId: existing.id } });
+    // Solo se reemplazan las páginas de este seed: otras (p. ej. /404) se conservan.
+    await p.templatePage.deleteMany({ where: { templateId: existing.id, path: { in: tpl.pages.map((page) => page.path) } } });
     template = await p.template.update({
       where: { id: existing.id },
       data: {
