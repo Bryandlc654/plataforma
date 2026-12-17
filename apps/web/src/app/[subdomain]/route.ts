@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveApiBaseUrl } from "@/lib/api-config";
+import { notFoundResponse } from "@/lib/not-found-html";
 
 export async function GET(
   request: Request,
@@ -25,7 +26,7 @@ export async function GET(
     // A non-OK HTML response is the site's own status page (404 / maintenance).
     // Anything else (JSON) is "site not found".
     if (!res.ok && !looksHtml) {
-      return new NextResponse("Site Not Found", { status: 404 });
+      return notFoundResponse();
     }
 
     // Return the exact raw HTML from the API

@@ -17,7 +17,12 @@ import { existsSync, unlinkSync, mkdirSync, writeFileSync } from "fs";
 import * as dns from "dns";
 import { createR2Client, r2Bucket, r2KeyFromUrl, r2UrlFor } from "../../common/storage/r2";
 
-const RESERVED_PATHS = ["api", "dashboard", "login", "register", "admin", "templates", "auth", "public", "static", "images", "fonts", "s"];
+const RESERVED_PATHS = [
+  "api", "dashboard", "login", "register", "admin", "templates", "auth", "public", "static", "images", "fonts", "s",
+  // Rutas propias de klibix.com: un sitio con este nombre quedaría tapado por la página de la plataforma.
+  "blog", "paginas-web", "tienda-online", "menu-digital", "comparar", "precios", "plantillas", "guias", "ayuda", "contacto", "casos",
+  "menu", "job", "terminos", "privacidad", "welcome", "invitacion", "sandbox", "forgot-password", "reset-password", "uploads",
+];
 
 @Injectable()
 export class SitesService {

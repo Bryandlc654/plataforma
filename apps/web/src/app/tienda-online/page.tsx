@@ -41,9 +41,9 @@ import {
  */
 
 const URL = `${SITE_URL}/tienda-online`;
-const TITLE = "Crea tu tienda online en Ecuador y vende por internet | Klibix";
+const TITLE = "Crear tienda online en Ecuador con Payphone | Klibix";
 const DESCRIPTION =
-  "Crea tu tienda online sin programar: catálogo con variantes y stock, carrito, cupones, pagos con tarjeta, PayPal y Payphone, dominio propio y SEO. Prueba 3 días gratis, sin tarjeta.";
+  "Crea tu tienda online en Ecuador sin programar: catálogo con variantes y stock, carrito, cupones, pagos con tarjeta, PayPal y Payphone, dominio propio y SEO. Prueba 3 días gratis, sin tarjeta.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -267,7 +267,7 @@ export default function TiendaOnlinePage() {
                     <path d="M3 14 C 60 3, 120 3, 180 9 S 270 16, 297 6" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
                   </svg>
                 </span>{" "}
-                y vende las 24 horas
+                en Ecuador y vende las 24 horas
               </h1>
               <p className="mt-8 max-w-xl text-lg leading-relaxed text-slate-600">
                 Deja de vender solo por mensajes. Ten tu propia tienda con catálogo, carrito y pagos en línea, con tu dominio y
@@ -591,6 +591,10 @@ export default function TiendaOnlinePage() {
                 Preguntas sobre tu tienda online
               </h2>
               <p className="mt-4 text-white/65">Todo lo que necesitas saber antes de empezar a vender por internet.</p>
+              <ul className="mt-6 space-y-2 text-white/80">
+                <li><Link href="/comparar/shopify-ecuador" className="underline underline-offset-4 hover:text-[#f29200]">Klibix o Shopify en Ecuador</Link></li>
+                <li><Link href="/blog/pasarelas-de-pago-ecuador" className="underline underline-offset-4 hover:text-[#f29200]">Pasarelas de pago en Ecuador</Link></li>
+              </ul>
             </div>
             <FaqList items={FAQ} tone="dark" />
           </div>

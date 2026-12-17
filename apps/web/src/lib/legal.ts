@@ -8,10 +8,6 @@
 export const LEGAL = {
   /** Nombre comercial. */
   brand: "Klibix",
-  /** Razón social o nombre de la persona natural titular del servicio. */
-  company: "[RAZÓN SOCIAL]",
-  /** RUC del titular. */
-  taxId: "[RUC]",
   /** Dirección del domicilio legal. */
   address: "[DIRECCIÓN], Ecuador",
   /** Ciudad cuyos jueces resuelven las controversias. */

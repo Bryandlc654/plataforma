@@ -19,6 +19,7 @@ import {
 import { starterFor } from "./food-starter";
 import { PayphoneClient } from "../../common/payments/payphone.client";
 import { payphoneReady, readTenantPaymentGateway } from "../payments/tenant-payment-gateway";
+import { PAID_PLAN_SELECT, hasPaidPlan } from "../publishing/seo-helpers";
 import { FOOD_AWAITING_PAYMENT } from "../orders/orders.service";
 
 const ORDER_INCLUDE = { items: { include: { product: { select: { id: true, name: true, images: true } } } } } as const;
@@ -553,7 +554,7 @@ export class FoodService {
   private async publicTenant(slug: string) {
     const tenant = await this.prisma.tenant.findFirst({
       where: { slug: str(slug, 80).toLowerCase(), product: "food", isActive: true, deletedAt: null },
-      select: { id: true, name: true, slug: true, logoUrl: true, settings: true, subscriptionEndsAt: true },
+      select: { id: true, name: true, slug: true, logoUrl: true, settings: true, subscriptionEndsAt: true, ...PAID_PLAN_SELECT },
     });
     if (!tenant) throw new NotFoundException("Menú no encontrado");
     return { tenant, settings: normalizeFoodSettings((tenant.settings as any)?.food) };
@@ -589,6 +590,8 @@ export class FoodService {
         statusLabel: status.label,
         canOrder: settings.acceptingOrders && (status.isOpen || settings.ordersWhenClosed),
       },
+      // En prueba, el menú funciona pero no se ofrece a Google (ver siteIndexable).
+      indexable: hasPaidPlan(tenant),
       categories: sections,
     };
   }

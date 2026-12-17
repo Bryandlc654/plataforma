@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
 import { SITE_URL } from "@/components/landing/site";
-import { LEGAL } from "@/lib/legal";
+import { LEGAL, LEGAL_IS_DRAFT } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: { absolute: "Política de privacidad | Klibix" },
   description: "Cómo Klibix recoge, usa y protege tus datos personales y los de los clientes de tu tienda, y cómo ejercer tus derechos.",
   alternates: { canonical: `${SITE_URL}/privacidad` },
+  // Sin datos reales de la empresa es un borrador: que Google no lo indexe.
+  robots: { index: !LEGAL_IS_DRAFT, follow: true },
 };
 
 export default function PrivacidadPage() {
-  const { brand, company, taxId, address, email } = LEGAL;
+  const { brand, address, email } = LEGAL;
   return (
     <LegalPage
       title="Política de privacidad"
@@ -26,7 +28,7 @@ export default function PrivacidadPage() {
           title: "Quién es el responsable",
           body: (
             <p>
-              El responsable del tratamiento de los datos de las cuentas de {brand} es {company}, con RUC {taxId} y domicilio en{" "}
+              El responsable del tratamiento de los datos de las cuentas de {brand} es el titular del servicio, con domicilio en{" "}
               {address}. Puedes contactarnos en <a href={`mailto:${email}`} className="underline">{email}</a>.
             </p>
           ),

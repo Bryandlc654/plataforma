@@ -26,9 +26,9 @@ import {
  * Precios: copia de DEFAULT_PLANS / DEFAULT_FOOD_PLANS (packages/shared/src/constants).
  */
 
-const TITLE = "Crea la página web de tu negocio y tu tienda online | Klibix";
+const TITLE = "Crea la página web de tu negocio en Ecuador | Klibix";
 const DESCRIPTION =
-  "Crea la página web o tienda online de tu negocio sin programar, con dominio propio, pagos en línea y SEO. ¿Tienes restaurante? Menú digital QR con pedidos por WhatsApp. Prueba 3 días gratis.";
+  "Crea la página web o tienda online de tu negocio en Ecuador sin programar: dominio propio, pagos con Payphone y pedidos por WhatsApp. Prueba 3 días gratis.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -129,7 +129,7 @@ const PRODUCTS = [
     title: "Página web y tienda online",
     points: ["Catálogo con variantes y stock", "Carrito, cupones y pagos en línea", "Tu dominio propio y SEO"],
     cta: { href: REGISTER_SHOP, label: "Crear mi tienda" },
-    more: "/tienda-online",
+    more: { href: "/tienda-online", label: "Ver tienda online" },
     screens: [
       { img: `${IMG}/plantillas/pagina-web-graduate.webp`, alt: "Plantilla de página web Graduate en el celular" },
       { img: `${IMG}/plantillas/tienda-online-urban-noir.webp`, alt: "Plantilla de tienda online Urban Noir en el celular" },
@@ -144,7 +144,7 @@ const PRODUCTS = [
     title: "Menú digital con pedidos",
     points: ["Tu carta con fotos en un código QR", "Delivery, retiro o pedidos en mesa", "Cada pedido llega a tu WhatsApp"],
     cta: { href: REGISTER_FOOD, label: "Crear mi menú" },
-    more: "/menu-digital",
+    more: { href: "/menu-digital", label: "Ver menú digital" },
     screens: [
       { img: `${IMG}/plantillas/menu-digital-urbano.webp`, alt: "Menú digital estilo Urbano en el celular" },
       { img: `${IMG}/plantillas/menu-digital-smash.webp`, alt: "Menú digital estilo Smash en el celular" },
@@ -169,7 +169,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: "¿Cómo cobro a mis clientes?",
-    a: "Con tarjeta a través de Payphone o PayPal. En el menú digital también con efectivo, transferencia o Deuna.",
+    a: "En Ecuador, con tarjeta a través de Payphone o PayPal. En el menú digital también con efectivo, transferencia o Deuna.",
   },
   {
     q: "¿Puedo cancelar cuando quiera?",
@@ -238,7 +238,7 @@ export default function HomePage() {
 
           <div className="relative mx-auto flex max-w-7xl flex-col justify-center px-4 pb-16 pt-32 sm:px-6 lg:min-h-[780px] lg:px-8 lg:pb-24 lg:pt-28">
             <h1 className="max-w-3xl font-display text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl lg:text-8xl">
-              <span className="sr-only">Crea la página web, tienda online o menú digital de tu negocio</span>
+              <span className="sr-only">Crea la página web, tienda online o menú digital de tu negocio en Ecuador</span>
               <span aria-hidden>
                 Crea tu
                 <span className="block h-[1.05em] overflow-hidden text-[#f29200]">
@@ -394,12 +394,6 @@ export default function HomePage() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img key={l.name} src={l.src} alt={l.name} width={l.w} height={l.h} className={`w-auto ${l.cls}`} />
                       ))}
-                      {/* Mercado Pago: ícono oficial + nombre (su logo horizontal no está publicado para descarga) */}
-                      <span className="flex items-center gap-1.5">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/images/brand/mercadopago-icon.svg" alt="" width={32} height={32} className="h-7 w-7" />
-                        <span className="text-sm font-extrabold leading-none tracking-tight text-[#0a0080]">Mercado Pago</span>
-                      </span>
                       </div>
                     </div>
                   </div>
@@ -518,8 +512,8 @@ export default function HomePage() {
                         >
                           {p.cta.label} <ArrowRight className="h-4 w-4" aria-hidden />
                         </Link>
-                        <Link href={p.more} className={`font-semibold underline-offset-4 hover:underline ${dark ? "text-white" : "text-[#201b51]"}`}>
-                          Ver más
+                        <Link href={p.more.href} className={`font-semibold underline-offset-4 hover:underline ${dark ? "text-white" : "text-[#201b51]"}`}>
+                          {p.more.label}
                         </Link>
                       </div>
 
