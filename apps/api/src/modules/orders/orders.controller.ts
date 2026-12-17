@@ -23,7 +23,9 @@ export class OrdersController {
 
   @Get()
   @ApiOperation({ summary: "List orders" })
-  async findAll(@CurrentUser() user: any, @Query("status") status?: string) { return this.ordersService.findAll(user.tenantId, status); }
+  async findAll(@CurrentUser() user: any, @Query("status") status?: string, @Query("q") q?: string, @Query("skip") skip?: string, @Query("take") take?: string) {
+    return this.ordersService.findAll(user.tenantId, status, { q, skip: Number(skip), take: Number(take) });
+  }
 
   @RequirePermissions(PERMISSIONS.SITE_READ)
 
@@ -35,7 +37,7 @@ export class OrdersController {
 
   @Put(":id/status")
   @ApiOperation({ summary: "Update order status" })
-  async updateStatus(@Param("id") id: string, @CurrentUser() user: any, @Body("status") status: string) { return this.ordersService.updateStatus(id, user.tenantId, status); }
+  async updateStatus(@Param("id") id: string, @CurrentUser() user: any, @Body("status") status: string, @Body("trackingCode") trackingCode?: string) { return this.ordersService.updateStatus(id, user.tenantId, status, trackingCode); }
 
   @RequirePermissions(PERMISSIONS.SITE_UPDATE)
 

@@ -15,6 +15,7 @@
 export interface CatalogProduct {
   id: string;
   name: string;
+  slug?: string | null;
   price: unknown;
   comparePrice?: unknown;
   images?: unknown;
@@ -24,6 +25,21 @@ export interface CatalogProduct {
   stock?: number | null;
   categoryId?: string | null;
   createdAt?: string | Date | null;
+  /** Variantes activas o no (talla, color...), cada una con su stock y precio opcional. */
+  shopVariants?: Array<{ price?: unknown; stock: number; isActive?: boolean }> | null;
+}
+
+/** Página propia de un producto dentro de la tienda. */
+export const productPath = (slug: string) => `/producto/${slug}`;
+
+/** Precio desde el que se vende: el menor de sus variantes activas, o el del producto. */
+export function productPricing(p: Pick<CatalogProduct, "price" | "shopVariants">): { price: number; varies: boolean; hasVariants: boolean } {
+  const base = Number(p.price);
+  const variants = (p.shopVariants || []).filter((v) => v.isActive !== false);
+  if (!variants.length) return { price: base, varies: false, hasVariants: false };
+  const prices = variants.map((v) => (v.price == null || v.price === "" ? base : Number(v.price)));
+  const price = Math.min(...prices);
+  return { price, varies: Math.max(...prices) > price, hasVariants: true };
 }
 
 export interface CatalogItem {
@@ -37,6 +53,10 @@ export interface CatalogItem {
   link?: string;
   /** Sin stock: se muestra como agotado y sin botón de compra. */
   soldOut?: boolean;
+  /** Tiene variantes: se elige talla, color... en la página del producto. */
+  hasVariants?: boolean;
+  /** El precio cambia según la variante: se muestra "Desde". */
+  priceFrom?: boolean;
 }
 
 export const CATALOG_DEFAULT_LIMIT = 12;
@@ -89,7 +109,7 @@ export function selectCatalogProducts(products: CatalogProduct[], c: any): Catal
 
 /** Producto → elemento de la sección (mismo id que el producto: el carrito funciona). */
 export function catalogItem(p: CatalogProduct, resolveImage: (url: string) => string = (u) => u): CatalogItem {
-  const price = Number(p.price);
+  const { price, varies, hasVariants } = productPricing(p);
   const compare = p.comparePrice != null && p.comparePrice !== "" ? Number(p.comparePrice) : null;
   const soldOut = p.stock != null && Number(p.stock) <= 0;
   let tag: string | undefined;
@@ -108,7 +128,10 @@ export function catalogItem(p: CatalogProduct, resolveImage: (url: string) => st
     price: money(price),
     compareAt: compare != null && compare > price ? money(compare) : undefined,
     tag,
+    ...(p.slug ? { link: productPath(p.slug) } : {}),
     ...(soldOut ? { soldOut: true } : {}),
+    ...(hasVariants ? { hasVariants: true } : {}),
+    ...(varies ? { priceFrom: true } : {}),
   };
 }
 
@@ -122,4 +145,22 @@ export function applyCatalogToContent(type: string, content: any, products: Cata
   if (selected.length === 0 && content?.source !== "catalog") return content; // sin productos: la lista a mano
   // Los precios salen de la tienda: el símbolo también (si cambió la moneda, no queda el "$" de la plantilla).
   return { ...content, ...(currencySymbol ? { currency: currencySymbol } : {}), items: selected.map((p) => catalogItem(p, resolveImage)) };
+}
+
+/**
+ * Productos elegidos a mano: conservan su título, foto y precio, pero enlazan a su página y
+ * respetan las variantes y el stock reales (sin esto se podía añadir al carrito sin elegir talla).
+ */
+export function linkManualItems(type: string, content: any, products: CatalogProduct[]): any {
+  if (!CATALOG_SECTIONS.has(`${content?.variant || "generic"}/${type}`) || !Array.isArray(content?.items)) return content;
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return {
+    ...content,
+    items: content.items.map((item: any) => {
+      const p = byId.get(item?.id);
+      if (!p) return item;
+      const live = catalogItem(p);
+      return { ...item, link: item.link || live.link, soldOut: live.soldOut, hasVariants: live.hasVariants, priceFrom: live.priceFrom };
+    }),
+  };
 }

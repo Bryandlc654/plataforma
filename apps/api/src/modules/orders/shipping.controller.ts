@@ -15,6 +15,26 @@ import { parseShippingInput, readShippingSettings, storeCurrency } from "./shipp
 export class ShippingController {
   constructor(private prisma: PrismaService) {}
 
+  @RequirePermissions(PERMISSIONS.SITE_READ)
+  @Get("store")
+  @ApiOperation({ summary: "¿La tienda está activada en los sitios del negocio?" })
+  async store(@CurrentUser() user: any) {
+    const settings = await this.settings(user.tenantId);
+    return { enabled: settings.shop?.enabled === true };
+  }
+
+  @RequirePermissions(PERMISSIONS.SITE_UPDATE)
+  @Put("store")
+  @ApiOperation({ summary: "Activar o apagar la tienda en plantillas que no son de e-commerce" })
+  async updateStore(@CurrentUser() user: any, @Body() body: any) {
+    const settings = await this.settings(user.tenantId);
+    const shop = { ...(settings.shop || {}), enabled: body?.enabled === true };
+    await this.prisma.tenant.update({ where: { id: user.tenantId }, data: { settings: { ...settings, shop } as any } });
+    // Cambia la versión de los sitios para que se vea al momento (el HTML se guarda 60 s).
+    await this.prisma.site.updateMany({ where: { tenantId: user.tenantId, deletedAt: null }, data: { updatedAt: new Date() } });
+    return { enabled: shop.enabled };
+  }
+
   private async settings(tenantId: string) {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } });
     if (!tenant) throw new NotFoundException("Negocio no encontrado");

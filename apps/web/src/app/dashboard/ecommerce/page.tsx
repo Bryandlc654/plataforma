@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { useAuthStore } from "@/stores/auth-store";
 import { ShippingSettings } from "@/components/dashboard/shipping-settings";
+import { ProductVariants, type ProductVariant } from "@/components/dashboard/product-variants";
 import MediaPicker from "@/components/media-picker";
 
 interface Product {
@@ -22,6 +23,9 @@ interface Product {
   images?: any;
   categoryId?: string | null;
   category: { id: string; name: string } | null;
+  seoTitle?: string | null;
+  seoDesc?: string | null;
+  shopVariants?: ProductVariant[];
   createdAt?: string;
 }
 interface Category { id: string; name: string; slug: string; }
@@ -42,8 +46,9 @@ interface Order {
   deliveryAddress?: string | null;
   deliveryFee?: string;
   paidAt?: string | null;
+  trackingCode?: string | null;
   createdAt: string;
-  items: Array<{ id: string; quantity: number; price: string; product: { id: string; name: string; images?: any } }>;
+  items: Array<{ id: string; quantity: number; price: string; variantTitle?: string | null; product: { id: string; name: string; images?: any } }>;
 }
 interface Coupon {
   id: string;
@@ -77,6 +82,41 @@ function firstImage(images: any): string {
   }
   if (images && typeof images === "object") return images.url || images.src || "";
   return "";
+}
+
+function allImages(images: any): string[] {
+  const list = Array.isArray(images) ? images.map((i) => firstImage([i])) : [firstImage(images)];
+  return list.filter(Boolean);
+}
+
+const MAX_PHOTOS = 8;
+const PRODUCTS_PAGE = 500;
+const ORDERS_PAGE = 100;
+
+const listOf = (res: any): any[] => {
+  const body = res?.data ?? res;
+  return Array.isArray(body) ? body : [];
+};
+
+/** Todos los productos, por páginas: antes el panel solo mostraba los 200 más recientes. */
+async function fetchAllProducts(): Promise<Product[]> {
+  const all: Product[] = [];
+  for (;;) {
+    const page = listOf(await api.get("/products", { params: { skip: all.length, take: PRODUCTS_PAGE } }));
+    all.push(...page);
+    if (page.length < PRODUCTS_PAGE) return all;
+  }
+}
+
+/** Celda de CSV. Un texto que empieza como fórmula se neutraliza: lo escribe el comprador. */
+function csvCell(v: unknown): string {
+  let s = String(v ?? "");
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function paymentLabel(method?: string): string {
+  return ({ cod: "Contra entrega", transfer: "Transferencia", paypal: "PayPal", payphone: "Payphone" } as Record<string, string>)[method || ""] || method || "—";
 }
 
 function TabIcon({ tab }: { tab: Tab }) {
@@ -135,21 +175,42 @@ export default function EcommercePage() {
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatus, setOrderStatus] = useState("all");
   const [couponSearch, setCouponSearch] = useState("");
+  const [moreOrders, setMoreOrders] = useState(false);
+  const [ordersBusy, setOrdersBusy] = useState(false);
+  const [hasOrders, setHasOrders] = useState(false);
+  const [storeOn, setStoreOn] = useState<boolean | null>(null);
+  const orderFilter = useRef({ q: "", status: "all" });
+  const orderRequest = useRef(0);
+
+  /** Pedidos por páginas, con la búsqueda y el estado aplicados a todo el historial. */
+  const loadOrders = useCallback(async (skip = 0) => {
+    const request = ++orderRequest.current;
+    const { q, status } = orderFilter.current;
+    setOrdersBusy(true);
+    try {
+      const page = listOf(await api.get("/orders", { params: { skip, take: ORDERS_PAGE, ...(q ? { q } : {}), ...(status !== "all" ? { status } : {}) } }));
+      if (request !== orderRequest.current) return; // llegó tarde: ya se pidió otra búsqueda
+      setOrders((prev) => (skip ? [...prev, ...page.filter((o) => !prev.some((x) => x.id === o.id))] : page));
+      setMoreOrders(page.length === ORDERS_PAGE);
+      if (page.length) setHasOrders(true);
+    } finally {
+      if (request === orderRequest.current) setOrdersBusy(false);
+    }
+  }, []);
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
     try {
-      const [pRes, cRes, oRes, cpRes, payRes]: any[] = await Promise.all([
-        api.get("/products"),
+      const [allProducts, cRes, , cpRes, payRes]: any[] = await Promise.all([
+        fetchAllProducts(),
         api.get("/product-categories"),
-        api.get("/orders"),
+        loadOrders(),
         api.get("/coupons"),
         api.get("/payments/config").catch(() => null),
       ]);
       api.get("/shipping/config").then((r: any) => setCurrency((r?.data || r)?.currency || "USD")).catch(() => undefined);
-      setProducts(pRes.data || pRes);
+      api.get("/shipping/store").then((r: any) => setStoreOn(!!(r?.data || r)?.enabled)).catch(() => undefined);
+      setProducts(allProducts);
       setCategories(cRes.data || cRes);
-      setOrders(oRes.data || oRes);
       setCoupons(cpRes.data || cpRes);
 
       const cfg = payRes ? payRes.data || payRes : {};
@@ -158,6 +219,8 @@ export default function EcommercePage() {
       setPayForm({
         defaultMethod: cfg?.defaultMethod || "cod",
         codEnabled: cfg?.cod?.enabled !== false,
+        transferEnabled: !!cfg?.transfer?.enabled,
+        transferInstructions: cfg?.transfer?.instructions || "",
         paypalEnabled: !!p.enabled,
         paypalMode: p.mode || "sandbox",
         paypalClientId: p.clientId || "",
@@ -175,9 +238,60 @@ export default function EcommercePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadOrders]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  // La búsqueda y el filtro de pedidos se resuelven en el servidor (buscan en todo el historial).
+  const firstFilter = useRef(true);
+  useEffect(() => {
+    if (firstFilter.current) { firstFilter.current = false; return; }
+    const timer = setTimeout(() => {
+      orderFilter.current = { q: orderSearch.trim(), status: orderStatus };
+      loadOrders().catch(() => undefined);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [orderSearch, orderStatus, loadOrders]);
+
+  const [exporting, setExporting] = useState(false);
+  const exportOrders = async () => {
+    setExporting(true);
+    try {
+      const { q, status } = orderFilter.current;
+      const all: Order[] = [];
+      for (;;) {
+        const page = listOf(await api.get("/orders", { params: { skip: all.length, take: 500, ...(q ? { q } : {}), ...(status !== "all" ? { status } : {}) } }));
+        all.push(...page);
+        if (page.length < 500) break;
+      }
+      const head = ["Pedido", "Fecha", "Estado", "Pagado", "Cliente", "Teléfono", "Correo", "Productos", "Descuento", "Envío", "Total", "Moneda", "Método de pago", "Entrega", "Dirección", "Guía", "Notas"];
+      const rows = all.map((o) => [
+        o.id.slice(0, 8).toUpperCase(), new Date(o.createdAt).toLocaleString("es-EC"), orderStatusLabel(o.status, o.fulfillment), o.paidAt ? "Sí" : "No",
+        o.customerName, o.customerPhone, o.customerEmail,
+        o.items.map((i) => `${i.quantity} x ${i.product?.name || "Producto"}${i.variantTitle ? ` (${i.variantTitle})` : ""}`).join("; "),
+        Number(o.discount) || 0, Number(o.deliveryFee) || 0, Number(o.totalAmount) || 0, o.currency || "USD", paymentLabel(o.paymentMethod),
+        o.fulfillment === "pickup" ? "Retiro en tienda" : "Envío", o.deliveryAddress, o.trackingCode, o.notes,
+      ]);
+      // BOM: Excel reconoce las tildes. El separador ";" se abre en columnas con Excel en español.
+      const csv = "\uFEFF" + [head, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pedidos-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err.response?.data?.message || "No se pudieron exportar los pedidos");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const toggleStore = async () => {
+    const enabled = !storeOn;
+    try { await api.put("/shipping/store", { enabled }); setStoreOn(enabled); }
+    catch (err: any) { alert(err.response?.data?.message || "No se pudo cambiar la tienda"); }
+  };
 
   const resetForm = () => { setForm({}); setShowCreate(false); setEditingId(null); setNewCategory(null); setCategoryError(""); };
 
@@ -186,6 +300,7 @@ export default function EcommercePage() {
     if (payload.price !== undefined) payload.price = Number(payload.price) || 0;
     if (payload.comparePrice !== undefined) payload.comparePrice = payload.comparePrice === "" || payload.comparePrice === null ? null : Number(payload.comparePrice);
     if (payload.stock !== undefined) payload.stock = Number(payload.stock) || 0;
+    if (payload.shopVariants?.length) delete payload.stock; // es la suma de las variantes
     if (payload.isActive === undefined) payload.isActive = true;
     if (payload.categoryId === "") payload.categoryId = null;
     if (payload.name && !payload.slug) {
@@ -211,7 +326,10 @@ export default function EcommercePage() {
       comparePrice: p.comparePrice ?? "",
       stock: p.stock,
       description: p.description || "",
-      images: firstImage(p.images),
+      images: allImages(p.images),
+      shopVariants: (p.shopVariants || []).map((v) => ({ ...v, price: v.price ?? "", sku: v.sku ?? "" })),
+      seoTitle: p.seoTitle || "",
+      seoDesc: p.seoDesc || "",
       categoryId: p.categoryId || "",
       isActive: p.isActive,
       isFeatured: p.isFeatured,
@@ -284,6 +402,7 @@ export default function EcommercePage() {
     const body: any = {
       defaultMethod: payForm.defaultMethod,
       cod: { enabled: payForm.codEnabled !== false },
+      transfer: { enabled: !!payForm.transferEnabled, instructions: (payForm.transferInstructions || "").trim() },
       providers: {
         paypal: { enabled: !!payForm.paypalEnabled, mode: payForm.paypalMode, clientId: (payForm.paypalClientId || "").trim() },
         payphone: { enabled: !!payForm.payphoneEnabled, mode: payForm.payphoneMode, token: (payForm.payphoneToken || "").trim(), storeId: (payForm.payphoneStoreId || "").trim() },
@@ -295,7 +414,7 @@ export default function EcommercePage() {
   };
 
   const [busyOrder, setBusyOrder] = useState<string | null>(null);
-  const updateOrderStatus = async (o: Order, status: string) => {
+  const updateOrderStatus = async (o: Order, status: string, trackingCode?: string) => {
     if (status === "cancelled") {
       const message = o.paidAt
         ? "El stock vuelve a tu inventario y le avisamos al cliente. Como ya está pagado, tendrás que devolverle el dinero tú."
@@ -305,7 +424,7 @@ export default function EcommercePage() {
     }
     setBusyOrder(o.id);
     try {
-      await api.put(`/orders/${o.id}/status`, { status });
+      await api.put(`/orders/${o.id}/status`, { status, ...(trackingCode ? { trackingCode } : {}) });
       await fetchData();
     } catch (err: any) {
       alert(err.response?.data?.message || "No se pudo actualizar el pedido. Inténtalo de nuevo.");
@@ -367,16 +486,7 @@ export default function EcommercePage() {
     setSortBy("newest");
   };
 
-  const orderStatuses = useMemo(() => Array.from(new Set(orders.map((o) => o.status))), [orders]);
-  const filteredOrders = useMemo(() => {
-    const query = orderSearch.trim().toLowerCase().replace(/^#/, "");
-    return orders.filter((o) => {
-      if (orderStatus !== "all" && o.status !== orderStatus) return false;
-      if (!query) return true;
-      const haystack = [o.customerName, o.customerEmail, o.customerPhone, o.id, o.paymentMethod].filter(Boolean).join(" ").toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [orders, orderSearch, orderStatus]);
+  const orderStatuses = ["pending", "paid", "shipped", "delivered", "cancelled"];
 
   const filteredCoupons = useMemo(() => {
     const query = couponSearch.trim().toLowerCase();
@@ -398,11 +508,12 @@ export default function EcommercePage() {
   }
 
   const inputCls = "input-field";
+  const photos = allImages(form.images);
   const labelCls = "label";
 
-  const tabs: Array<{ key: Tab; label: string; count?: number }> = [
+  const tabs: Array<{ key: Tab; label: string; count?: number | string }> = [
     { key: "products", label: "Productos", count: products.length },
-    { key: "orders", label: "Pedidos", count: orders.length },
+    { key: "orders", label: "Pedidos", count: moreOrders ? `${orders.length}+` : orders.length },
     { key: "coupons", label: "Cupones", count: coupons.length },
     { key: "shipping", label: "Envíos" },
     { key: "payments", label: "Pagos" },
@@ -451,12 +562,24 @@ export default function EcommercePage() {
           >
             <TabIcon tab={t.key} />
             {t.label}
-            {typeof t.count === "number" && (
+            {t.count !== undefined && (
               <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${tab === t.key ? "bg-white/15 text-white" : "bg-[#f1f1f4] text-[#8a8a8a]"}`}>{t.count}</span>
             )}
           </button>
         ))}
       </div>
+
+      {tab === "products" && canEdit && storeOn !== null && (
+        <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-[#e6e4ef] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-[#303030]">Tienda en mi sitio</p>
+            <p className="mt-0.5 text-xs text-[#616161]">Agrega el catálogo, el carrito y el checkout a tu web, con cualquier plantilla. Si usas Urban Noir, la tienda siempre está activa.</p>
+          </div>
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-[#303030]">
+            <input type="checkbox" checked={storeOn} onChange={toggleStore} className="h-4 w-4" /> Activar tienda
+          </label>
+        </div>
+      )}
 
       {showCreate && tab === "products" && (
         <div className="mb-6 rounded-2xl border border-[#e6e4ef] bg-white p-5 shadow-sm sm:p-6">
@@ -504,21 +627,45 @@ export default function EcommercePage() {
             </div>
             <div><label className={labelCls}>Precio ({currency})</label><input className={inputCls} type="number" step="0.01" value={form.price || ""} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
             <div><label className={labelCls}>Precio antes de la oferta <span className="font-normal text-[#9a9aa5]">(opcional)</span></label><input className={inputCls} type="number" step="0.01" value={form.comparePrice || ""} onChange={(e) => setForm({ ...form, comparePrice: e.target.value })} placeholder="Se muestra tachado" /></div>
-            <div><label className={labelCls}>Stock</label><input className={inputCls} type="number" value={form.stock ?? ""} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></div>
-            <div className="sm:col-span-2">
-              <label className={labelCls}>Foto del producto</label>
-              <div className="flex items-center gap-4">
-                <button type="button" onClick={() => setImagePicker(true)} className="flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#c9c9d3] bg-[#f7f7f9] text-[#8a8a8a] transition hover:border-[var(--color-primary)]" aria-label="Elegir foto">
-                  {form.images ? <img src={form.images} alt="" className="h-full w-full object-cover" /> : <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>}
-                </button>
-                <div className="flex flex-col items-start gap-2">
-                  <button type="button" onClick={() => setImagePicker(true)} className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--brand-primary-hover)]">{form.images ? "Cambiar foto" : "Subir foto"}</button>
-                  {form.images && <button type="button" onClick={() => setForm({ ...form, images: "" })} className="text-xs font-semibold text-[#c04b4b] hover:underline">Quitar foto</button>}
-                  <p className="text-xs text-[#8a8a8a]">JPG o PNG. Se ve mejor vertical (4:5).</p>
-                </div>
-              </div>
-              <MediaPicker open={imagePicker} onClose={() => setImagePicker(false)} onSelect={(url) => { setForm((f: any) => ({ ...f, images: url })); setImagePicker(false); }} />
+            <div>
+              <label className={labelCls}>Stock</label>
+              {form.shopVariants?.length ? (
+                <input className={inputCls} disabled value={`${form.shopVariants.reduce((n: number, v: ProductVariant) => n + (v.isActive !== false ? Number(v.stock) || 0 : 0), 0)} (suma de las variantes)`} />
+              ) : (
+                <input className={inputCls} type="number" value={form.stock ?? ""} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
+              )}
             </div>
+            <div className="sm:col-span-2">
+              <ProductVariants key={editingId || "new"} value={form.shopVariants || []} currency={currency} onChange={(shopVariants) => setForm((f: any) => ({ ...f, shopVariants }))} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls}>Fotos del producto</label>
+              <div className="flex flex-wrap items-center gap-3">
+                {photos.map((src, i) => (
+                  <div key={src} className="relative">
+                    <img src={src} alt="" className="h-24 w-24 rounded-xl border border-[#e6e4ef] object-cover" />
+                    {i === 0 ? (
+                      <span className="absolute bottom-1 left-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[#303030]">Principal</span>
+                    ) : (
+                      <button type="button" onClick={() => setForm({ ...form, images: [src, ...photos.filter((x) => x !== src)] })} className="absolute bottom-1 left-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-primary)]">Hacer principal</button>
+                    )}
+                    <button type="button" aria-label="Quitar foto" onClick={() => setForm({ ...form, images: photos.filter((x) => x !== src) })} className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-white text-sm font-bold text-[#c04b4b] shadow">×</button>
+                  </div>
+                ))}
+                {photos.length < MAX_PHOTOS && (
+                  <button type="button" onClick={() => setImagePicker(true)} className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-[#c9c9d3] bg-[#f7f7f9] text-xs font-semibold text-[#616161] transition hover:border-[var(--color-primary)]">+ Foto</button>
+                )}
+              </div>
+              <p className="mt-2 text-xs text-[#8a8a8a]">Hasta {MAX_PHOTOS} fotos, JPG o PNG. Se ven mejor verticales (4:5).</p>
+              <MediaPicker open={imagePicker} onClose={() => setImagePicker(false)} onSelect={(url) => { setForm((f: any) => ({ ...f, images: Array.from(new Set([...allImages(f.images), url])).slice(0, MAX_PHOTOS) })); setImagePicker(false); }} />
+            </div>
+            <details className="sm:col-span-2 rounded-xl border border-[#e6e4ef] p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-[#303030]">Cómo aparece en Google <span className="font-normal text-[#9a9aa5]">(opcional)</span></summary>
+              <div className="mt-3 grid gap-3">
+                <div><label className={labelCls}>Título</label><input className={inputCls} maxLength={120} value={form.seoTitle || ""} onChange={(e) => setForm({ ...form, seoTitle: e.target.value })} placeholder="Si lo dejas vacío usamos el nombre del producto" /></div>
+                <div><label className={labelCls}>Descripción corta</label><textarea className={inputCls} rows={2} maxLength={300} value={form.seoDesc || ""} onChange={(e) => setForm({ ...form, seoDesc: e.target.value })} placeholder="Si la dejas vacía usamos la descripción del producto" /></div>
+              </div>
+            </details>
             <div className="sm:col-span-2"><label className={labelCls}>Descripción</label><textarea className={inputCls} rows={3} value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -769,18 +916,21 @@ export default function EcommercePage() {
                 {orderStatuses.map((s) => <option key={s} value={s}>{orderStatusLabel(s)}</option>)}
               </select>
             </div>
-            <p className="mt-2 text-xs text-[#8a8a8a]">{filteredOrders.length} de {orders.length} pedidos</p>
+            <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[#8a8a8a]">
+              <span>{ordersBusy ? "Buscando…" : `${orders.length}${moreOrders ? "+" : ""} pedidos`}</span>
+              <button type="button" onClick={exportOrders} disabled={exporting || orders.length === 0} className="font-semibold text-[var(--color-primary)] hover:underline disabled:opacity-50">{exporting ? "Exportando…" : "Exportar a Excel (CSV)"}</button>
+            </div>
           </div>
 
-          {filteredOrders.length === 0 ? (
+          {orders.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#d9d9e2] bg-white p-10 text-center">
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#f4f4f7] text-[#8a8a8a]"><TabIcon tab="orders" /></div>
-              <p className="text-sm font-semibold text-[#303030]">{orders.length === 0 ? "Sin pedidos todavía" : "No encontramos pedidos"}</p>
-              <p className="mt-1 text-sm text-[#8a8a8a]">{orders.length === 0 ? "Los pedidos de tu tienda aparecerán aquí." : "Prueba con otro estado o limpia la búsqueda."}</p>
+              <p className="text-sm font-semibold text-[#303030]">{!hasOrders ? "Sin pedidos todavía" : "No encontramos pedidos"}</p>
+              <p className="mt-1 text-sm text-[#8a8a8a]">{!hasOrders ? "Los pedidos de tu tienda aparecerán aquí." : "Prueba con otro estado o limpia la búsqueda."}</p>
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredOrders.map((o) => (
+              {orders.map((o) => (
                 <div key={o.id} className="rounded-2xl border border-[#e6e4ef] bg-white p-5 shadow-sm">
                   <div className="flex flex-col gap-3 border-b border-[#f1f1f4] pb-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
@@ -798,7 +948,7 @@ export default function EcommercePage() {
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${o.paidAt ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{o.paidAt ? "Pagado" : "Por cobrar"}</span>
                       )}
                       <span className="rounded-full bg-[#f1f1f4] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#616161]">
-                        {o.paymentMethod === "cod" ? "Contra entrega" : o.paymentMethod === "paypal" ? "PayPal" : o.paymentMethod === "payphone" ? "Payphone" : o.paymentMethod || "—"}
+                        {paymentLabel(o.paymentMethod)}
                       </span>
                     </div>
                   </div>
@@ -808,7 +958,7 @@ export default function EcommercePage() {
                       return (
                         <div key={idx} className="flex items-center gap-3">
                           {url ? <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-[#f6f6f7]"><img src={url} alt={i.product?.name || ""} className="h-full w-full object-cover" /></div> : <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(var(--color-primary-rgb),0.08)] text-sm font-bold text-[var(--color-primary)]">{String(i.product?.name || "?").charAt(0)}</div>}
-                          <div className="min-w-0 flex-1"><p className="truncate font-medium text-[#303030]">{i.product?.name}</p></div>
+                          <div className="min-w-0 flex-1"><p className="truncate font-medium text-[#303030]">{i.product?.name}</p>{i.variantTitle && <p className="text-xs text-[#8a8a8a]">{i.variantTitle}</p>}</div>
                           <div className="flex-shrink-0 text-right"><p className="text-xs text-[#8a8a8a]">{i.quantity} × {formatCurrency(Number(i.price), o.currency || "USD")}</p><p className="font-semibold text-[#303030]">{formatCurrency(Number(i.price) * i.quantity, o.currency || "USD")}</p></div>
                         </div>
                       );
@@ -823,14 +973,20 @@ export default function EcommercePage() {
                         {o.deliveryAddress && o.fulfillment !== "pickup" && <p className="mt-1 whitespace-pre-line text-[#303030]">{o.deliveryAddress}</p>}
                       </div>
                     )}
+                    {o.trackingCode && <p className="border-t border-[#f1f1f4] pt-3 text-xs text-[#303030]"><span className="font-semibold">Guía:</span> {o.trackingCode}</p>}
                     {o.notes && <p className="whitespace-pre-line border-t border-[#f1f1f4] pt-3 text-xs text-[#8a8a8a]">{o.notes}</p>}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f1f4] pt-4">
                     <p className="text-lg font-bold text-[#303030]">{formatCurrency(Number(o.totalAmount), o.currency || "USD")}{Number(o.discount) > 0 && <span className="ml-2 text-xs font-medium text-emerald-600">(-{formatCurrency(Number(o.discount), o.currency || "USD")})</span>}</p>
-                    <OrderActions order={o} busy={busyOrder === o.id} onChange={(status) => updateOrderStatus(o, status)} />
+                    <OrderActions order={o} busy={busyOrder === o.id} onChange={(status, trackingCode) => updateOrderStatus(o, status, trackingCode)} />
                   </div>
                 </div>
               ))}
+              {moreOrders && (
+                <button type="button" disabled={ordersBusy} onClick={() => loadOrders(orders.length).catch(() => undefined)} className="w-full rounded-xl border border-[#e3e3e3] bg-white py-3 text-sm font-semibold text-[#616161] hover:bg-[#f7f7f9] disabled:opacity-50">
+                  {ordersBusy ? "Cargando…" : "Cargar pedidos anteriores"}
+                </button>
+              )}
             </div>
           )}
         </>
@@ -886,13 +1042,33 @@ export default function EcommercePage() {
               <div>
                 <h3 className="font-semibold text-[#1f1f1f]">Pago contra entrega</h3>
                 <p className="mt-1 text-sm text-[#616161]">El cliente paga en efectivo al recibir o retirar el pedido. No requiere credenciales.</p>
-                {payForm.codEnabled === false && <p className="mt-2 text-xs font-medium text-amber-700">Apagado: tus clientes solo podrán pagar en línea con PayPal o Payphone.</p>}
+                {payForm.codEnabled === false && <p className="mt-2 text-xs font-medium text-amber-700">Apagado: tus clientes solo podrán usar los demás métodos activos.</p>}
               </div>
               <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-[#303030]">
                 <input type="checkbox" checked={payForm.codEnabled !== false} onChange={(e) => setPayForm({ ...payForm, codEnabled: e.target.checked })} className="h-4 w-4" />
                 Activar contra entrega
               </label>
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#e6e4ef] bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h3 className="font-semibold text-[#1f1f1f]">Transferencia bancaria</h3>
+                <p className="mt-1 text-sm text-[#616161]">El cliente ve tu cuenta al confirmar el pedido y te envía el comprobante. Tú marcas el pedido como pagado cuando llegue el dinero.</p>
+              </div>
+              <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-[#303030]">
+                <input type="checkbox" checked={payForm.transferEnabled || false} onChange={(e) => setPayForm({ ...payForm, transferEnabled: e.target.checked })} className="h-4 w-4" />
+                Activar transferencia
+              </label>
+            </div>
+            {payForm.transferEnabled && (
+              <div className="mt-4 border-t border-[#f1f1f4] pt-4">
+                <label className="label">Datos de tu cuenta</label>
+                <textarea className="input-field" rows={5} maxLength={1000} disabled={!payForm.canEdit} value={payForm.transferInstructions || ""} onChange={(e) => setPayForm({ ...payForm, transferInstructions: e.target.value })} placeholder={"Banco:\nTipo de cuenta:\nNúmero:\nTitular:\nCédula o RUC:"} />
+                <p className="mt-1 text-xs text-[#8a8a8a]">Los verá cualquier cliente en tu checkout. Con WhatsApp activado en tu sitio, también aparece un botón para enviarte el comprobante.</p>
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-[#e6e4ef] bg-white p-6 shadow-sm">
@@ -906,7 +1082,7 @@ export default function EcommercePage() {
                 Activar PayPal
               </label>
             </div>
-            {!payForm.paypalEnabled && <p className="mt-4 border-t border-[#f1f1f4] pt-4 text-xs text-[#8a8a8a]">PayPal desactivado. El checkout mostrará solo “Pago contra entrega”.</p>}
+            {!payForm.paypalEnabled && <p className="mt-4 border-t border-[#f1f1f4] pt-4 text-xs text-[#8a8a8a]">PayPal desactivado. El checkout no mostrará esta opción.</p>}
             {payForm.paypalEnabled && (
               <div className="mt-4 grid gap-4 border-t border-[#f1f1f4] pt-4 sm:grid-cols-2">
                 <div><label className="label">Modo</label><select className="input-field" value={payForm.paypalMode} onChange={(e) => setPayForm({ ...payForm, paypalMode: e.target.value })}><option value="sandbox">Sandbox (pruebas)</option><option value="live">Producción (Live)</option></select></div>
@@ -943,6 +1119,7 @@ export default function EcommercePage() {
             <label className="label">Método de pago preseleccionado</label>
             <select className="input-field" value={payForm.defaultMethod || "cod"} onChange={(e) => setPayForm({ ...payForm, defaultMethod: e.target.value })}>
               {payForm.codEnabled !== false && <option value="cod">Pago contra entrega</option>}
+              {payForm.transferEnabled && <option value="transfer">Transferencia bancaria</option>}
               {payForm.paypalEnabled && <option value="paypal">PayPal</option>}
               {payForm.payphoneEnabled && <option value="payphone">Payphone (tarjeta / saldo)</option>}
             </select>
@@ -967,7 +1144,8 @@ export default function EcommercePage() {
 }
 
 /** Siguiente paso de un pedido según su estado, más cancelar como acción secundaria. */
-function OrderActions({ order, busy, onChange }: { order: Order; busy: boolean; onChange: (status: string) => void }) {
+function OrderActions({ order, busy, onChange }: { order: Order; busy: boolean; onChange: (status: string, trackingCode?: string) => void }) {
+  const [tracking, setTracking] = useState("");
   const pickup = order.fulfillment === "pickup";
   const cod = order.paymentMethod === "cod" || !order.paymentMethod;
   const actions: Array<{ status: string; label: string }> = [];
@@ -986,12 +1164,15 @@ function OrderActions({ order, busy, onChange }: { order: Order; busy: boolean; 
       {canCancel && (
         <button type="button" disabled={busy} onClick={() => onChange("cancelled")} className="rounded-full px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">Cancelar pedido</button>
       )}
+      {!pickup && actions.some((a) => a.status === "shipped") && (
+        <input value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={190} aria-label="Guía de envío" placeholder="N.º o enlace de guía (opcional)" className="h-9 w-56 rounded-full border border-[#e3e3e3] px-3 text-xs" />
+      )}
       {actions.map((a, i) => (
         <button
           key={a.status}
           type="button"
           disabled={busy}
-          onClick={() => onChange(a.status)}
+          onClick={() => onChange(a.status, a.status === "shipped" ? tracking.trim() : undefined)}
           className={i === 0
             ? "rounded-full bg-[var(--color-secondary)] px-4 py-2 text-xs font-semibold text-[var(--color-on-secondary)] transition hover:bg-[var(--brand-secondary-hover)] disabled:opacity-50"
             : "rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#303030] shadow-[0_0_0_1px_rgba(0,0,0,0.1)] transition hover:bg-[#f7f7f9] disabled:opacity-50"}

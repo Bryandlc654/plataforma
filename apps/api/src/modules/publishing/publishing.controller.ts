@@ -93,7 +93,7 @@ export class PublishingController {
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post("p/:subdomain/orders")
-  @ApiOperation({ summary: "Public checkout - creates order (cash on delivery)" })
+  @ApiOperation({ summary: "Public checkout - creates order (cash on delivery or bank transfer)" })
   async checkout(
     @Param("subdomain") subdomain: string,
     @Body() body: any,
@@ -102,11 +102,13 @@ export class PublishingController {
     if (!tenantId) throw new NotFoundException("Sitio no encontrado");
 
     const items = parseCheckoutItems(body);
-    if (!(await this.publishingService.codAvailable(tenantId))) {
-      throw new BadRequestException("Esta tienda no acepta pago contra entrega. Elige otro método de pago.");
+    // PayPal y Payphone tienen sus propias rutas: aquí solo llegan los métodos que se cobran fuera de línea.
+    const method = body?.paymentMethod === "transfer" ? "transfer" : "cod";
+    if (!(await this.publishingService.offlineMethodAvailable(tenantId, method))) {
+      throw new BadRequestException(`Esta tienda no acepta ${method === "transfer" ? "transferencias" : "pago contra entrega"}. Elige otro método de pago.`);
     }
-    const order = await this.ordersService.create(tenantId, checkoutOrderInput(body, items, "cod"));
-    // Contra entrega: el pedido ya es real, se avisa al comprador y al vendedor.
+    const order = await this.ordersService.create(tenantId, checkoutOrderInput(body, items, method));
+    // Contra entrega o transferencia: el pedido ya es real, se avisa al comprador y al vendedor.
     await this.ordersService.notifyOrder(order.id);
 
     return { id: order.id, status: order.status, totalAmount: String(order.totalAmount), deliveryFee: String(order.deliveryFee ?? 0), currency: order.currency, paymentMethod: order.paymentMethod };

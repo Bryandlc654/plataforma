@@ -286,15 +286,15 @@ export const SECTION_CONFIG: Record<string, SectionConfig> = {
     },
     dynamicFields: { catalogCategory: "productCategory" },
     visible: (c) => c.source === "manual"
-      ? ["source", "items", "title", "subtitle", "currency", "addToCartText", "buttonText", "buttonUrl"]
-      : ["source", "catalogCategory", "catalogSort", "catalogLimit", "hideSoldOut", "title", "subtitle", "currency", "addToCartText", "buttonText", "buttonUrl"],
+      ? ["source", "items", "title", "subtitle", "currency", "addToCartText", "chooseOptionsText", "buttonText", "buttonUrl"]
+      : ["source", "catalogCategory", "catalogSort", "catalogLimit", "hideSoldOut", "title", "subtitle", "currency", "addToCartText", "chooseOptionsText", "buttonText", "buttonUrl"],
     hints: {
       source: "En vivo: los productos, precios y fotos se toman de tu tienda y se actualizan solos.",
       catalogCategory: "Si la tienda no tiene productos todavía, se muestra la lista elegida a mano.",
     },
     labels: {
       items: "Productos", currency: "Símbolo de moneda", source: "Origen de los productos", catalogCategory: "Categoría",
-      catalogSort: "Orden", catalogLimit: "Cantidad", hideSoldOut: "Productos agotados",
+      catalogSort: "Orden", catalogLimit: "Cantidad", hideSoldOut: "Productos agotados", chooseOptionsText: "Botón si el producto tiene variantes",
     },
     itemLabels: { items: { link: "Página del producto", tag: "Etiqueta (ej. NUEVO, -20%)", image: "Foto" } },
     productLists: ["items"],

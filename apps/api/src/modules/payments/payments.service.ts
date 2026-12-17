@@ -61,6 +61,7 @@ export class PaymentsService {
       defaultMethod: gw.defaultMethod,
       canEdit: includeToken,
       cod: { enabled: gw.cod.enabled },
+      transfer: gw.transfer,
       providers: {
         paypal: { enabled: paypal.enabled, mode: paypal.mode, clientId: paypal.clientId, hasSecret: !!paypal.secret },
         payphone: {
@@ -99,8 +100,14 @@ export class PaymentsService {
     const text = (v: unknown, fallback: string) => (typeof v === "string" && v.trim() ? v.trim() : fallback);
 
     const next: TenantPaymentGateway = {
-      defaultMethod: (["paypal", "payphone"].includes(dto?.defaultMethod) ? dto.defaultMethod : "cod") as TenantPaymentMethod,
+      defaultMethod: (["paypal", "payphone", "transfer"].includes(dto?.defaultMethod) ? dto.defaultMethod : "cod") as TenantPaymentMethod,
       cod: { enabled: dto?.cod?.enabled === undefined ? current.cod.enabled : dto.cod.enabled !== false },
+      transfer: dto?.transfer === undefined
+        ? current.transfer
+        : {
+            enabled: dto.transfer?.enabled === true,
+            instructions: typeof dto.transfer?.instructions === "string" ? dto.transfer.instructions.trim().slice(0, 1000) : current.transfer.instructions,
+          },
       providers: {
         paypal: {
           enabled: inPaypal.enabled === true,
@@ -123,12 +130,16 @@ export class PaymentsService {
     if (next.providers.payphone.enabled && !payphoneReady(next.providers.payphone)) {
       throw new BadRequestException("Para activar Payphone necesitas Token y Store ID");
     }
-    if (!next.cod.enabled && !next.providers.paypal.enabled && !next.providers.payphone.enabled) {
-      throw new BadRequestException("Deja al menos un método de pago activo: contra entrega, PayPal o Payphone");
+    if (next.transfer.enabled && !next.transfer.instructions) {
+      throw new BadRequestException("Para activar la transferencia escribe los datos de tu cuenta bancaria");
+    }
+    if (!next.cod.enabled && !next.transfer.enabled && !next.providers.paypal.enabled && !next.providers.payphone.enabled) {
+      throw new BadRequestException("Deja al menos un método de pago activo: contra entrega, transferencia, PayPal o Payphone");
     }
     // El método preseleccionado tiene que estar activo.
     const enabled: TenantPaymentMethod[] = [
       ...(next.cod.enabled ? (["cod"] as const) : []),
+      ...(next.transfer.enabled ? (["transfer"] as const) : []),
       ...(next.providers.paypal.enabled ? (["paypal"] as const) : []),
       ...(next.providers.payphone.enabled ? (["payphone"] as const) : []),
     ];

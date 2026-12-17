@@ -64,13 +64,17 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
       const hasPaypal = pmPaypal.enabled === true && !!pmPaypal.clientId;
       const pmPayphone = (c.payment && c.payment.payphone) || {};
       const hasPayphone = pmPayphone.enabled === true && !!pmPayphone.token && !!pmPayphone.storeId;
+      const transferInfo = String((c.payment && c.payment.transfer && c.payment.transfer.instructions) || "");
+      const hasTransfer = c.payment?.transfer?.enabled === true && !!transferInfo;
       // Contra entrega se puede apagar; si no queda otro método, se muestra igual.
-      const hasCod = c.payment?.cod?.enabled !== false || (!hasPaypal && !hasPayphone);
+      const hasCod = c.payment?.cod?.enabled !== false || (!hasPaypal && !hasPayphone && !hasTransfer);
       const defaultMethod =
         c.payment?.defaultMethod === "paypal" && hasPaypal
           ? "paypal"
           : c.payment?.defaultMethod === "payphone" && hasPayphone
             ? "payphone"
+            : (c.payment?.defaultMethod === "transfer" || !hasCod) && hasTransfer
+              ? "transfer"
             : hasCod
               ? "cod"
               : hasPaypal
@@ -176,6 +180,13 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
                     <span class="block text-xs text-gray-500" data-ed="coCodDesc">${c.coCodDesc || "Pagas en efectivo al recibir o retirar tu pedido."}</span>
                   </span>
                 </label>` : ""}
+                ${hasTransfer ? `<label class="flex items-start gap-3 border border-black p-4 cursor-pointer">
+                  <input type="radio" name="payment" value="transfer" ${defaultMethod === "transfer" ? "checked" : ""} class="mt-1">
+                  <span>
+                    <span class="block font-bold uppercase tracking-widest text-sm" data-ed="coTransferTitle">${c.coTransferTitle || "Transferencia bancaria"}</span>
+                    <span class="block text-xs text-gray-500" data-ed="coTransferDesc">${c.coTransferDesc || "Al confirmar verás los datos de la cuenta para transferir."}</span>
+                  </span>
+                </label>` : ""}
                 ${hasPaypal ? `<label class="flex items-start gap-3 border border-black p-4 cursor-pointer">
                   <input type="radio" name="payment" value="paypal" ${defaultMethod === "paypal" ? "checked" : ""} class="mt-1">
                   <span>
@@ -225,6 +236,12 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
             <h3 class="font-display font-bold uppercase text-2xl mb-2" data-ed="coSuccessTitle">${c.coSuccessTitle || "Pedido recibido"}</h3>
             <p class="text-gray-500 mb-1">Tu pedido <span id="un-order-id" class="font-bold text-black"></span> <span data-ed="coRegisteredText">${c.coRegisteredText || "fue registrado con éxito."}</span></p>
             <p id="un-co-done-msg" class="text-gray-500 mb-8" data-ed="coCodSuccess">${c.coCodSuccess || "Pagarás en efectivo al recibirlo. Te contactaremos en breve para coordinar la entrega."}</p>
+            ${hasTransfer ? `<div id="un-co-transfer" class="hidden max-w-md mx-auto mb-8 border border-black bg-gray-50 p-5 text-left text-sm">
+              <p class="font-bold uppercase tracking-widest text-xs mb-2">Datos para tu transferencia</p>
+              <p>${nl(esc(transferInfo))}</p>
+              <p class="text-xs text-gray-500 mt-3">Usa el número de tu pedido como referencia.</p>
+              ${c.payment?.transfer?.whatsapp ? `<a id="un-co-transfer-wa" data-wa="${esc(c.payment.transfer.whatsapp)}" href="#" target="_blank" rel="noopener" class="mt-4 block text-center bg-black text-white font-bold py-3 px-6 uppercase tracking-widest text-xs hover:bg-gray-800 transition-colors">Enviar comprobante por WhatsApp</a>` : ""}
+            </div>` : ""}
             <a href="${baseHome}" class="inline-block bg-black text-white font-bold py-3 px-8 uppercase tracking-widest text-xs hover:bg-gray-800 transition-colors" data-ed="coContinueText">${c.coContinueText || "Seguir comprando"}</a>
           </div>
         </div>
@@ -552,6 +569,10 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
     case "portfolio": {
       const items = c.items || [];
       const currency = c.currency || "$";
+      // Con variantes hay que elegir talla, color...: lleva a la página del producto.
+      const buyButton = (item: any, cls: string) => item.hasVariants && item.link
+        ? `<a href="${siteHref(item.link)}" class="${cls}">${c.chooseOptionsText || "Elegir opciones"}</a>`
+        : `<button type="button" data-add-cart data-id="${esc(item.id)}" data-title="${esc(item.title)}" data-price="${esc(item.price)}" data-image="${esc(item.image)}" class="${cls}">${c.addToCartText || "Añadir al carrito"}</button>`;
       return `
       <section id="${c.anchor || 'productos'}" class="py-24 bg-white border-b border-black">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -567,7 +588,7 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
                   ${item.tag ? `<span class="absolute top-4 left-4 z-10 ${badgeDark ? 'bg-black text-white' : 'bg-white text-black border border-black'} text-xs font-bold px-2 py-1 uppercase">${item.tag}</span>` : ""}
                   <img src="${item.image}" alt="${item.title}" loading="lazy" class="absolute inset-0 w-full h-full object-cover grayscale group-hover:grayscale-0 transition duration-500">
                   ${item.soldOut ? "" : `<div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition duration-500 hidden sm:flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <button type="button" data-add-cart data-id="${esc(item.id)}" data-title="${esc(item.title)}" data-price="${esc(item.price)}" data-image="${esc(item.image)}" class="bg-black text-white px-6 py-3 uppercase tracking-widest text-xs font-bold hover:bg-white hover:text-black transition">${c.addToCartText || "Añadir al carrito"}</button>
+                    ${buyButton(item, "bg-black text-white px-6 py-3 uppercase tracking-widest text-xs font-bold hover:bg-white hover:text-black transition")}
                   </div>`}
                 </div>
                 <div class="flex justify-between items-start">
@@ -576,13 +597,13 @@ export function getUrbanNoirHtml(type: string, c: any, apiBaseUrl?: string, site
                     ${item.desc ? `<p class="text-gray-500 text-sm">${item.desc}</p>` : ""}
                   </div>
                   ${item.compareAt ? `<div class="text-right">
-                    <span class="font-bold text-red-600 block">${currency}${item.price}</span>
+                    <span class="font-bold text-red-600 block">${item.priceFrom ? "Desde " : ""}${currency}${item.price}</span>
                     <span class="text-sm text-gray-400 line-through">${currency}${item.compareAt}</span>
-                  </div>` : `<span class="font-bold">${currency}${item.price}</span>`}
+                  </div>` : `<span class="font-bold whitespace-nowrap">${item.priceFrom ? "Desde " : ""}${currency}${item.price}</span>`}
                 </div>
                 ${item.soldOut
                   ? `<p class="sm:hidden mt-3 w-full border border-gray-300 py-3 text-center uppercase tracking-widest text-xs font-bold text-gray-400" data-ed="soldOutText">${c.soldOutText || "Agotado"}</p>`
-                  : `<button type="button" data-add-cart data-id="${esc(item.id)}" data-title="${esc(item.title)}" data-price="${esc(item.price)}" data-image="${esc(item.image)}" class="sm:hidden mt-3 w-full bg-black text-white py-3 uppercase tracking-widest text-xs font-bold active:bg-gray-800">${c.addToCartText || "Añadir al carrito"}</button>`}
+                  : buyButton(item, "block text-center sm:hidden mt-3 w-full bg-black text-white py-3 uppercase tracking-widest text-xs font-bold active:bg-gray-800")}
               </div>`;
             }).join("")}
           </div>

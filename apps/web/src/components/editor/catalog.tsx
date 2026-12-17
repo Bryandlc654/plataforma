@@ -27,7 +27,7 @@ export function useCatalog(enabled: boolean): CatalogData {
     if (!enabled) return;
     let alive = true;
     Promise.all([
-      api.get("/products").then((r: any) => (r?.data ?? r) || []).catch(() => []),
+      api.get("/products", { params: { take: 500 } }).then((r: any) => (r?.data ?? r) || []).catch(() => []),
       api.get("/product-categories").then((r: any) => (r?.data ?? r) || []).catch(() => []),
       api.get("/shipping/config").then((r: any) => (r?.data ?? r)?.currency || "USD").catch(() => "USD"),
     ]).then(([products, categories, currency]) => {
