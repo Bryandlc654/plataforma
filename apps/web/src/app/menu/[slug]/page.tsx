@@ -13,13 +13,13 @@ const anton = Anton({ subsets: ["latin"], weight: "400", variable: "--font-anton
 const permanentMarker = Permanent_Marker({ subsets: ["latin"], weight: "400", variable: "--font-marker" });
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-poppins" });
 
-async function fetchMenu(slug: string): Promise<PublicMenu | null> {
+async function fetchMenu(slug: string): Promise<(PublicMenu & { indexable?: boolean }) | null> {
   const apiBase = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
   try {
     const res = await fetch(`${apiBase}/food/public/${encodeURIComponent(slug)}`, { next: { revalidate: 30 } });
     if (!res.ok) return null;
     const json = await res.json();
-    return (json?.data ?? json) as PublicMenu;
+    return (json?.data ?? json) as PublicMenu & { indexable?: boolean };
   } catch {
     return null;
   }
@@ -34,6 +34,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: { absolute: `${r.name} · Menú` },
     description,
+    alternates: { canonical: `https://klibix.com/menu/${slug}` },
+    // Los menús en prueba no se indexan hasta que el restaurante pague su plan.
+    ...(menu.indexable === false ? { robots: { index: false, follow: true } } : {}),
     icons: r.logoUrl ? { icon: r.logoUrl } : undefined,
     openGraph: { title: `${r.name} · Menú`, description, images: r.coverUrl || r.logoUrl ? [r.coverUrl || r.logoUrl!] : undefined },
   };

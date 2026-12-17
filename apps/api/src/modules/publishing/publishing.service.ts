@@ -7,6 +7,8 @@ import {
   resolvePublicSiteUrl,
   normalizePublicPath,
   escapeHtml,
+  PAID_PLAN_SELECT,
+  siteIndexable,
 } from "./seo-helpers";
 import {
   applyPaletteToThemeColors,
@@ -285,11 +287,12 @@ export class PublishingService {
           deletedAt: null,
         },
         include: {
-          tenant: { select: { settings: true } },
+          tenant: { select: { settings: true, ...PAID_PLAN_SELECT } },
         },
       }) as any;
 
       if (!site) throw new NotFoundException("Site not found");
+      site.noindex = !siteIndexable(site, site.tenant);
       // Lo publicado, no el borrador del editor.
       site.pages = await this.publicPagesOf(site);
       for (const pg of site.pages) pg.blocks = (pg.blocks || []).filter((b: any) => !b.styles?.hidden); // secciones ocultas desde el editor
@@ -1609,7 +1612,7 @@ if (paymentBox) {
 <title>${escapeHtml(seoTitle)}</title>
 <meta name="description" content="${escapeHtml(seoDesc)}">
 <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
-<meta name="robots" content="index, follow">
+<meta name="robots" content="${site.noindex ? "noindex, follow" : "index, follow"}">
 <meta property="og:site_name" content="${escapeHtml(site.name || "")}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${escapeHtml(canonicalUrl)}">

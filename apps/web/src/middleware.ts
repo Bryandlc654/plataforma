@@ -20,6 +20,11 @@ export async function middleware(request: NextRequest) {
   const hostname = request.headers.get("host") || "";
   const cleanHost = hostname.split(":")[0];
 
+  // Una sola versión de la web para Google: www.klibix.com -> klibix.com (permanente).
+  if (cleanHost === "www.klibix.com") {
+    return NextResponse.redirect(`https://klibix.com${pathname}${request.nextUrl.search}`, 308);
+  }
+
   // Custom domain routing: serve the site mapped to this domain at ANY path.
   // Platform hosts (the app itself, subdomains of the platform) fall through to
   // the [subdomain] route so the correct site is served and tracked.

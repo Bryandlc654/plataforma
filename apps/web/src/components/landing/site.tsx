@@ -19,12 +19,12 @@ export const display = Bricolage_Grotesque({
 });
 
 const NAV = [
+  { href: "/paginas-web", label: "Páginas web" },
   { href: "/tienda-online", label: "Tienda online" },
   { href: "/menu-digital", label: "Menú digital" },
   { href: "/job/freelancers", label: "Freelancers" },
-  { href: "/#funciones", label: "Funciones" },
   { href: "/#precios", label: "Precios" },
-  { href: "/#preguntas", label: "Preguntas" },
+  { href: "/blog", label: "Blog" },
 ];
 
 /**
@@ -138,7 +138,8 @@ const FOOTER_COLUMNS = [
     links: [
       { href: "/tienda-online", label: "Crear tienda online" },
       { href: "/menu-digital", label: "Menú digital para restaurantes" },
-      { href: "/", label: "Página web para negocios" },
+      { href: "/paginas-web", label: "Páginas web para negocios" },
+      { href: "/comparar/shopify-ecuador", label: "Klibix o Shopify en Ecuador" },
     ],
   },
   {
@@ -148,6 +149,15 @@ const FOOTER_COLUMNS = [
       { href: "/#precios", label: "Precios" },
       { href: "/job/freelancers", label: "Freelancers" },
       { href: "/#preguntas", label: "Preguntas frecuentes" },
+    ],
+  },
+  {
+    title: "Guías",
+    links: [
+      { href: "/blog/cuanto-cuesta-pagina-web-ecuador", label: "Cuánto cuesta una página web" },
+      { href: "/blog/pasarelas-de-pago-ecuador", label: "Pasarelas de pago en Ecuador" },
+      { href: "/blog/como-hacer-menu-digital-qr", label: "Cómo hacer un menú con QR" },
+      { href: "/blog", label: "Todas las guías" },
     ],
   },
   {
@@ -166,7 +176,7 @@ export function SiteFooter() {
     <footer className="relative overflow-hidden bg-[#120f33] text-white/65">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[720px] -translate-x-1/2 rounded-full bg-[#f29200]/10 blur-3xl" />
       <div className="relative mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
-        <div className="grid gap-10 pb-14 text-sm md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="grid gap-10 pb-14 text-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
           <div>
             <Link href="/" aria-label="Klibix, inicio">
               <Wordmark className="h-9" />
@@ -182,11 +192,6 @@ export function SiteFooter() {
                 <li className="flex h-9 items-center rounded-xl bg-white px-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/images/brand/paypal.svg" alt="PayPal" width={124} height={33} className="h-4 w-auto" />
-                </li>
-                <li className="flex h-9 items-center gap-1 rounded-xl bg-white px-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/images/brand/mercadopago-icon.svg" alt="" width={32} height={32} className="h-5 w-5" />
-                  <span className="text-xs font-extrabold text-[#0a0080]">Mercado Pago</span>
                 </li>
               </ul>
             </div>

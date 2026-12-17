@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveApiBaseUrl } from "@/lib/api-config";
+import { notFoundResponse } from "@/lib/not-found-html";
 
 export async function GET(
   request: Request,
@@ -45,7 +46,7 @@ export async function GET(
     const looksHtml = /^\s*(<!doctype|<html)/i.test(html);
     // A non-OK HTML response is the site's own status page (404 / maintenance).
     if (!res.ok && !looksHtml) {
-      return new NextResponse("Page Not Found", { status: 404 });
+      return notFoundResponse();
     }
     return new NextResponse(html, {
       status: res.status,

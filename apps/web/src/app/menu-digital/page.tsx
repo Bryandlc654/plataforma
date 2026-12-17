@@ -25,9 +25,9 @@ import {
  */
 
 const URL = `${SITE_URL}/menu-digital`;
-const TITLE = "Menú digital para restaurantes con QR y pedidos por WhatsApp | Klibix Food";
+const TITLE = "Menú digital QR para restaurantes en Ecuador | Klibix";
 const DESCRIPTION =
-  "Crea el menú digital de tu restaurante con fotos, extras y combos. Tus clientes piden desde un código QR o un enlace y el pedido te llega a WhatsApp. Sin comisión por pedido. Prueba 3 días gratis.";
+  "Crea el menú digital QR de tu restaurante en Ecuador. Tus clientes piden desde la mesa o por un enlace y el pedido te llega a WhatsApp, sin comisión. Prueba 3 días gratis.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

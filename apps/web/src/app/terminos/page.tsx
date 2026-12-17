@@ -2,16 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/landing/legal-page";
 import { SITE_URL } from "@/components/landing/site";
-import { LEGAL } from "@/lib/legal";
+import { LEGAL, LEGAL_IS_DRAFT } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: { absolute: "Términos y condiciones | Klibix" },
   description: "Condiciones de uso de Klibix: planes, pagos, cancelación, tu tienda online y tus responsabilidades como vendedor.",
   alternates: { canonical: `${SITE_URL}/terminos` },
+  // Sin datos reales de la empresa es un borrador: que Google no lo indexe.
+  robots: { index: !LEGAL_IS_DRAFT, follow: true },
 };
 
 export default function TerminosPage() {
-  const { brand, company, taxId, address, city, email, trialDays } = LEGAL;
+  const { brand, address, city, email, trialDays } = LEGAL;
   return (
     <LegalPage
       title="Términos y condiciones"
@@ -19,7 +21,7 @@ export default function TerminosPage() {
         <>
           <p>
             Estos términos regulan el uso de {brand} (klibix.com, el panel, la app y los sitios, tiendas y menús que se publican con
-            ella), un servicio de {company}, con RUC {taxId} y domicilio en {address} (“{brand}”, “nosotros”).
+            ella), un servicio con domicilio en {address} (“{brand}”, “nosotros”).
           </p>
           <p>
             Al crear una cuenta o usar el servicio aceptas estos términos y la <Link href="/privacidad" className="underline">Política de privacidad</Link>.

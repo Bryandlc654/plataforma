@@ -34,3 +34,25 @@ export function escapeHtml(value: string | null | undefined): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+/** Campos del negocio que necesita `hasPaidPlan`. */
+export const PAID_PLAN_SELECT = {
+  plan: { select: { slug: true, price: true } },
+  subscriptions: { where: { status: "active" }, select: { plan: { select: { slug: true, price: true } } } },
+} as const;
+
+type PlanLike = { slug: string; price: unknown } | null | undefined;
+
+/** true si el negocio paga un plan: en prueba usa el plan "free". */
+export function hasPaidPlan(tenant: { plan?: PlanLike; subscriptions?: Array<{ plan: PlanLike }> } | null | undefined): boolean {
+  const paid = (p: PlanLike) => !!p && p.slug !== "free" && Number(p.price) > 0;
+  return paid(tenant?.plan) || !!tenant?.subscriptions?.some((s) => paid(s.plan));
+}
+
+/**
+ * Un sitio en prueba no se ofrece a Google hasta que el negocio pague, para no llenar klibix.com de páginas a medias.
+ * Con dominio propio sí se indexa: es la web del cliente y no afecta a klibix.com.
+ */
+export function siteIndexable(site: SeoSiteLike, tenant: Parameters<typeof hasPaidPlan>[0]): boolean {
+  return !!site.domain || hasPaidPlan(tenant);
+}
