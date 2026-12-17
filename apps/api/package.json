@@ -10,7 +10,9 @@
     "start:prod": "node dist/main",
     "postinstall": "prisma generate --schema=../../packages/database/prisma/schema.prisma",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix",
-    "test": "jest"
+    "test": "jest",
+    "test:shop-db": "node scripts/prepare-test-db.js && jest shop-purchase.integration --runInBand --forceExit",
+    "build:shop-css": "node scripts/build-shop-css.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",

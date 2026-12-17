@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../prisma/prisma.service";
 import { EmailService } from "../email/email.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { readTenantPaymentGateway } from "../payments/tenant-payment-gateway";
 import { currencySymbol, quoteShipping, readShippingSettings, storeCurrency, type ShippingRequest } from "./shipping";
 
 /** Métodos de pago en línea: el pedido reserva stock y cupón hasta que se paga o vence. */
@@ -57,7 +58,7 @@ export function shopTransitionError(from: string, to: string): string | null {
 }
 
 export interface CreateOrderInput {
-  items: Array<{ productId: string; quantity: number }>;
+  items: Array<{ productId: string; quantity: number; variantId?: string }>;
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
@@ -67,6 +68,40 @@ export interface CreateOrderInput {
   /** Pedidos de la tienda pública: forma de entrega y dirección. Sin esto no se cobra envío. */
   shipping?: ShippingRequest;
 }
+
+type StockLine = { productId: string; quantity: number; variantId?: string | null; variantTitle?: string | null };
+
+/** Reserva stock de forma atómica y condicional (evita sobreventa). False si ya no alcanza. */
+export async function takeStock(tx: any, tenantId: string, item: StockLine): Promise<boolean> {
+  if (item.variantId) {
+    const v = await tx.productVariant.updateMany({
+      where: { id: item.variantId, productId: item.productId, stock: { gte: item.quantity } },
+      data: { stock: { decrement: item.quantity } },
+    });
+    if (v.count === 0) return false;
+  }
+  const res = await tx.product.updateMany({
+    where: { id: item.productId, tenantId, stock: { gte: item.quantity } },
+    data: { stock: { decrement: item.quantity } },
+  });
+  return res.count > 0;
+}
+
+/** Devuelve el stock de una línea de pedido. Si su variante ya no existe no hay a dónde devolverlo. */
+export async function returnStock(tx: any, tenantId: string, item: StockLine): Promise<void> {
+  if (item.variantId) {
+    const v = await tx.productVariant.updateMany({
+      where: { id: item.variantId, productId: item.productId, isActive: true },
+      data: { stock: { increment: item.quantity } },
+    });
+    if (v.count === 0) return;
+  } else if (item.variantTitle) {
+    return;
+  }
+  await tx.product.updateMany({ where: { id: item.productId, tenantId }, data: { stock: { increment: item.quantity } } });
+}
+
+const SHOP_VARIANTS = { where: { isActive: true }, orderBy: { sortOrder: "asc" } } as const;
 
 @Injectable()
 export class OrdersService implements OnModuleInit, OnModuleDestroy {
@@ -140,7 +175,7 @@ ${note}` : note },
       });
       if (claimed.count === 0) return false; // otra instancia ya lo liberó, o se pagó
       for (const item of order.items) {
-        await tx.product.updateMany({ where: { id: item.productId, tenantId: order.tenantId }, data: { stock: { increment: item.quantity } } });
+        await returnStock(tx, order.tenantId, item);
       }
       if (order.couponCode) {
         await tx.coupon.updateMany({
@@ -161,11 +196,8 @@ ${note}` : note },
       const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
       if (!order) return false;
       for (const item of order.items) {
-        const res = await tx.product.updateMany({
-          where: { id: item.productId, tenantId: order.tenantId, stock: { gte: item.quantity } },
-          data: { stock: { decrement: item.quantity } },
-        });
-        if (res.count === 0) throw new BadRequestException("SIN_STOCK");
+        if (item.variantTitle && !item.variantId) throw new BadRequestException("SIN_STOCK"); // la variante se borró
+        if (!(await takeStock(tx, order.tenantId, item))) throw new BadRequestException("SIN_STOCK");
       }
       return true;
     }).catch((err) => {
@@ -188,10 +220,11 @@ ${note}` : note },
     const productIds = dto.items.map((i) => i.productId);
     const products = await this.prisma.product.findMany({
       where: { id: { in: productIds }, tenantId },
+      include: { shopVariants: SHOP_VARIANTS },
     });
     const productMap = new Map(products.map((p) => [p.id, p]));
 
-    const orderItems: { productId: string; quantity: number; price: any; total: number }[] = [];
+    const orderItems: { productId: string; quantity: number; price: any; total: number; variantId?: string; variantTitle?: string }[] = [];
     let total = 0;
 
     for (const item of dto.items) {
@@ -200,17 +233,31 @@ ${note}` : note },
       if (!product || product.isActive === false) {
         throw new BadRequestException("Un producto de tu carrito ya no está disponible. Quítalo e inténtalo de nuevo.");
       }
-      if (product.stock < item.quantity) {
+      const variants = product.shopVariants || [];
+      const variant = item.variantId ? variants.find((v) => v.id === item.variantId) : undefined;
+      if (item.variantId && !variant) {
+        throw new BadRequestException(`La opción elegida de ${product.name} ya no está disponible. Quítala e inténtalo de nuevo.`);
+      }
+      if (variants.length && !variant) {
+        throw new BadRequestException(`Elige una opción de ${product.name} (por ejemplo, talla o color).`);
+      }
+      const label = variant ? `${product.name} (${variant.title})` : product.name;
+      const stock = variant ? variant.stock : product.stock;
+      if (stock < item.quantity) {
         throw new BadRequestException(
-          product.stock > 0
-            ? `Solo quedan ${product.stock} unidades de ${product.name}. Ajusta la cantidad.`
-            : `${product.name} se agotó. Quítalo del carrito para continuar.`,
+          stock > 0
+            ? `Solo quedan ${stock} unidades de ${label}. Ajusta la cantidad.`
+            : `${label} se agotó. Quítalo del carrito para continuar.`,
         );
       }
 
-      const itemTotal = Number(product.price) * item.quantity;
+      const price = variant?.price ?? product.price;
+      const itemTotal = Math.round(Number(price) * item.quantity * 100) / 100;
       total += itemTotal;
-      orderItems.push({ productId: product.id, quantity: item.quantity, price: product.price, total: itemTotal });
+      orderItems.push({
+        productId: product.id, quantity: item.quantity, price, total: itemTotal,
+        ...(variant ? { variantId: variant.id, variantTitle: variant.title } : {}),
+      });
     }
 
     // Entrega y moneda salen de la configuración de la tienda, nunca del navegador.
@@ -222,11 +269,7 @@ ${note}` : note },
     return this.prisma.$transaction(async (tx) => {
       // Decremento atómico y condicional del stock (evita sobreventa)
       for (const item of dto.items) {
-        const res = await tx.product.updateMany({
-          where: { id: item.productId, tenantId, stock: { gte: item.quantity } },
-          data: { stock: { decrement: item.quantity } },
-        });
-        if (res.count === 0) {
+        if (!(await takeStock(tx, tenantId, item))) {
           throw new BadRequestException("Otro cliente acaba de comprar las últimas unidades. Revisa tu carrito.");
         }
       }
@@ -260,14 +303,23 @@ ${note}` : note },
     });
   }
 
-  async findAll(tenantId: string, status?: string) {
+  /** Pedidos del panel, por páginas. `q` busca por cliente, contacto o número de pedido en todo el historial. */
+  async findAll(tenantId: string, status?: string, opts: { q?: string; skip?: number; take?: number } = {}) {
     const where: any = { tenantId };
     if (status) where.status = status;
+    const q = String(opts.q || "").trim().replace(/^#/, "").slice(0, 80);
+    if (q) {
+      where.OR = [
+        { id: { startsWith: q.toLowerCase() } },
+        ...["customerName", "customerEmail", "customerPhone"].map((f) => ({ [f]: { contains: q } })),
+      ];
+    }
     return this.prisma.order.findMany({
       where,
       include: { items: { include: { product: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 200,
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      skip: Math.max(0, Math.floor(Number(opts.skip) || 0)),
+      take: Math.min(500, Math.max(1, Math.floor(Number(opts.take) || 200))),
     });
   }
 
@@ -288,7 +340,7 @@ ${note}` : note },
     if (!order) throw new NotFoundException("Order not found");
   }
 
-  async updateStatus(id: string, tenantId: string, status: string) {
+  async updateStatus(id: string, tenantId: string, status: string, trackingCode?: unknown) {
     const next = String(status || "").trim().toLowerCase();
     const prev = await this.prisma.order.findFirst({
       where: { id, tenantId },
@@ -304,6 +356,7 @@ ${note}` : note },
       await this.cancelByMerchant(id, tenantId);
     } else {
       const data: any = { status: next };
+      if (next === "shipped" && typeof trackingCode === "string" && trackingCode.trim()) data.trackingCode = trackingCode.trim().slice(0, 190);
       // Pagado a mano, o entregado contra entrega (se cobró al entregar): queda registrado el pago.
       if (!prev.paidAt && (next === "paid" || (next === "delivered" && prev.paymentMethod === "cod"))) data.paidAt = new Date();
       // Condicional: si otra pestaña lo cambió entre medio, no se pisa.
@@ -327,7 +380,7 @@ ${note}` : note },
       });
       if (claimed.count === 0) throw new BadRequestException("El pedido cambió mientras tanto. Actualiza la página e inténtalo de nuevo.");
       for (const item of order.items) {
-        await tx.product.updateMany({ where: { id: item.productId, tenantId }, data: { stock: { increment: item.quantity } } });
+        await returnStock(tx, tenantId, item);
       }
       if (order.couponCode) {
         await tx.coupon.updateMany({
@@ -356,6 +409,7 @@ ${note}` : note },
       fulfillment: order.fulfillment,
       paid: !!order.paidAt,
       paymentMethod: order.paymentMethod || "cod",
+      trackingCode: order.trackingCode,
     });
   }
 
@@ -374,22 +428,29 @@ ${note}` : note },
   }
 
   /**
-   * Carrito público: precio, stock y disponibilidad actuales de los productos guardados en el
-   * navegador, para que el comprador vea lo mismo que se le va a cobrar.
+   * Carrito público: precio, stock y disponibilidad actuales de lo guardado en el navegador,
+   * para que el comprador vea lo mismo que se le va a cobrar. Cada línea es un id de producto
+   * o "producto:variante"; la respuesta usa el mismo id.
    */
   async cartSnapshot(tenantId: string, rawIds: unknown[]) {
-    const ids = Array.from(new Set(rawIds.map((v) => String(v || "").slice(0, 64)).filter(Boolean))).slice(0, 50);
+    const ids = Array.from(new Set(rawIds.map((v) => String(v || "").slice(0, 130)).filter(Boolean))).slice(0, 50);
     if (!ids.length) return { items: [] };
     const products = await this.prisma.product.findMany({
-      where: { tenantId, id: { in: ids } },
-      select: { id: true, name: true, price: true, stock: true, isActive: true },
+      where: { tenantId, id: { in: Array.from(new Set(ids.map((id) => id.split(":")[0]))) } },
+      select: { id: true, name: true, price: true, stock: true, isActive: true, shopVariants: SHOP_VARIANTS },
     });
     const byId = new Map(products.map((p) => [p.id, p]));
     return {
       items: ids.map((id) => {
-        const p = byId.get(id);
+        const [productId, variantId] = id.split(":");
+        const p = byId.get(productId);
         if (!p || !p.isActive) return { id, available: false, stock: 0 };
-        return { id, available: p.stock > 0, soldOut: p.stock <= 0, name: p.name, price: Number(p.price), stock: Math.max(0, p.stock) };
+        const variants = p.shopVariants || [];
+        const v = variantId ? variants.find((x) => x.id === variantId) : undefined;
+        // Se borró la variante, o el producto ahora exige elegir una.
+        if (variantId ? !v : variants.length > 0) return { id, available: false, stock: 0, name: p.name };
+        const stock = Math.max(0, v ? v.stock : p.stock);
+        return { id, available: stock > 0, soldOut: stock <= 0, name: p.name, ...(v ? { variantTitle: v.title } : {}), price: Number(v?.price ?? p.price), stock };
       }),
     };
   }
@@ -438,7 +499,7 @@ ${note}` : note },
           where: { tenantId: order.tenantId, isPublished: true, deletedAt: null },
           select: { name: true, subdomain: true, domain: true },
         }),
-        this.prisma.tenant.findUnique({ where: { id: order.tenantId }, select: { name: true } }),
+        this.prisma.tenant.findUnique({ where: { id: order.tenantId }, select: { name: true, settings: true } }),
       ]);
       const storeName = site?.name || tenant?.name || "Mi tienda";
       const apiBase =
@@ -449,7 +510,7 @@ ${note}` : note },
       const storeUrl = site?.domain ? `https://${site.domain}` : site?.subdomain ? `${apiBase}/p/${site.subdomain}` : "";
       const isPaid = order.status === "paid";
       const currency = order.currency || "USD";
-      const items = order.items.map((i) => ({ name: i.product?.name || "Producto", quantity: i.quantity, price: Number(i.price) }));
+      const items = order.items.map((i) => ({ name: `${i.product?.name || "Producto"}${i.variantTitle ? ` (${i.variantTitle})` : ""}`, quantity: i.quantity, price: Number(i.price) }));
       const shortId = String(order.id).slice(0, 8).toUpperCase();
 
       if (who.customer && order.customerEmail) {
@@ -468,6 +529,7 @@ ${note}` : note },
             currency,
             paymentMethod: order.paymentMethod || "cod",
             status: isPaid ? "paid" : order.status,
+            transferInstructions: order.paymentMethod === "transfer" ? readTenantPaymentGateway(tenant?.settings).transfer.instructions : undefined,
             items,
           })
           .catch((err) => this.logger.warn(`Correo al comprador del pedido ${shortId} falló: ${err?.message}`));

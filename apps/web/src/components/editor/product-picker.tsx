@@ -52,7 +52,7 @@ export function ProductPicker({ selectedIds, onAdd, onClose }: { selectedIds: st
   const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
-    api.get("/products")
+    api.get("/products", { params: { take: 500 } })
       .then((res: any) => setProducts(((res?.data ?? res) || []) as Product[]))
       .catch(() => setError(true));
   }, []);

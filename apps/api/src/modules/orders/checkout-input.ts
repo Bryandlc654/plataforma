@@ -1,10 +1,16 @@
 import { BadRequestException } from "@nestjs/common";
 import type { CreateOrderInput } from "./orders.service";
 
+export interface CheckoutItem {
+  productId: string;
+  quantity: number;
+  variantId?: string;
+}
+
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /** Valida el carrito que manda el checkout público. */
-export function parseCheckoutItems(body: any): Array<{ productId: string; quantity: number }> {
+export function parseCheckoutItems(body: any): CheckoutItem[] {
   const itemsRaw = Array.isArray(body?.items) ? body.items : [];
   if (itemsRaw.length === 0 || itemsRaw.length > 50) {
     throw new BadRequestException("Carrito vacío o demasiados ítems");
@@ -12,6 +18,7 @@ export function parseCheckoutItems(body: any): Array<{ productId: string; quanti
   const items = itemsRaw.map((i: any) => ({
     productId: String(i?.productId || ""),
     quantity: Math.floor(Number(i?.quantity) || 0),
+    ...(i?.variantId ? { variantId: String(i.variantId).slice(0, 64) } : {}),
   }));
   if (items.some((i: any) => !i.productId || i.quantity < 1 || i.quantity > 999)) {
     throw new BadRequestException("Ítems inválidos");
@@ -25,8 +32,8 @@ export function parseCheckoutItems(body: any): Array<{ productId: string; quanti
  */
 export function checkoutOrderInput(
   body: any,
-  items: Array<{ productId: string; quantity: number }>,
-  paymentMethod: "cod" | "paypal" | "payphone",
+  items: CheckoutItem[],
+  paymentMethod: "cod" | "transfer" | "paypal" | "payphone",
 ): CreateOrderInput {
   const customerName = str(body?.customerName, 120);
   const customerPhone = str(body?.customerPhone, 40);

@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { checkoutPaymentOptions } from "../payments/checkout-payment-options";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../prisma/prisma.service";
-import { applyCatalogToContent, isCatalogSection, renderTemplateVariantHtml, renderGenericBlockHtml, genericPageBaseCss, sanitizeTemplateContent, THEMED_TEMPLATE_VARIANTS, getTemplateThemeColors, getTemplateThemeFonts } from "@plataforma/shared";
+import { applyCatalogToContent, CATALOG_SECTIONS, isCatalogSection, linkManualItems, renderTemplateVariantHtml, renderGenericBlockHtml, genericPageBaseCss, sanitizeTemplateContent, THEMED_TEMPLATE_VARIANTS, getTemplateThemeColors, getTemplateThemeFonts } from "@plataforma/shared";
 import {
   resolvePublicSiteUrl,
   normalizePublicPath,
@@ -22,6 +22,10 @@ import {
 import { resolveBlogSettings } from "../blog/blog.util";
 import { buildSnapshot, isSnapshot, snapshotPages } from "./published-snapshot";
 import { Prisma } from "@prisma/client";
+import {
+  CATALOG_PATH, CHECKOUT_PATH, PRODUCT_PREFIX, isUrbanNoirSite, productImages, productJsonLd, productSeo,
+  renderShopCatalog, renderShopProduct, scriptJson, shopEnabled, shopStyles, toShopProduct,
+} from "./shop-pages";
 import { currencySymbol, publicShipping, readShippingSettings, storeCurrency } from "../orders/shipping";
 
 /** Ruta reservada de la página de error 404 del sitio/plantilla. */
@@ -363,9 +367,14 @@ export class PublishingService {
 
       if (path && !isReviewFormRoute && !isCheckoutRoute && !sorteoSlug && !linktreeSlug) {
         const wanted = normalizePublicPath(path);
-        const match = site.pages.find(
+        // Una página del dueño con esa misma ruta tiene prioridad sobre la de la tienda.
+        let match = site.pages.find(
           (p: any) => normalizePublicPath(p.path) === wanted
         );
+        if (!match && shopEnabled(site)) {
+          match = await this.buildShopPage(site, wanted);
+          if (match) site.pages.push(match);
+        }
         if (!match) {
           const errorPage = this.resolveErrorPage(site);
           const errorPath = normalizePublicPath(errorPage?.path || ERROR_PAGE_PATH);
@@ -384,21 +393,23 @@ export class PublishingService {
       }
 
       if (isCheckoutRoute) {
-        const hasUrbanNoir = site.pages.some(
-          (p: any) => (p.blocks || []).some((b: any) => b.content && b.content.variant === "urban-noir")
-        );
-        if (!hasUrbanNoir) throw new NotFoundException("Page not found");
+        if (!shopEnabled(site)) throw new NotFoundException("Page not found");
         const defaultPage = site.pages.find((p: any) => p.isDefault) || site.pages[0];
         const headerBlock = defaultPage?.blocks?.find((b: any) => b.type === "header");
         const footerBlock = defaultPage?.blocks?.find((b: any) => b.type === "footer");
         const tenantSettings = (site.tenant?.settings as any) || {};
         // Una pasarela que no cobra en la moneda de la tienda no se ofrece en el checkout.
-        const { gateway, currency, paypalOn, payphoneOn, codOn, defaultMethod } = checkoutPaymentOptions(tenantSettings);
+        const { gateway, currency, paypalOn, payphoneOn, transferOn, codOn, defaultMethod } = checkoutPaymentOptions(tenantSettings);
         const paypalCfg = gateway.providers.paypal;
         const payphoneCfg = gateway.providers.payphone;
         const paymentConfig = {
           defaultMethod,
           cod: { enabled: codOn },
+          transfer: {
+            enabled: transferOn,
+            instructions: transferOn ? gateway.transfer.instructions : "",
+            whatsapp: tenantSettings.whatsapp?.enabled === true ? String(tenantSettings.whatsapp.phoneNumber || "").replace(/[^0-9]/g, "") : "",
+          },
           currency,
           currencySymbol: currencySymbol(currency),
           paypal: {
@@ -421,8 +432,10 @@ export class PublishingService {
         ].filter(Boolean) as any[];
         site.pages.push({
           name: "Checkout",
-          path: "/checkout",
+          path: CHECKOUT_PATH,
           isDefault: false,
+          noindex: true,
+          isShop: true,
           blocks,
         } as any);
       }
@@ -523,6 +536,18 @@ export class PublishingService {
         for (const a of articles) {
           urls.push(entry(`${urlBase}/${blog.slug}/${a.slug}`, "0.6"));
         }
+      }
+
+      const settings = (await this.prisma.tenant.findUnique({ where: { id: site.tenantId }, select: { settings: true } }))?.settings;
+      if (shopEnabled({ pages: await this.publicPagesOf(site), tenant: { settings } })) {
+        const products = await this.prisma.product.findMany({
+          where: { tenantId: site.tenantId, isActive: true },
+          select: { slug: true },
+          orderBy: { createdAt: "desc" },
+          take: 5000,
+        });
+        if (products.length) urls.push(entry(`${urlBase}${CATALOG_PATH}`, "0.8"));
+        for (const p of products) urls.push(entry(`${urlBase}${PRODUCT_PREFIX}${p.slug}`, "0.7"));
       }
 
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`;
@@ -722,24 +747,84 @@ ${blocksHtml}
    * (applyCatalogToContent en @plataforma/shared).
    */
   private async hydrateCatalogProducts(blocks: any[], site: any): Promise<any[]> {
-    const catalogBlocks = (blocks || []).filter((b: any) => isCatalogSection(b.type, b.content));
+    const catalogBlocks = (blocks || []).filter((b: any) => CATALOG_SECTIONS.has(`${b.content?.variant}/${b.type}`));
     if (catalogBlocks.length === 0) return blocks;
 
     const products = await this.prisma.product.findMany({
       where: { tenantId: site.tenantId, isActive: true },
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
       take: 500,
-      select: { id: true, name: true, price: true, comparePrice: true, images: true, description: true, isActive: true, isFeatured: true, stock: true, categoryId: true, createdAt: true },
+      select: {
+        id: true, name: true, slug: true, price: true, comparePrice: true, images: true, description: true, isActive: true, isFeatured: true, stock: true, categoryId: true, createdAt: true,
+        shopVariants: { where: { isActive: true }, select: { price: true, stock: true, isActive: true } },
+      },
     });
     const settings = site.tenant?.settings ?? (await this.prisma.tenant.findUnique({ where: { id: site.tenantId }, select: { settings: true } }))?.settings;
     const symbol = currencySymbol(storeCurrency(settings));
     for (const block of catalogBlocks) {
-      block.content = applyCatalogToContent(block.type, block.content, products as any, (url) => this.absoluteUrl(url), symbol);
+      block.content = isCatalogSection(block.type, block.content)
+        ? applyCatalogToContent(block.type, block.content, products as any, (url) => this.absoluteUrl(url), symbol)
+        : linkManualItems(block.type, block.content, products as any);
     }
     return blocks;
   }
 
-  private urbanNoirCartHtml(subdomain: string, sitePublicUrl: string, currencySymbol = "$"): string {
+  /** Catálogo (/tienda) o producto (/producto/<slug>) con el encabezado y pie de la plantilla. */
+  private async buildShopPage(site: any, path: string): Promise<any | undefined> {
+    const include = {
+      category: { select: { id: true, name: true } },
+      shopVariants: { where: { isActive: true }, orderBy: { sortOrder: "asc" } },
+    } as const;
+
+    if (path === CATALOG_PATH) {
+      const products = await this.prisma.product.findMany({
+        where: { tenantId: site.tenantId, isActive: true },
+        orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+        take: 500,
+        include,
+      });
+      return {
+        name: "Tienda", slug: "tienda", path, isDefault: false, isShop: true,
+        seoTitle: `Tienda | ${site.name}`,
+        seoDesc: `Productos de ${site.name}: precios, disponibilidad y compra en línea.`,
+        blocks: this.buildChromeBlocks(site, [{ type: "shop-catalog", content: { products: products.map(toShopProduct) }, styles: {} }]),
+      };
+    }
+    if (!path.startsWith(PRODUCT_PREFIX)) return undefined;
+
+    const row = await this.prisma.product.findFirst({
+      where: { tenantId: site.tenantId, slug: path.slice(PRODUCT_PREFIX.length), isActive: true },
+      include,
+    });
+    if (!row) return undefined;
+    const product = toShopProduct(row);
+    const seo = productSeo(product, site.name || "Tienda");
+    const images = productImages(product.images).map((u) => this.absoluteUrl(u));
+    return {
+      name: product.name, slug: product.slug, path, isDefault: false, isShop: true,
+      seoTitle: seo.title,
+      seoDesc: seo.desc,
+      ogImage: images[0],
+      ogType: "product",
+      jsonLd: productJsonLd(product, {
+        url: `${resolvePublicSiteUrl(site)}${path}`,
+        currency: storeCurrency(site.tenant?.settings),
+        images,
+        siteName: site.name || "",
+      }),
+      blocks: this.buildChromeBlocks(site, [{ type: "shop-product", content: { product }, styles: {} }]),
+    };
+  }
+
+  /** Botón flotante del carrito para plantillas sin carrito en el encabezado. */
+  private cartButtonHtml(side: "left" | "right"): string {
+    return `<button type="button" id="un-cart-btn" aria-label="Ver carrito" class="fixed bg-black text-white shadow-lg flex items-center justify-center" style="${side}:1.5rem;bottom:1.5rem;width:56px;height:56px;border-radius:999px;z-index:9998">
+  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+  <span data-count class="absolute -top-1 -right-1 bg-white text-black border border-black text-xs font-bold px-1.5 py-0.5 rounded-full" style="display:none">0</span>
+</button>`;
+  }
+
+  private cartHtml(subdomain: string, sitePublicUrl: string, currencySymbol = "$"): string {
     const api = this.apiV1Url();
     const cfg = `window.UN_CART_CFG = { subdomain: "${subdomain}", apiBase: "${api}", siteBase: "${sitePublicUrl}", currencySymbol: ${JSON.stringify(currencySymbol)} };`;
     return `
@@ -777,6 +862,9 @@ ${cfg}
     cart = JSON.parse(localStorage.getItem(STORE) || "[]") || [];
   } catch (e) { cart = []; }
   if (!Array.isArray(cart)) cart = [];
+  /* Cada línea es un producto, o un producto con su variante (talla, color...). */
+  function keyOf(it){ return it.vid ? it.id + ":" + it.vid : it.id; }
+  function nameOf(it){ return (it.title || "") + (it.vt ? " (" + it.vt + ")" : ""); }
   var stockById = {};
   var cartNotice = "";
   function noticeHtml(){ return cartNotice ? '<div role="status" class="my-3 border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-900">' + escH(cartNotice) + '</div>' : ""; }
@@ -902,7 +990,7 @@ ${cfg}
   }
   function buildPayload(method){
     var data = { items: [], paymentMethod: method };
-    for (var p = 0; p < cart.length; p++) { data.items.push({ productId: cart[p].id, quantity: Number(cart[p].qty) || 1 }); }
+    for (var p = 0; p < cart.length; p++) { var li = { productId: cart[p].id, quantity: Number(cart[p].qty) || 1 }; if (cart[p].vid) { li.variantId = cart[p].vid; } data.items.push(li); }
     var f = document.getElementById("un-checkout-form");
     if (!f) return null;
     Array.prototype.forEach.call(f.querySelectorAll("[name]"), function(inp){
@@ -925,20 +1013,21 @@ ${cfg}
   /* Pone el carrito al día con la tienda: precios, stock y productos que ya no se venden. */
   function refreshCart(){
     if (!cart.length) return;
-    var ids = cart.map(function(it){ return it.id; });
+    var ids = cart.map(keyOf);
     postJson(apiCheckoutBase + "/cart", { ids: ids }).then(function(res){
       var items = res.ok && res.j && (res.j.data || res.j).items;
       if (!Array.isArray(items)) return;
       var info = {}; items.forEach(function(x){ info[x.id] = x; });
       var notes = [];
       cart = cart.filter(function(it){
-        var x = info[it.id];
+        var x = info[keyOf(it)];
         if (!x) return true;
-        stockById[it.id] = x.stock;
-        if (!x.available) { notes.push((x.name || it.title || "Un producto") + (x.soldOut ? " se agotó" : " ya no está disponible") + " y lo quitamos del carrito."); return false; }
+        stockById[keyOf(it)] = x.stock;
+        if (!x.available) { notes.push((nameOf(it) || x.name || "Un producto") + (x.soldOut ? " se agotó" : " ya no está disponible") + " y lo quitamos del carrito."); return false; }
         if (x.name) { it.title = x.name; }
-        if (Number(x.price) !== Number(it.price)) { notes.push("El precio de " + it.title + " cambió a " + price(x.price) + "."); it.price = x.price; }
-        if ((Number(it.qty) || 0) > x.stock) { it.qty = x.stock; notes.push("Solo quedan " + x.stock + " de " + it.title + "; ajustamos la cantidad."); }
+        if (x.variantTitle) { it.vt = x.variantTitle; }
+        if (Number(x.price) !== Number(it.price)) { notes.push("El precio de " + nameOf(it) + " cambió a " + price(x.price) + "."); it.price = x.price; }
+        if ((Number(it.qty) || 0) > x.stock) { it.qty = x.stock; notes.push("Solo quedan " + x.stock + " de " + nameOf(it) + "; ajustamos la cantidad."); }
         return true;
       });
       if (notes.length) { cartNotice = notes.join(" "); }
@@ -952,7 +1041,7 @@ ${cfg}
   function showDone(msg, orderId){
     cart = []; save();
     if (coWrapEl) { coWrapEl.classList.add("hidden"); }
-    if (coDoneEl) { coDoneEl.classList.remove("hidden"); }
+    if (coDoneEl) { coDoneEl.classList.remove("hidden"); } window.scrollTo(0, 0);
     var oid = document.getElementById("un-order-id");
     if (oid && orderId) { oid.textContent = "#" + String(orderId).slice(0, 8).toUpperCase(); }
     var dm = document.getElementById("un-co-done-msg");
@@ -1109,6 +1198,7 @@ ${cfg}
         (it.image ? '<img src="' + escH(it.image) + '" alt="" class="w-20 h-24 object-cover grayscale">' : '<div class="w-20 h-24 bg-gray-100"></div>') +
         '<div class="flex-1 min-w-0">' +
           '<p class="font-bold text-sm uppercase tracking-wider truncate">' + escH(it.title || "") + '</p>' +
+          (it.vt ? '<p class="text-gray-500 text-xs mt-0.5">' + escH(it.vt) + '</p>' : '') +
           '<p class="text-gray-500 text-xs mt-0.5">Cantidad: ' + (Number(it.qty) || 0) + '</p>' +
           '<p class="text-sm font-bold mt-1">' + price(it.price) + '</p>' +
         '</div>' +
@@ -1144,6 +1234,7 @@ ${cfg}
             (it.image ? '<img src="' + escH(it.image) + '" alt="" class="w-20 h-24 object-cover grayscale">' : '<div class="w-20 h-24 bg-gray-100"></div>') +
             '<div class="flex-1 min-w-0">' +
               '<p class="font-bold text-sm uppercase tracking-wider truncate">' + escH(it.title || "") + '</p>' +
+              (it.vt ? '<p class="text-gray-500 text-xs mt-0.5">' + escH(it.vt) + '</p>' : '') +
               '<p class="text-sm font-bold mt-1">' + price(it.price) + '</p>' +
               '<div class="flex items-center gap-3 mt-3">' +
                 '<button type="button" data-dec="' + i + '" aria-label="Quitar uno" class="w-7 h-7 border border-black hover:bg-black hover:text-white transition-colors">-</button>' +
@@ -1167,10 +1258,15 @@ ${cfg}
     if (add) {
       var addId = add.getAttribute("data-id");
       if (!addId) return;
+      var qtyEl = document.getElementById(add.getAttribute("data-qty-from") || "");
+      var addQty = Math.max(1, Math.floor(Number(qtyEl && qtyEl.value) || 1));
+      var line = { id: addId, title: add.getAttribute("data-title"), price: add.getAttribute("data-price"), image: add.getAttribute("data-image"), qty: addQty };
+      if (add.getAttribute("data-variant-id")) { line.vid = add.getAttribute("data-variant-id"); line.vt = add.getAttribute("data-variant-title"); }
       var found = false;
-      for (var k = 0; k < cart.length; k++) { if (cart[k].id === addId) { cart[k].qty = (Number(cart[k].qty) || 0) + 1; found = true; break; } }
-      if (!found) { cart.push({ id: addId, title: add.getAttribute("data-title"), price: add.getAttribute("data-price"), image: add.getAttribute("data-image"), qty: 1 }); }
-      save(); render(); open();
+      for (var k = 0; k < cart.length; k++) { if (keyOf(cart[k]) === keyOf(line)) { cart[k].qty = (Number(cart[k].qty) || 0) + addQty; found = true; break; } }
+      if (!found) { cart.push(line); }
+      /* Al añadir se revisa el stock: no se puede pedir más de lo que hay. */
+      cartNotice = ""; save(); render(); open(); refreshCart();
       return;
     }
     if (t.closest("#un-cart-close") || t.closest("#un-cart-overlay")) { close(); return; }
@@ -1183,8 +1279,8 @@ ${cfg}
       if (cart[idx]) {
         if (dec) { cart[idx].qty = Math.max(1, (Number(cart[idx].qty) || 1) - 1); }
         else if (inc) {
-          var max = stockById[cart[idx].id];
-          if (max != null && (Number(cart[idx].qty) || 0) >= max) { cartNotice = "No hay más unidades de " + cart[idx].title + "."; }
+          var max = stockById[keyOf(cart[idx])];
+          if (max != null && (Number(cart[idx].qty) || 0) >= max) { cartNotice = "No hay más unidades de " + nameOf(cart[idx]) + "."; }
           else { cart[idx].qty = (Number(cart[idx].qty) || 0) + 1; cartNotice = ""; }
         }
         else { cart.splice(idx, 1); }
@@ -1197,19 +1293,28 @@ ${cfg}
   if (form) {
     form.addEventListener("submit", function(ev){
       ev.preventDefault();
-      // Enter en un campo envía el formulario: solo crea el pedido si el método elegido es contra entrega.
-      if (selectedMethod() !== "cod" || !document.querySelector('input[name="payment"][value="cod"]')) return;
+      // Enter en un campo envía el formulario: solo crea el pedido con contra entrega o transferencia.
+      var method = selectedMethod();
+      if ((method !== "cod" && method !== "transfer") || !document.querySelector('input[name="payment"][value="' + method + '"]')) return;
       var btn = form.querySelector("button[type=submit]");
       var btnHtml = btn ? btn.innerHTML : "";
       function resetBtn(){ if (btn) { btn.disabled = false; btn.innerHTML = btnHtml; coBtnAmount = document.getElementById("un-co-btn-amount"); renderCo(); } }
       if (btn) { btn.disabled = true; btn.textContent = "Enviando..."; }
       var data;
-      try { data = buildPayload("cod"); } catch (err) { resetBtn(); alert(err.message || "Revisa tus datos"); return; }
+      try { data = buildPayload(method); } catch (err) { resetBtn(); alert(err.message || "Revisa tus datos"); return; }
       if (!data) { resetBtn(); return; }
       postJson(apiCheckoutBase + "/orders", data)
         .then(function(res){
           if (!res.ok || res.j.error) { throw new Error((res.j && res.j.message) || "Error al procesar el pedido"); }
           resetBtn();
+          var doneId = (res.j.data && res.j.data.id) || res.j.id || "";
+          if (method === "transfer") {
+            var box = document.getElementById("un-co-transfer"), wa = document.getElementById("un-co-transfer-wa");
+            if (box) { box.classList.remove("hidden"); }
+            if (wa) { wa.href = "https://wa.me/" + wa.getAttribute("data-wa") + "?text=" + encodeURIComponent("Hola, envío el comprobante de mi pedido #" + String(doneId).slice(0, 8).toUpperCase()); }
+            showDone("Haz la transferencia con estos datos. Prepararemos tu pedido cuando confirmemos el pago.", doneId);
+            return;
+          }
           showDone(data.fulfillment === "pickup"
             ? "Pagarás en efectivo al retirarlo. Te avisaremos cuando esté listo para retirar."
             : "Pagarás en efectivo al recibirlo. Te contactaremos en breve para coordinar la entrega.", (res.j.data && res.j.data.id) || res.j.id || "");
@@ -1248,10 +1353,11 @@ if (paymentBox) {
 </script>`;
   }
 
-  /** ¿El checkout público acepta pago contra entrega en esta tienda? */
-  async codAvailable(tenantId: string): Promise<boolean> {
+  /** ¿El checkout público acepta este método que se cobra fuera de línea? */
+  async offlineMethodAvailable(tenantId: string, method: "cod" | "transfer"): Promise<boolean> {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } });
-    return checkoutPaymentOptions(tenant?.settings || {}).codOn;
+    const options = checkoutPaymentOptions(tenant?.settings || {});
+    return method === "transfer" ? options.transferOn : options.codOn;
   }
 
   async resolveTenantBySubdomain(subdomain: string): Promise<string | null> {
@@ -1461,7 +1567,7 @@ if (paymentBox) {
     };
   }
 
-  /** Agrega el enlace del blog al menú de la cabecera si el blog está habilitado. */
+  /** Agrega el enlace del blog (o de la tienda) al menú de la cabecera si está habilitado. */
   private withBlogNav(
     blocks: any[],
     blog: { enabled: boolean; title: string; slug: string },
@@ -1503,7 +1609,11 @@ if (paymentBox) {
     const explicitRoles = explicitPaletteRoles(site.settings);
     const explicitPalette = explicitRoles.length > 0;
     const blogNav = resolveBlogSettings(site.settings);
-    const pageBlocks = this.withBlogNav(page?.blocks || [], blogNav, site);
+    const sells = shopEnabled(site);
+    const noir = isUrbanNoirSite(site);
+    let pageBlocks = this.withBlogNav(page?.blocks || [], blogNav, site);
+    // Urban Noir ya enlaza a sus productos; en las demás plantillas se agrega "Tienda" al menú.
+    if (sells && !noir) pageBlocks = this.withBlogNav(pageBlocks, { enabled: true, title: "Tienda", slug: CATALOG_PATH.slice(1) }, site);
     const themeBlocks = pageBlocks.map((block: any) =>
       this.applyPaletteToBlock(block, palette, explicitPalette)
     );
@@ -1517,7 +1627,6 @@ if (paymentBox) {
     const secondary = palette.secondary;
     const variant = page?.blocks?.[0]?.content?.variant;
     const isTemplate = (THEMED_TEMPLATE_VARIANTS as readonly string[]).includes(variant);
-    const isUrbanNoir = variant === "urban-noir";
     const isRawHtml = variant === "raw-html";
 
     if (explicitPalette) {
@@ -1612,9 +1721,9 @@ if (paymentBox) {
 <title>${escapeHtml(seoTitle)}</title>
 <meta name="description" content="${escapeHtml(seoDesc)}">
 <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
-<meta name="robots" content="${site.noindex ? "noindex, follow" : "index, follow"}">
+<meta name="robots" content="${site.noindex || page?.noindex ? "noindex, follow" : "index, follow"}">
 <meta property="og:site_name" content="${escapeHtml(site.name || "")}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${page?.ogType || "website"}">
 <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
 <meta property="og:title" content="${escapeHtml(seoTitle)}">
 <meta property="og:description" content="${escapeHtml(seoDesc)}">
@@ -1624,6 +1733,7 @@ ${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : ""}
 <meta name="twitter:description" content="${escapeHtml(seoDesc)}">
 ${ogImage ? `<meta name="twitter:image" content="${escapeHtml(ogImage)}">` : ""}
 ${favicon ? `<link rel="icon" href="${escapeHtml(favicon)}">` : ""}
+${page?.jsonLd ? `<script type="application/ld+json">${scriptJson(page.jsonLd)}</script>` : ""}
 ${pageHead}
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1662,6 +1772,7 @@ ${pageCssHref ? `<link rel="stylesheet" href="${escapeHtml(pageCssHref)}">` : ""
 ${pageCss ? `<style>\n${pageCss}\n</style>` : ""}
 ${themeOverride ? `<style>\n${themeOverride}\n</style>` : ""}
 <style>:root{${paletteCssVariables(palette)}}</style>
+${sells && (!noir || page?.isShop) ? shopStyles(noir ? "#000000" : primary, noir || !this.isLightColor(primary) ? "#ffffff" : "#111827") : ""}
 ${runtimeScript ? `<script>\n${runtimeScript}\n</script>` : ""}
 <script>
 document.addEventListener("DOMContentLoaded",function(){
@@ -1730,11 +1841,17 @@ document.addEventListener("DOMContentLoaded",function(){
 </head>
 <body ${this.attrsToHtml(pageBodyAttrs, {}, isTemplate ? "bg-background text-on-background font-body-md text-body-md antialiased selection:bg-tertiary-fixed-dim selection:text-on-tertiary-fixed-variant" : "")}>
 ${blocksHtml}
-${isUrbanNoir ? this.urbanNoirCartHtml(site.subdomain || site.domain || "", resolvePublicSiteUrl(site), currencySymbol(storeCurrency(site.tenant?.settings))) : ""}
+${sells ? this.shopCart(site, noir, waEnabled && waSettings.position === "left" ? "right" : "left") : ""}
 ${waButton}
 ${apkButton}
 </body>
 </html>`;
+  }
+
+  /** Carrito de la tienda: el de Urban Noir tal cual, o con el aspecto de la plantilla y botón propio. */
+  private shopCart(site: any, noir: boolean, side: "left" | "right"): string {
+    const cart = this.cartHtml(site.subdomain || site.domain || "", resolvePublicSiteUrl(site), currencySymbol(storeCurrency(site.tenant?.settings)));
+    return noir ? cart : `<div class="ks-shop ks-skin">${this.cartButtonHtml(side)}${cart}</div>`;
   }
 
   private renderBlock(type: string, content: any, _styles?: any, site?: any, reviews: any[] = []): string {
@@ -1742,11 +1859,23 @@ ${apkButton}
 
     // Bloques con variante de plantilla: saneados y dibujados desde @plataforma/shared.
     const variantHtml = renderTemplateVariantHtml(type, decoded, this.apiBaseUrl(), site);
-    if (variantHtml) return variantHtml;
+    if (variantHtml) return type === "checkout" && !isUrbanNoirSite(site) ? `<div class="ks-shop ks-skin">${variantHtml}</div>` : variantHtml;
 
     // Los bloques del blog los genera el sistema y escapan sus propios valores.
-    const c = type === "blog-list" || type === "blog-article" ? decoded : sanitizeTemplateContent(decoded);
+    const c = type === "blog-list" || type === "blog-article" || type.startsWith("shop-") ? decoded : sanitizeTemplateContent(decoded);
 
+    // La tienda escapa sus propios valores y se dibuja igual en todas las plantillas.
+    if (type === "shop-catalog" || type === "shop-product") {
+      const opts = {
+        base: resolvePublicSiteUrl(site),
+        symbol: currencySymbol(storeCurrency(site?.tenant?.settings)),
+        absoluteUrl: (url: string) => this.absoluteUrl(url),
+      };
+      const html = type === "shop-product"
+        ? renderShopProduct({ ...opts, product: c.product })
+        : renderShopCatalog({ ...opts, title: "Tienda", products: c.products });
+      return `<div class="${isUrbanNoirSite(site) ? "ks-shop" : "ks-shop ks-skin"}">${html}</div>`;
+    }
     if (type === "blog-list") return this.renderBlogList(c);
     if (type === "blog-article") return this.renderBlogArticle(c);
     return renderGenericBlockHtml(type, c, { apiBaseUrl: this.apiBaseUrl(), site, reviews }) || "";

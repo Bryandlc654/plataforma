@@ -684,10 +684,14 @@ model Product {
   isActive    Boolean  @default(true) @map("is_active")
   isFeatured  Boolean  @default(false) @map("is_featured")
   images      Json?
+  /// Klibix Food: opciones del plato (extras, salsas). Las variantes de la tienda van en shopVariants.
   variants    Json?
+  seoTitle    String?  @map("seo_title")
+  seoDesc     String?  @db.Text @map("seo_desc")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  shopVariants ProductVariant[]
   tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   category ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   orderItems OrderItem[]
@@ -695,6 +699,29 @@ model Product {
   @@unique([tenantId, slug])
   @@index([tenantId, categoryId])
   @@map("products")
+}
+
+/// Variante de un producto de la tienda (talla, color...) con su propio stock y, si hace falta, su precio.
+/// products.stock es siempre la suma del stock de sus variantes activas.
+model ProductVariant {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  /// [{ name: "Talla", value: "M" }]
+  options   Json
+  /// "M / Negro"
+  title     String
+  /// Sin valor: usa el precio del producto.
+  price     Decimal?
+  stock     Int      @default(0)
+  sku       String?
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([productId, sortOrder])
+  @@map("product_variants")
 }
 
 model Coupon {
@@ -740,6 +767,8 @@ model Order {
   fulfillment String?
   deliveryAddress String? @map("delivery_address") @db.Text
   deliveryFee Decimal  @default(0) @map("delivery_fee")
+  /// Guía del envío (número o enlace de rastreo) que escribe la tienda al despachar.
+  trackingCode String? @map("tracking_code")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -762,7 +791,11 @@ model OrderItem {
   /// Klibix Food: opciones elegidas [{ group, name, price }].
   options   Json?
   notes     String?
+  variantId    String? @map("variant_id")
+  /// Se guarda el nombre: el pedido lo conserva aunque la variante se borre.
+  variantTitle String? @map("variant_title")
 
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 

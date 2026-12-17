@@ -24,6 +24,7 @@ function paymentMethodLabel(method: string): string {
   if (method === "paypal") return "PayPal";
   if (method === "payphone") return "Payphone (tarjeta / saldo)";
   if (method === "cod") return "Pago contra entrega";
+  if (method === "transfer") return "Transferencia bancaria";
   return escapeHtml(method || "—");
 }
 
@@ -80,6 +81,8 @@ export class EmailService {
     currency?: string;
     paymentMethod: string;
     status: string;
+    /** Datos de la cuenta de la tienda, si el pedido se paga por transferencia. */
+    transferInstructions?: string;
     items: Array<{ name: string; quantity: number; price: number }>;
   }) {
     const e = escapeHtml;
@@ -90,6 +93,9 @@ export class EmailService {
     const rows = this.orderRowsHtml(params);
     const deliveryHtml = params.deliveryAddress
       ? `<p style="color:#475569;font-size:14px;margin:16px 0 0;"><strong>${isPickup ? "Retiro" : "Entrega"}:</strong><br>${e(params.deliveryAddress).replace(/\n/g, "<br>")}</p>`
+      : "";
+    const transferHtml = !paids && params.paymentMethod === "transfer" && params.transferInstructions
+      ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:16px;margin:16px 0 0;font-size:14px;"><strong>Datos para tu transferencia</strong><br>${e(params.transferInstructions).replace(/\n/g, "<br>")}<br><br>Usa <strong>${shortId}</strong> como referencia y envía el comprobante a la tienda.</div>`
       : "";
     const codHint = isPickup ? "pagas al retirar" : "pagas al recibir";
 
@@ -115,6 +121,7 @@ export class EmailService {
               <strong>Total</strong>
               <strong style="font-size:18px;">${this.formatMoney(Number(params.total), params.currency)}</strong>
             </div>
+            ${transferHtml}
             ${deliveryHtml}
             ${params.orderUrl ? `<a href="${e(params.orderUrl)}" style="display:inline-block;background:${paids ? "#16a34a" : "#2563EB"};color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;margin-top:16px;">Volver a la tienda</a>` : ""}
             <p style="color:#666;font-size:13px;margin-top:20px;">Si tienes dudas, responde este correo o contáctanos. Gracias por tu compra.</p>
@@ -377,6 +384,7 @@ export class EmailService {
     fulfillment?: string | null;
     paid: boolean;
     paymentMethod: string;
+    trackingCode?: string | null;
   }) {
     const e = escapeHtml;
     const shortId = String(params.orderId).slice(0, 8).toUpperCase();
@@ -387,7 +395,11 @@ export class EmailService {
     const body = cancelled
       ? `<p>La tienda canceló tu pedido <strong>#${shortId}</strong>.${params.paid ? " Como ya lo habías pagado, la tienda se comunicará contigo para la devolución." : ""}</p><p>Si no esperabas este cambio, responde este correo o escribe a la tienda.</p>`
       : `<p>Tu pedido <strong>#${shortId}</strong> ${isPickup ? "ya está listo. Puedes pasar a retirarlo." : "ya salió hacia tu dirección."}</p>${
-          params.paid ? "" : `<p>Recuerda: ${isPickup ? "pagas al retirar" : "pagas al recibir"} (${paymentMethodLabel(params.paymentMethod)}).</p>`
+          !isPickup && params.trackingCode
+            ? `<p>Guía de envío: ${/^https?:\/\//i.test(params.trackingCode) ? `<a href="${e(params.trackingCode)}">${e(params.trackingCode)}</a>` : `<strong>${e(params.trackingCode)}</strong>`}</p>`
+            : ""
+        }${
+          params.paid || params.paymentMethod === "transfer" ? "" : `<p>Recuerda: ${isPickup ? "pagas al retirar" : "pagas al recibir"} (${paymentMethodLabel(params.paymentMethod)}).</p>`
         }`;
     await this.send({
       to: params.to,
@@ -436,6 +448,8 @@ export class EmailService {
       value ? `<tr><td style="padding:4px 0;color:#64748b;width:110px;vertical-align:top">${label}</td><td style="padding:4px 0;color:#0f172a">${e(value).replace(/\n/g, "<br>")}</td></tr>` : "";
     const status = params.paid
       ? `Pagado con <strong>${paymentMethodLabel(params.paymentMethod)}</strong>`
+      : params.paymentMethod === "transfer"
+      ? `<strong>Transferencia bancaria</strong>: revisa que el dinero haya llegado antes de enviar el pedido`
       : `<strong>${paymentMethodLabel(params.paymentMethod)}</strong>: cobra al ${params.fulfillment === "pickup" ? "entregarlo en tienda" : "entregarlo"}`;
 
     await this.send({

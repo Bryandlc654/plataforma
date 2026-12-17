@@ -3913,6 +3913,12 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       "coCodDesc": {
         "default": "Pagas en efectivo al recibir o retirar tu pedido."
       },
+      "coTransferTitle": {
+        "default": "Transferencia bancaria"
+      },
+      "coTransferDesc": {
+        "default": "Al confirmar verás los datos de la cuenta para transferir."
+      },
       "coPaypalDesc": {
         "default": "Pago seguro con tu cuenta de PayPal."
       },
@@ -4129,23 +4135,26 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           "image": {},
           "title": {},
           "soldOut": {},
-          "id": {},
-          "price": {},
           "link": {},
           "desc": {},
-          "compareAt": {}
+          "compareAt": {},
+          "priceFrom": {},
+          "price": {}
         }
       },
       "currency": {
         "default": "$"
       },
+      "chooseOptionsText": {
+        "default": "Elegir opciones"
+      },
+      "addToCartText": {
+        "default": "Añadir al carrito"
+      },
       "title": {
         "default": "MÁS BUSCADOS"
       },
       "subtitle": {},
-      "addToCartText": {
-        "default": "Añadir al carrito"
-      },
       "soldOutText": {
         "default": "Agotado"
       },

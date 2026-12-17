@@ -23,6 +23,8 @@ jobs:
         run: node packages/shared/scripts/extract-template-schema.js --check
       - name: Todas las plantillas son 100% editables
         run: npm run build -w packages/shared && node packages/shared/scripts/audit-editability.js --strict
+      - name: CSS de la tienda actualizado
+        run: npm run build:shop-css -w apps/api -- --check
       - run: npm run lint
 
   typecheck:
@@ -50,6 +52,34 @@ jobs:
       - run: npm ci
       - run: npm run db:generate
       - run: npm run build
+
+  test:
+    name: Tests (API y compra en MySQL)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: klibix_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run build -w packages/shared
+      - name: Pruebas de la API
+        run: npm test -w apps/api -- --forceExit
+      - name: Compra completa contra MySQL (migraciones reales)
+        run: npm run test:shop-db -w apps/api
+        env:
+          TEST_DATABASE_URL: mysql://root:test@127.0.0.1:3306/klibix_test
 
   docker:
     name: Docker Build

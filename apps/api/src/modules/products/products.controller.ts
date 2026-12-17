@@ -25,8 +25,8 @@ export class ProductsController {
 
   @Get("products")
   @ApiOperation({ summary: "List products" })
-  async findAll(@CurrentUser() user: any, @Query("categoryId") categoryId?: string) {
-    return this.productsService.findAll(user.tenantId, categoryId);
+  async findAll(@CurrentUser() user: any, @Query("categoryId") categoryId?: string, @Query("skip") skip?: string, @Query("take") take?: string) {
+    return this.productsService.findAll(user.tenantId, categoryId, { skip: Number(skip), take: Number(take) });
   }
 
   @RequirePermissions(PERMISSIONS.SITE_READ)

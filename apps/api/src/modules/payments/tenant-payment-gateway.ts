@@ -5,7 +5,7 @@ import { decryptSecret, encryptSecret } from "../../common/payments/secrets-ciph
  * El secret de PayPal y el token de Payphone se guardan cifrados (ver secrets-cipher).
  */
 
-export type TenantPaymentMethod = "cod" | "paypal" | "payphone";
+export type TenantPaymentMethod = "cod" | "transfer" | "paypal" | "payphone";
 
 export interface TenantPaypalProvider {
   enabled: boolean;
@@ -25,12 +25,14 @@ export interface TenantPaymentGateway {
   defaultMethod: TenantPaymentMethod;
   /** Pago contra entrega: activo salvo que el owner lo apague. */
   cod: { enabled: boolean };
+  /** Transferencia bancaria: la tienda escribe su cuenta y confirma el pago a mano. */
+  transfer: { enabled: boolean; instructions: string };
   providers: { paypal: TenantPaypalProvider; payphone: TenantPayphoneProvider };
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const mode = (v: unknown): "sandbox" | "live" => (v === "live" ? "live" : "sandbox");
-const method = (v: unknown): TenantPaymentMethod => (v === "paypal" ? "paypal" : v === "payphone" ? "payphone" : "cod");
+const method = (v: unknown): TenantPaymentMethod => (v === "paypal" || v === "payphone" || v === "transfer" ? v : "cod");
 
 /** Lee la configuración con credenciales DESCIFRADAS. Solo para uso del backend. */
 export function readTenantPaymentGateway(settings: any): TenantPaymentGateway {
@@ -40,6 +42,7 @@ export function readTenantPaymentGateway(settings: any): TenantPaymentGateway {
   return {
     defaultMethod: method(pgw.defaultMethod),
     cod: { enabled: pgw.cod?.enabled !== false },
+    transfer: { enabled: pgw.transfer?.enabled === true, instructions: str(pgw.transfer?.instructions).slice(0, 1000) },
     providers: {
       paypal: { enabled: pp.enabled === true, mode: mode(pp.mode), clientId: str(pp.clientId), secret: decryptSecret(pp.secret) },
       payphone: { enabled: ph.enabled === true, mode: mode(ph.mode), token: decryptSecret(ph.token), storeId: str(ph.storeId) },
@@ -55,11 +58,16 @@ export function payphoneReady(p: TenantPayphoneProvider): boolean {
   return p.enabled && !!p.token && !!p.storeId;
 }
 
+export function transferReady(t: TenantPaymentGateway["transfer"]): boolean {
+  return t.enabled && !!t.instructions;
+}
+
 /** Forma persistida (credenciales cifradas). */
 export function serializeTenantPaymentGateway(gw: TenantPaymentGateway) {
   return {
     defaultMethod: gw.defaultMethod,
     cod: { enabled: gw.cod.enabled },
+    transfer: gw.transfer,
     providers: {
       paypal: { ...gw.providers.paypal, secret: encryptSecret(gw.providers.paypal.secret) },
       payphone: { ...gw.providers.payphone, token: encryptSecret(gw.providers.payphone.token) },
@@ -79,9 +87,9 @@ export function withoutPaymentSecrets<T>(settings: T): T {
 }
 
 /**
- * ¿El checkout ofrece contra entrega? Si el owner lo apagó pero ninguna pasarela en línea puede
+ * ¿El checkout ofrece contra entrega? Si el owner lo apagó pero ningún otro método puede
  * cobrar (p. ej. no acepta la moneda de la tienda), se ofrece igual: la tienda nunca queda sin pago.
  */
-export function codOffered(gw: TenantPaymentGateway, onlineAvailable: boolean): boolean {
-  return gw.cod.enabled || !onlineAvailable;
+export function codOffered(gw: TenantPaymentGateway, otherAvailable: boolean): boolean {
+  return gw.cod.enabled || !otherAvailable;
 }
