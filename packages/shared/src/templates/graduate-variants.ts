@@ -1355,6 +1355,47 @@ return `${head}
   </div>
 </section>`;
 
+    // Página de contacto: datos de la academia, formulario (llega a Leads) y mapa.
+    case "contact": {
+      const action = site?.tenantId ? `${apiBaseUrl || ""}/api/v1/leads/submit/${site.tenantId}` : "#";
+      const field = "mt-2 w-full h-[52px] px-5 rounded-2xl border border-gray-300 bg-white text-base text-black placeholder:text-gray-400 focus:border-[#fa7202] focus:ring-1 focus:ring-[#fa7202]";
+      const label = "block text-sm font-medium text-black";
+      const card = "flex items-center gap-4 rounded-[20px] bg-white p-5";
+      const icon = "w-12 h-12 shrink-0 rounded-full bg-[#fa7202] text-white text-lg flex items-center justify-center";
+      return `
+<section id="formulario" class="graduate-poppins bg-[#f6f6ff]">
+  <div class="max-w-7xl mx-auto px-6 py-16 lg:py-[100px]">
+    <div class="grid lg:grid-cols-[1fr_1.25fr] gap-12 xl:gap-[60px] items-start">
+      <div>
+        <span class="${CERT_PILL}">${c.contactEyebrow || "Contáctanos"}</span>
+        <h2 class="${CERT_TITLE} max-w-[460px]">${c.contactHeadline || "Estamos listos para ayudarte"}</h2>
+        <p class="mt-5 max-w-[460px] text-base leading-snug text-gray-500">${c.contactText || "Escríbenos y resolveremos tus dudas sobre cursos, horarios e inscripciones."}</p>
+        <ul class="mt-8 space-y-4">
+          ${c.phone ? `<li class="${card}"><span class="${icon}"><i class="fa-solid fa-phone"></i></span><div class="min-w-0"><p class="text-sm text-gray-500">${c.phoneLabel || "Teléfono"}</p><a href="tel:${c.phoneTel || c.phone}" class="text-base font-semibold text-black hover:text-[#fa7202]">${c.phone}</a></div></li>` : ""}
+          ${c.whatsappNumber ? `<li class="${card}"><span class="${icon}"><i class="fa-brands fa-whatsapp"></i></span><div class="min-w-0"><p class="text-sm text-gray-500">${c.whatsappLabel || "WhatsApp"}</p><a href="https://wa.me/${c.whatsappNumber}" target="_blank" rel="noopener" class="text-base font-semibold text-black hover:text-[#fa7202]">${c.whatsappButtonText || "Escríbenos por WhatsApp"}</a></div></li>` : ""}
+          ${c.email ? `<li class="${card}"><span class="${icon}"><i class="fa-regular fa-envelope"></i></span><div class="min-w-0"><p class="text-sm text-gray-500">${c.emailLabel || "Correo"}</p><a href="mailto:${c.email}" class="text-base font-semibold text-black break-words hover:text-[#fa7202]">${c.email}</a></div></li>` : ""}
+          ${c.locationTitle ? `<li class="${card}"><span class="${icon}"><i class="fa-solid fa-location-dot"></i></span><div class="min-w-0"><p class="text-sm text-gray-500">${c.locationLabel || "Dirección"}</p><p class="text-base font-semibold leading-tight text-black">${c.locationTitle}${c.locationSub ? `<br/>${c.locationSub}` : ""}</p></div></li>` : ""}
+        </ul>
+      </div>
+      <form method="POST" action="${action}" data-pub-form class="rounded-[30px] bg-white p-6 sm:p-10">
+        <input type="hidden" name="siteId" value="${site?.id || ""}"/>
+        <h3 class="text-xl md:text-2xl font-semibold text-black">${c.formTitle || "Envíanos un mensaje"}</h3>
+        <div class="mt-7 grid sm:grid-cols-2 gap-5">
+          <div class="sm:col-span-2"><label for="contacto-nombre" class="${label}">${c.nameLabel || "Nombre completo"} *</label><input id="contacto-nombre" name="name" type="text" required maxlength="120" autocomplete="name" class="${field}"/></div>
+          <div><label for="contacto-correo" class="${label}">${c.formEmailLabel || "Correo electrónico"} *</label><input id="contacto-correo" name="email" type="email" required maxlength="160" autocomplete="email" class="${field}"/></div>
+          <div><label for="contacto-telefono" class="${label}">${c.formPhoneLabel || "Teléfono"} *</label><input id="contacto-telefono" name="phone" type="tel" required maxlength="30" autocomplete="tel" class="${field}"/></div>
+          ${(c.courseOptions || []).length ? `<div class="sm:col-span-2"><label for="contacto-curso" class="${label}">${c.courseLabel || "Curso de interés"}</label><select id="contacto-curso" name="curso" class="${field}"><option value="">${c.coursePlaceholder || "Selecciona una opción"}</option>${(c.courseOptions || []).map((o: any) => `<option>${o.label || ""}</option>`).join("")}</select></div>` : ""}
+          <div class="sm:col-span-2"><label for="contacto-mensaje" class="${label}">${c.messageLabel || "Mensaje"} *</label><textarea id="contacto-mensaje" name="message" required maxlength="2000" rows="5" class="${field.replace("h-[52px]", "py-3.5")}"></textarea></div>
+        </div>
+        <div data-pub-form-status role="status" style="display:none;margin-top:20px;padding:12px 16px;border-radius:16px;text-align:center;font-weight:500"></div>
+        <button type="submit" class="mt-7 w-full h-[52px] rounded-2xl bg-[#fa7202] hover:bg-[#e86602] text-white text-base font-medium transition-colors disabled:opacity-60">${c.formButtonText || "Enviar mensaje"}</button>
+      </form>
+    </div>
+    ${c.mapQuery ? `<iframe title="${c.mapTitle || "Mapa de ubicación"}" src="https://www.google.com/maps?q=${encodeURIComponent(c.mapQuery)}&amp;z=15&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="mt-12 lg:mt-16 block w-full h-[320px] lg:h-[420px] rounded-[30px] border-0 bg-[#d9d9d9]"></iframe>` : ""}
+  </div>
+</section>`;
+    }
+
     case "footer":
       if (c.sectionStyle === "certificaciones") {
         const head2 = "text-xl font-semibold text-white after:block after:mt-1.5 after:w-7 after:h-0.5 after:bg-white";

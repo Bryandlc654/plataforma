@@ -3779,6 +3779,75 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
         "default": "Iniciar chat"
       }
     },
+    "contact": {
+      "contactEyebrow": {
+        "default": "Contáctanos"
+      },
+      "contactHeadline": {
+        "default": "Estamos listos para ayudarte"
+      },
+      "contactText": {
+        "default": "Escríbenos y resolveremos tus dudas sobre cursos, horarios e inscripciones."
+      },
+      "phone": {},
+      "phoneLabel": {
+        "default": "Teléfono"
+      },
+      "phoneTel": {},
+      "whatsappNumber": {},
+      "whatsappLabel": {
+        "default": "WhatsApp"
+      },
+      "whatsappButtonText": {
+        "default": "Escríbenos por WhatsApp"
+      },
+      "email": {},
+      "emailLabel": {
+        "default": "Correo"
+      },
+      "locationTitle": {},
+      "locationLabel": {
+        "default": "Dirección"
+      },
+      "locationSub": {},
+      "formTitle": {
+        "default": "Envíanos un mensaje"
+      },
+      "nameLabel": {
+        "default": "Nombre completo"
+      },
+      "formEmailLabel": {
+        "default": "Correo electrónico"
+      },
+      "formPhoneLabel": {
+        "default": "Teléfono"
+      },
+      "courseOptions": {
+        "list": true,
+        "default": [],
+        "items": {
+          "label": {
+            "default": ""
+          }
+        }
+      },
+      "courseLabel": {
+        "default": "Curso de interés"
+      },
+      "coursePlaceholder": {
+        "default": "Selecciona una opción"
+      },
+      "messageLabel": {
+        "default": "Mensaje"
+      },
+      "formButtonText": {
+        "default": "Enviar mensaje"
+      },
+      "mapQuery": {},
+      "mapTitle": {
+        "default": "Mapa de ubicación"
+      }
+    },
     "footer": {
       "sectionStyle": {},
       "brandUrl": {
