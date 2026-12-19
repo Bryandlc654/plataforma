@@ -7,6 +7,8 @@ const IMG = {
   heroCutout: "https://klibix.com/images/templates/graduate/hero-estudiante.webp",
   logoClaro: "https://klibix.com/images/templates/graduate/logo-claro.webp",
   flagEcuador: "https://klibix.com/images/templates/graduate/bandera-ecuador.webp",
+  classroom: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=2000&auto=format&fit=crop",
+  students: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=2000&auto=format&fit=crop",
   heroBg: "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?q=80&w=2070&auto=format&fit=crop",
   cardAgency: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=600&auto=format&fit=crop",
   cardEcom: "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?q=80&w=600&auto=format&fit=crop",
@@ -384,7 +386,7 @@ const tpl = {
           ],
           links: [
             { label: "Inicio", url: "/" },
-            { label: "Sobre Graduate", url: "/nosotros" },
+            { label: "Sobre Graduate", url: "/nosotros", active: true },
             { label: "Cursos", url: "/cursos" },
             { label: "Contacto", url: "/#contacto" },
           ],
@@ -394,128 +396,95 @@ const tpl = {
 
         { type: "hero", content: {
           variant: "graduate",
-          heroStyle: "intro",
-          backgroundImage: IMG.heroBg,
-          tag: "Quiénes Somos",
-          titleLine1: "Más que una",
-          titleHighlight: "Agencia",
-          titleLine2: "somos tu equipo.",
-          subtitle: "Somos una comunidad de estrategas, creativos y docentes obsesionados con resultados. Acompañamos a emprendedores y empresas ecuatorianas a crecer con marketing digital y educación práctica.",
-          primaryButtonText: "Conoce al equipo",
-          primaryButtonUrl: "#equipo",
-          secondaryButtonText: "Hablemos",
-          secondaryButtonUrl: "#contacto",
-          badgeIcon: "fa-solid fa-user-group",
-          badgeLabel: "Comunidad",
-          badgeValue: "+500 Marcas",
+          heroStyle: "pagina",
+          pageTitle: "Sobre Nosotros",
+          breadcrumbText: "Inicio",
+          breadcrumbUrl: "/",
+          pageBackground: IMG.classroom,
+          bandImage: IMG.students,
+          bandImageAlt: "Estudiantes de Graduate",
+          badgeIcon: "fa-solid fa-graduation-cap",
+          badgeValue: "3",
+          badgeLabel: "Certificaciones",
+          countryImage: IMG.flagEcuador,
+          countryValue: "100%",
+          countryLabel: "Ecuatorianos",
         }, sortOrder: 1 },
 
-        { type: "stats", content: {
+        { type: "about", content: {
           variant: "graduate",
-          items: [
-            { icon: "fa-solid fa-medal", value: "+5", label: "Años de experiencia", color: "text-[#fa7202]" },
-            { icon: "fa-solid fa-rocket", value: "+500", label: "Marcas impulsadas", color: "text-[#21b1fe]" },
-            { icon: "fa-solid fa-arrow-trend-up", value: "40%", label: "Crecimiento promedio", color: "text-[#7dd958]" },
-            { icon: "fa-solid fa-headset", value: "24/7", label: "Acompañamiento", color: "text-[#2d2e81]" },
+          sectionStyle: "valores",
+          aboutEyebrow: "Sobre Nosotros",
+          aboutHeadline: "Formación de calidad con respaldo oficial",
+          aboutText: "Somos una academia reconocida por el Ministerio del Trabajo y respaldada por instituciones de prestigio. Nuestros programas están diseñados para brindarte conocimientos actualizados y certificaciones con validez nacional e internacional. ¡Haz crecer tu futuro con nosotros!",
+          valuesTitle: "Nuestros Valores, Nuestra Esencia",
+          values: [
+            { icon: "fa-solid fa-shield-halved", title: "Honestidad" },
+            { icon: "fa-regular fa-lightbulb", title: "Innovación" },
+            { icon: "fa-solid fa-award", title: "Excelencia" },
           ],
         }, sortOrder: 2 },
 
-        { type: "timeline", content: {
+        { type: "clients", content: {
           variant: "graduate",
-          timelineEyebrow: "Nuestra Historia",
-          timelineEyebrowIcon: "fa-solid fa-route",
-          timelineTitleLine1: "El camino que nos ha",
-          timelineHighlight: "traído aquí.",
-          items: [
-            { year: "2019", icon: "fa-solid fa-lightbulb", color: "text-[#fa7202]", borderColor: "border-[#fa7202]", title: "El inicio", desc: "Nacemos como un pequeño estudio de redes sociales para negocios locales de Quito." },
-            { year: "2021", icon: "fa-solid fa-users", color: "text-[#21b1fe]", borderColor: "border-[#21b1fe]", title: "Primer gran equipo", desc: "Sumamos estrategas, creativos y community managers. Superamos los 100 clientes activos." },
-            { year: "2023", icon: "fa-solid fa-graduation-cap", color: "text-[#7dd958]", borderColor: "border-[#7dd958]", title: "Nace la Academia", desc: "Lanzamos los primeros cursos de Meta Ads y marketing digital con metodología 100% práctica." },
-            { year: "2026", icon: "fa-solid fa-rocket", color: "text-[#2d2e81]", borderColor: "border-[#2d2e81]", title: "Hoy, hacia el futuro", desc: "Una comunidad de +500 marcas y miles de alumnos creciendo junto a nosotros." },
-          ],
+          sectionStyle: "certificaciones",
+          clientsEyebrow: "Formación de calidad",
+          clientsHeadline: "Con respaldo oficial y alianzas estratégicas",
+          clientsButtonText: "Más sobre nosotros",
+          clientsButtonUrl: "#nosotros",
+          clients: [
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=Graduate",
+              alt: "Graduate"
+            },
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=Meta Ads",
+              alt: "Meta Ads"
+            },
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=E-commerce",
+              alt: "E-commerce"
+            },
+            {
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=IA",
+              alt: "Inteligencia Artificial"
+            }
+          ]
         }, sortOrder: 3 },
 
-        { type: "team", content: {
+        { type: "about", content: {
           variant: "graduate",
-          teamEyebrow: "Conócenos",
-          teamTitleLine1: "El talento detrás de",
-          teamTitleHighlight: "Graduate.",
-          members: [
-            { name: "Alejandro Flores", role: "Fundador & CEO", image: "https://i.pravatar.cc/200?img=68", roleColor: "text-[#fa7202]", socials: [{ icon: "fa-brands fa-linkedin-in", url: "#" }, { icon: "fa-brands fa-instagram", url: "#" }] },
-            { name: "Valentina Paz", role: "Directora Creativa", image: "https://i.pravatar.cc/200?img=47", roleColor: "text-[#21b1fe]", socials: [{ icon: "fa-brands fa-linkedin-in", url: "#" }, { icon: "fa-brands fa-x-twitter", url: "#" }] },
-            { name: "Mateo Andrade", role: "Estratega Meta Ads", image: "https://i.pravatar.cc/200?img=59", roleColor: "text-[#7dd958]", socials: [{ icon: "fa-brands fa-linkedin-in", url: "#" }, { icon: "fa-brands fa-tiktok", url: "#" }] },
-            { name: "Camila Ruiz", role: "Head de Academia", image: "https://i.pravatar.cc/200?img=45", roleColor: "text-[#2d2e81]", socials: [{ icon: "fa-brands fa-linkedin-in", url: "#" }, { icon: "fa-brands fa-instagram", url: "#" }] },
+          sectionStyle: "certificaciones",
+          mainImage: IMG.aboutMain,
+          mainImageAlt: "Estudiantes de Graduate",
+          secondaryImage: IMG.aboutSecondary,
+          secondaryImageAlt: "Entrega de certificados",
+          aboutStats: [
+            { value: "+5", label: "Años de Experiencia" },
+            { value: "+4", label: "Cursos y Capacitaciones" },
           ],
+          aboutEyebrow: "Nuestra Misión y Visión",
+          aboutHeadline: "Comprometidos con el Futuro",
+          aboutText: "Trabajamos con pasión para formar profesionales altamente capacitados, impulsando el crecimiento personal y laboral.",
+          aboutItems: [
+            { icon: "fa-solid fa-bullseye", title: "Misión", desc: "Transformar la educación en el marco de los temas digitales en el Ecuador, brindando carreras, cursos y talleres 100% prácticos y de alto valor en conocimiento para nuestros estudiantes" },
+            { icon: "fa-regular fa-eye", title: "Visión", desc: "Academia Graduate tiene como visión convertirse en un medio de educación certificado, brindando estrategias de alto valor y creando modelos de educación, únicas de nuestra marca." },
+          ],
+          aboutButtonText: "Más sobre nosotros",
+          aboutButtonUrl: "#contacto",
+          studentsValue: "+200",
+          studentsLabel: "Estudiantes",
         }, sortOrder: 4 },
-
-        { type: "services", content: {
-          variant: "graduate",
-          servicesEyebrow: "Lo que nos define",
-          servicesEyebrowIcon: "fa-solid fa-gem",
-          servicesTitleLine1: "Principios que nos",
-          servicesTitleLine2: "guían",
-          servicesHighlight: "cada día",
-          servicesSubtitle: "Más que una agencia, somos socios estratégicos de tu crecimiento. Estos son los valores que practicamos con cada cliente y estudiante.",
-          cards: [
-            {
-              colSpan: "lg:col-span-2",
-              dark: false,
-              icon: "fa-solid fa-scale-balanced",
-              iconBg: "from-[#2d2e81] to-blue-600",
-              iconShadow: "shadow-blue-500/30",
-              title: "Transparencia Total",
-              titleSize: "text-3xl",
-              desc: "Reportes claros, sin tecnicismos y sin letra pequeña. Siempre sabrás qué hacemos, por qué lo hacemos y qué resultados obtiene tu inversión.",
-              blob: "from-blue-100",
-              checks: ["Reportes mensuales", "Costos claros", "Comunicación directa"],
-            },
-            {
-              icon: "fa-solid fa-lightbulb",
-              iconBg: "from-[#fa7202] to-[#ffb347]",
-              iconShadow: "shadow-orange-500/30",
-              title: "Innovación Constante",
-              titleSize: "text-2xl",
-              desc: "Nos mantenemos al día con cada cambio de algoritmo y nueva tendencia para que tu marca siempre esté un paso adelante.",
-              blob: "from-orange-100",
-              linkColor: "text-[#fa7202]",
-              linkText: "Nuestros valores",
-              linkUrl: "#servicios",
-            },
-            {
-              icon: "fa-solid fa-chart-line",
-              iconBg: "from-[#21b1fe] to-sky-400",
-              iconShadow: "shadow-sky-500/30",
-              title: "Resultados Medibles",
-              titleSize: "text-2xl",
-              desc: "No trabajamos con \"likes\". Nos importan las ventas, los leads y el ROI. Cada estrategia se mide y se optimiza con datos reales.",
-              blob: "from-sky-100",
-              linkColor: "text-[#21b1fe]",
-              linkText: "Conoce al equipo",
-              linkUrl: "#equipo",
-            },
-            {
-              colSpan: "lg:col-span-2",
-              dark: true,
-              badge: "Compromiso Graduate",
-              icon: "fa-solid fa-graduation-cap",
-              title: "Educación Continua",
-              desc: "Creemos en tu autonomía: te enseñamos las estrategias que aplicamos para que tu equipo y tu marca crezcan incluso después de terminar la relación de servicio.",
-              buttonText: "Conocer la Academia",
-              buttonUrl: "/#academia",
-            },
-          ],
-        }, sortOrder: 5 },
 
         { type: "cta", content: {
           variant: "graduate",
-          ctaBadge: "Comunidad Abierta",
-          ctaTitleLine1: "Sé parte de la",
-          ctaHighlight: "comunidad Graduate.",
-          ctaSubtitle: "Digitaliza y promociona tu negocio hoy mismo. No dejes que tu competencia se quede con los clientes que te buscan.",
-          cardTitle: "Hablemos ahora",
-          cardSubtitle: "Te asesoramos sin compromiso sobre la mejor estrategia para ti.",
-          whatsappButtonText: "Iniciar chat",
-          whatsappNumber: "593000000000",
-        }, sortOrder: 6 },
+          sectionStyle: "certificaciones",
+          ctaHeadline: "¡Da el siguiente paso en tu crecimiento profesional!",
+          ctaButtonText: "Inscríbete aquí",
+          ctaButtonUrl: "/#contacto",
+          ctaBackground: IMG.classroom,
+          ctaImage: IMG.heroCutout,
+        }, sortOrder: 5 },
 
         { type: "footer", content: {
           variant: "graduate",
@@ -576,7 +545,7 @@ const tpl = {
           locationSub: "Av. Río Leila",
           email: "info@graduate.ec",
           copyright: "Copyright © graduate.ec | Todos los derechos reservados"
-        }, sortOrder: 7 },
+        }, sortOrder: 6 },
       ]
     },
     {
@@ -874,7 +843,9 @@ async function main() {
   process.exit(0);
 }
 
-main().catch(async (e) => {
+module.exports = { tpl };
+
+if (require.main === module) main().catch(async (e) => {
   console.error(e);
   await p.$disconnect();
   process.exit(1);

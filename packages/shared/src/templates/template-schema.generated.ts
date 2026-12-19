@@ -2569,7 +2569,8 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           },
           "url": {
             "default": "#inicio"
-          }
+          },
+          "active": {}
         }
       },
       "headerStyle": {
@@ -2724,6 +2725,22 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       },
       "scrollUrl": {
         "default": "#academia"
+      },
+      "pageBackground": {
+        "default": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=2000&auto=format&fit=crop"
+      },
+      "pageTitle": {
+        "default": "Sobre Nosotros"
+      },
+      "breadcrumbUrl": {
+        "default": "/"
+      },
+      "breadcrumbText": {
+        "default": "Inicio"
+      },
+      "bandImage": {},
+      "bandImageAlt": {
+        "default": "Estudiantes"
       },
       "backgroundImage": {
         "default": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?q=80&w=2070&auto=format&fit=crop"
@@ -3035,6 +3052,43 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
     },
     "about": {
       "sectionStyle": {},
+      "aboutEyebrow": {
+        "default": "Sobre Nosotros"
+      },
+      "aboutHeadline": {
+        "default": "Formación de calidad con respaldo oficial"
+      },
+      "aboutText": {
+        "default": "Somos una academia reconocida por el Ministerio del Trabajo y respaldada por instituciones de prestigio. Nuestros programas están diseñados para brindarte conocimientos actualizados y certificaciones con validez nacional e internacional. ¡Haz crecer tu futuro con nosotros!"
+      },
+      "valuesTitle": {
+        "default": "Nuestros Valores, Nuestra Esencia"
+      },
+      "values": {
+        "list": true,
+        "default": [
+          {
+            "icon": "fa-solid fa-shield-halved",
+            "title": "Honestidad"
+          },
+          {
+            "icon": "fa-regular fa-lightbulb",
+            "title": "Innovación"
+          },
+          {
+            "icon": "fa-solid fa-award",
+            "title": "Excelencia"
+          }
+        ],
+        "items": {
+          "icon": {
+            "default": "fa-solid fa-shield-halved"
+          },
+          "title": {
+            "default": "Honestidad"
+          }
+        }
+      },
       "mainImage": {
         "default": "https://images.unsplash.com/photo-1552664730-d307ca884978?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
       },
@@ -3067,15 +3121,6 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       },
       "secondaryImageAlt": {
         "default": "Trabajo en equipo"
-      },
-      "aboutEyebrow": {
-        "default": "Reconocidos a nivel nacional"
-      },
-      "aboutHeadline": {
-        "default": "Impulsando tu futuro con formación certificada"
-      },
-      "aboutText": {
-        "default": "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación."
       },
       "aboutItems": {
         "list": true,
