@@ -20,6 +20,7 @@ import {
   type SitePalette,
 } from "@plataforma/shared";
 import { resolveBlogSettings } from "../blog/blog.util";
+import { withArticles } from "./blog-page";
 import { buildSnapshot, isSnapshot, snapshotPages } from "./published-snapshot";
 import { Prisma } from "@prisma/client";
 import {
@@ -326,7 +327,8 @@ export class PublishingService {
         const base = `/${blog.slug}`;
         if (wanted === base || wanted === `${base}/`) {
           const page = await this.buildBlogIndexPage(site, blog);
-          site.pages.push(page as any);
+          // Va primero: si el sitio diseñó su propia página del blog, esta versión (con los artículos) la sustituye.
+          site.pages.unshift(page as any);
           const html = await this.renderFullSite(site, page.path, []);
           return { html, status: 200 };
         }
@@ -527,7 +529,10 @@ export class PublishingService {
 
       const blog = resolveBlogSettings(site.settings);
       if (blog.enabled) {
-        urls.push(entry(`${urlBase}/${blog.slug}`, "0.7"));
+        // Si el sitio tiene su propia página del blog, ya está en la lista.
+        if (!sitemapPages.some((page: any) => normalizePublicPath(page.path || "/") === `/${blog.slug}`)) {
+          urls.push(entry(`${urlBase}/${blog.slug}`, "0.7"));
+        }
         const articles = await this.prisma.blogArticle.findMany({
           where: { siteId: site.id, isPublished: true },
           select: { slug: true },
@@ -1513,6 +1518,10 @@ if (paymentBox) {
       authorName: a.authorName || "",
       date: a.publishedAt ? a.publishedAt.toISOString() : "",
     }));
+    const own = (site.pages || []).find((p: any) => normalizePublicPath(p.path) === `/${blog.slug}`);
+    if ((own?.blocks || []).some((b: any) => b.type === "gallery" && b.content?.sectionStyle === "blog")) {
+      return { ...own, isDefault: false, blocks: own.blocks.map((b: any) => withArticles(b, items)) };
+    }
     const blocks = this.buildChromeBlocks(site, [
       {
         type: "blog-list",
@@ -1576,7 +1585,7 @@ if (paymentBox) {
     if (!blog.enabled || !Array.isArray(blocks)) return blocks;
     const url = `${resolvePublicSiteUrl(site)}/${blog.slug}`;
     const push = (arr: any[]) =>
-      arr.some((l) => l && l.url === url) ? arr : [...arr, { label: blog.title, url }];
+      arr.some((l) => l && (l.url === url || l.url === `/${blog.slug}`)) ? arr : [...arr, { label: blog.title, url }];
 
     return blocks.map((b) => {
       if (b?.type !== "header") return b;
@@ -1945,7 +1954,9 @@ ${apkButton}
 .site-blog-content blockquote{border-left:4px solid var(--site-primary,#2563EB);padding-left:1rem;margin:1rem 0;opacity:.8}
 </style>`;
 
-    return `${contentStyle}<article style="max-width:800px;margin:0 auto;padding:clamp(2.5rem,8vw,5rem) clamp(1rem,5vw,2rem)">
+    // La cabecera de Graduate va encima del contenido: se le deja sitio.
+    const top = c.variant === "graduate" ? "calc(116px + clamp(2.5rem,8vw,5rem))" : "clamp(2.5rem,8vw,5rem)";
+    return `${contentStyle}<article style="max-width:800px;margin:0 auto;padding:${top} clamp(1rem,5vw,2rem) clamp(2.5rem,8vw,5rem)">
   <a href="${escapeHtml(c.blogUrl || "/")}" style="display:inline-block;margin-bottom:1.25rem;color:var(--site-primary,#2563EB);font-weight:700;text-decoration:none">← ${blogTitle}</a>
   <h1 style="margin:0 0 .75rem;font-size:clamp(2rem,5vw,3rem);font-weight:800;line-height:1.12;color:var(--site-text,#0f172a)">${escapeHtml(c.title || "")}</h1>
   <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;color:var(--site-text,#0f172a);opacity:.6;font-size:.85rem;margin-bottom:1.5rem">

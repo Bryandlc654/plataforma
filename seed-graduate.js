@@ -567,7 +567,7 @@ const tpl = {
           links: [
             { label: "Inicio", url: "/" },
             { label: "Sobre Graduate", url: "/nosotros" },
-            { label: "Cursos", url: "/cursos" },
+            { label: "Cursos", url: "/cursos", active: true },
             { label: "Contacto", url: "/#contacto" },
           ],
           ctaText: "Inscríbete aquí",
@@ -576,133 +576,89 @@ const tpl = {
 
         { type: "hero", content: {
           variant: "graduate",
-          heroStyle: "intro",
-          backgroundImage: IMG.heroBg,
-          tag: "Academia Graduate",
-          titleLine1: "Capacítate y lleva tu",
-          titleHighlight: "carrera digital",
-          titleLine2: "al siguiente nivel.",
-          subtitle: "Cursos 100% prácticos de publicidad, marketing digital y contenido. Aprende de expertos que escalan marcas reales en Ecuador, con mentoría y certificado.",
-          primaryButtonText: "Ver todos los cursos",
-          primaryButtonUrl: "#cursos",
-          secondaryButtonText: "Hablemos",
-          secondaryButtonUrl: "/#contacto",
-          badgeIcon: "fa-solid fa-graduation-cap",
-          badgeLabel: "Alumnos",
-          badgeValue: "+500 Graduados",
+          heroStyle: "pagina",
+          pageTitle: "Cursos",
+          breadcrumbText: "Inicio",
+          breadcrumbUrl: "/",
+          pageBackground: IMG.classroom,
         }, sortOrder: 1 },
 
         { type: "features", content: {
           variant: "graduate",
-          academiaEyebrow: "Nuestra Formación",
-          academiaEyebrowIcon: "fa-solid fa-graduation-cap",
-          academiaTitleLine1: "Nuestros",
-          academiaHighlight: "Cursos.",
-          academiaRightText: "Metodología 100% práctica: después de cada clase aplicas lo aprendido en un caso real. Acceso a la comunidad, mentoría y certificado avalado.",
-          academiaLinkText: "Ver todo el catálogo",
-          academiaLinkUrl: "#cursos",
+          sectionStyle: "catalogo",
+          coursesEyebrow: "Nuestros cursos",
+          coursesTitle: "Formación de calidad para un futuro exitoso",
+          coursesButtonText: "¿Tienes alguna consulta?",
+          coursesButtonUrl: "#contacto",
+          tabCourses: "Cursos",
+          tabTrainings: "Capacitaciones",
+          trainingsEmptyText: "Pronto publicaremos nuestras capacitaciones. Escríbenos y te contamos.",
           courses: [
             {
-              image: "https://placehold.co/600x400/f97316/white?text=Meta+Ads",
-              badge: "Más solicitado",
-              title: "Master en Meta Ads",
-              desc: "Domina campañas rentables en Facebook e Instagram. Segmentación, Pixel y optimización real.",
-              duration: "12 Horas",
-              buttonText: "Inscríbete",
-              buttonUrl: "#contacto",
+              image: "",
+              duration: "80 horas",
+              title: "Curso completo de marketing digital",
+              labelPresencial: "Presencial",
+              pricePresencial: "$ 350.00 + IVA",
+              labelOnline: "Online",
+              priceOnline: "$ 175.00 + IVA",
+              note: "Incluye Certificación",
+              buttonText: "Inscríbete aquí",
+              buttonUrl: "#contacto"
             },
             {
-              image: "https://placehold.co/600x400/2d2e81/white?text=Marketing+Digital",
-              title: "Marketing Digital Ecuador",
-              desc: "Aprende a vender con WhatsApp Business, contenido y la mejor estrategia para el mercado local.",
-              duration: "16 Horas",
-              buttonText: "Inscríbete",
-              buttonUrl: "#contacto",
+              image: "",
+              duration: "30 horas",
+              title: "Curso de especialización en ADS",
+              labelPresencial: "Presencial",
+              pricePresencial: "$ 475.00 + IVA",
+              labelOnline: "Online",
+              priceOnline: "$ 250.00 + IVA",
+              note: "Incluye Certificación",
+              buttonText: "Inscríbete aquí",
+              buttonUrl: "#contacto"
             },
             {
-              image: "https://placehold.co/600x400/e86602/white?text=Contenido",
-              title: "Estrategia de Contenido",
-              desc: "Crea un plan de contenido infalible para vender con Reels, TikToks y posts de alto impacto.",
-              duration: "10 Horas",
-              buttonText: "Inscríbete",
-              buttonUrl: "#contacto",
-            },
-          ],
+              image: "",
+              duration: "40 horas",
+              title: "Curso de creación y diseño de páginas web",
+              labelPresencial: "Presencial",
+              pricePresencial: "$ 450.00 + IVA",
+              labelOnline: "Online",
+              priceOnline: "$ 250.00 + IVA",
+              note: "Incluye Certificación",
+              buttonText: "Inscríbete aquí",
+              buttonUrl: "#contacto"
+            }
+          ]
         }, sortOrder: 2 },
 
-        { type: "services", content: {
+        { type: "clients", content: {
           variant: "graduate",
-          servicesId: "cursos",
-          servicesEyebrow: "Catálogo de Cursos",
-          servicesEyebrowIcon: "fa-solid fa-graduation-cap",
-          servicesTitleLine1: "Todos los",
-          servicesTitleLine2: "programas,",
-          servicesHighlight: "en un solo lugar",
-          servicesSubtitle: "Elige el curso que impulse tu próximo nivel. Todos incluyen acceso a la comunidad y certificado de finalización.",
-          cards: [
+          sectionStyle: "certificaciones",
+          clientsEyebrow: "Formación de calidad",
+          clientsHeadline: "Con respaldo oficial y alianzas estratégicas",
+          clientsButtonText: "Más sobre nosotros",
+          clientsButtonUrl: "/nosotros",
+          clients: [
             {
-              colSpan: "lg:col-span-2",
-              dark: false,
-              icon: "fa-solid fa-bullseye",
-              iconBg: "from-[#2d2e81] to-blue-600",
-              iconShadow: "shadow-blue-500/30",
-              title: "Master en Meta Ads",
-              titleSize: "text-3xl",
-              desc: "El programa estrella de Graduate. Domina Facebook e Instagram Ads desde cero hasta escalar campañas rentables de 6 cifras con el Pixel y Audience Insights.",
-              blob: "from-blue-100",
-              checks: ["12 horas en vivo", "Meta Blueprint oficial", "Certificado", "Comunidad privada"],
-              linkColor: "text-[#21b1fe]",
-              linkText: "Inscribirme",
-              linkUrl: "/#contacto",
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=Graduate",
+              alt: "Graduate"
             },
             {
-              icon: "fa-solid fa-globe",
-              iconBg: "from-[#fa7202] to-[#ffb347]",
-              iconShadow: "shadow-orange-500/30",
-              title: "Marketing Digital Ecuador",
-              titleSize: "text-2xl",
-              desc: "La estrategia completa pensada para el mercado local: WhatsApp Business, redes sociales, Google Maps y ventas directas.",
-              blob: "from-orange-100",
-              linkColor: "text-[#fa7202]",
-              linkText: "Inscribirme",
-              linkUrl: "/#contacto",
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=Meta Ads",
+              alt: "Meta Ads"
             },
             {
-              icon: "fa-solid fa-pen-nib",
-              iconBg: "from-[#21b1fe] to-sky-400",
-              iconShadow: "shadow-sky-500/30",
-              title: "Estrategia de Contenido",
-              titleSize: "text-2xl",
-              desc: "Aprende a crear Reels, TikToks y copywriting que convierten seguidores en clientes, con un calendario editorial listo para aplicar.",
-              blob: "from-sky-100",
-              linkColor: "text-[#21b1fe]",
-              linkText: "Inscribirme",
-              linkUrl: "/#contacto",
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=E-commerce",
+              alt: "E-commerce"
             },
             {
-              colSpan: "lg:col-span-2",
-              dark: true,
-              badge: "Programa Premium",
-              icon: "fa-solid fa-user-graduate",
-              title: "Mentoría 1:1",
-              desc: "Acompañamiento personalizado con un estratega de Graduate para hacer crecer tu propio negocio o el de tus clientes. Ideal para quienes buscan resultados a corto plazo.",
-              buttonText: "Agendar mentoría",
-              buttonUrl: "/#contacto",
-            },
-          ],
+              image: "https://placehold.co/200x80/ffffff/6b7280?text=IA",
+              alt: "Inteligencia Artificial"
+            }
+          ]
         }, sortOrder: 3 },
-
-        { type: "cta", content: {
-          variant: "graduate",
-          ctaBadge: "Cupos Limitados",
-          ctaTitleLine1: "Empieza a aprender",
-          ctaHighlight: "hoy.",
-          ctaSubtitle: "Únete a la comunidad de +500 graduados. Pregunta por los cupos disponibles y los descuentos de temporada.",
-          cardTitle: "Reserva tu cupo",
-          cardSubtitle: "Te contamos todo sobre los cursos y te ayudamos a elegir el ideal para ti.",
-          whatsappButtonText: "Iniciar chat",
-whatsappNumber: "593000000000",
-        }, sortOrder: 7 },
 
         { type: "footer", content: {
           variant: "graduate",
@@ -763,7 +719,149 @@ whatsappNumber: "593000000000",
           locationSub: "Av. Río Leila",
           email: "info@graduate.ec",
           copyright: "Copyright © graduate.ec | Todos los derechos reservados"
-        }, sortOrder: 5 },
+        }, sortOrder: 4 },
+      ]
+    },
+    {
+      name: "Blog", slug: "blog", path: "/blog", isDefault: false, sortOrder: 3,
+      blocks: [
+        { type: "header", content: {
+          variant: "graduate",
+          brand: "Graduate.",
+          brandInitial: "g",
+          brandUrl: "/",
+          headerStyle: "barra",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
+          links: [
+            { label: "Inicio", url: "/" },
+            { label: "Sobre Graduate", url: "/nosotros" },
+            { label: "Cursos", url: "/cursos" },
+            { label: "Blog", url: "/blog", active: true },
+            { label: "Contacto", url: "/#contacto" },
+          ],
+          ctaText: "Inscríbete aquí",
+          ctaUrl: "/#contacto",
+        }, sortOrder: 0 },
+
+        { type: "hero", content: {
+          variant: "graduate",
+          heroStyle: "pagina",
+          pageTitle: "Blog",
+          breadcrumbText: "Inicio",
+          breadcrumbUrl: "/",
+          pageBackground: IMG.classroom,
+        }, sortOrder: 1 },
+
+        { type: "gallery", content: {
+          variant: "graduate",
+          sectionStyle: "blog",
+          blogEyebrow: "Nuestro Blog",
+          blogTitle: "Noticias, consejos y tendencias en educación y capacitación",
+          blogButtonText: "¿Tienes alguna consulta?",
+          blogButtonUrl: "#contacto",
+          // Se sustituyen por los artículos del blog en cuanto haya alguno publicado.
+          posts: [
+            {
+              title: "Certificaciones Avaladas: Tu Pasaporte al Éxito",
+              desc: "Descubre cómo nuestras certificaciones reconocidas por el Ministerio del Trabajo y la SENESCYT pueden impulsar tu carrera y abrir nuevas oportunidades.",
+              image: "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?q=80&w=800&auto=format&fit=crop",
+              linkText: "Ver artículo",
+              url: "/blog"
+            },
+            {
+              title: "Capacita a Tu Equipo y Potencia Resultados",
+              desc: "Conoce los beneficios de nuestras capacitaciones para grupos empresariales y cómo mejorar el rendimiento de tu equipo con formación de calidad.",
+              image: "https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=800&auto=format&fit=crop",
+              linkText: "Ver artículo",
+              url: "/blog"
+            },
+            {
+              title: "Cursos Actualizados para el Mundo Laboral",
+              desc: "Explora nuestros cursos diseñados por profesionales del sector y mantente a la vanguardia con conocimientos clave para el mercado actual.",
+              image: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=800&auto=format&fit=crop",
+              linkText: "Ver artículo",
+              url: "/blog"
+            }
+          ]
+        }, sortOrder: 2 },
+
+        { type: "cta", content: {
+          variant: "graduate",
+          sectionStyle: "certificaciones",
+          ctaTone: "claro",
+          ctaHeadline: "¡Da el siguiente paso en tu crecimiento profesional!",
+          ctaButtonText: "Inscríbete aquí",
+          ctaButtonUrl: "#contacto",
+          ctaBackground: IMG.classroom,
+          ctaImage: IMG.heroCutout,
+        }, sortOrder: 3 },
+
+        { type: "footer", content: {
+          variant: "graduate",
+          sectionStyle: "certificaciones",
+          brand: "Graduate.",
+          brandUrl: "/",
+          footerLogo: IMG.logoClaro,
+          footerText: "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación.",
+          socials: [
+            {
+              icon: "fa-brands fa-facebook-f",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-instagram",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-tiktok",
+              url: "#"
+            }
+          ],
+          menuTitle: "Menú",
+          navLinks: [
+            {
+              label: "Inicio",
+              url: "/"
+            },
+            {
+              label: "Sobre Graduate",
+              url: "/nosotros"
+            },
+            {
+              label: "Cursos",
+              url: "/cursos"
+            },
+            { label: "Blog", url: "/blog" },
+            {
+              label: "Contáctanos",
+              url: "/#contacto"
+            }
+          ],
+          companyTitle: "La empresa",
+          legalLinks: [
+            {
+              label: "Políticas de privacidad",
+              url: "#"
+            },
+            {
+              label: "Términos y condiciones",
+              url: "#"
+            }
+          ],
+          contactHeading: "Contáctanos",
+          phone: "+593 96 731 8085",
+          phoneTel: "+593967318085",
+          locationTitle: "Sto. Domingo de los Tsáchilas",
+          locationSub: "Av. Río Leila",
+          email: "info@graduate.ec",
+          copyright: "Copyright © graduate.ec | Todos los derechos reservados"
+        }, sortOrder: 4 },
       ]
     }
   ]

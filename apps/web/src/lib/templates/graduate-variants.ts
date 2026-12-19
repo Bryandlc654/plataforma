@@ -15,6 +15,8 @@ const GRADUATE_STYLE = `<style>
   .graduate-3d { transform-style: preserve-3d; }
   .graduate-carousel-card { -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform, opacity; }
   .graduate-menu-open .graduate-mobile-nav { display: flex; }
+  .graduate-tab { background: #fff; color: #fa7202; }
+  .graduate-tab.graduate-tab-on { background: #fa7202; color: #fff; }
   .graduate-poppins { font-family: 'Poppins', 'Inter', sans-serif; }
   .graduate-marquee { animation: graduate-marquee 40s linear infinite; }
   @keyframes graduate-marquee { to { transform: translateX(-50%); } }
@@ -606,7 +608,7 @@ return `${head}
     <div class="absolute inset-0 -z-10 bg-[#2d2e81] opacity-[0.87]"></div>
     <div class="max-w-7xl mx-auto px-6 min-h-[300px] lg:min-h-[429px] py-14 flex flex-col items-center justify-center text-center">
       <h1 class="text-[40px] sm:text-6xl lg:text-[80px] font-extrabold leading-none text-white">${c.pageTitle || "Sobre Nosotros"}</h1>
-      <nav aria-label="Ruta de navegación" class="mt-7 lg:mt-8 min-h-[56px] lg:min-h-[73px] px-8 sm:px-[75px] rounded-[20px] bg-black/40 flex items-center gap-1.5 text-base lg:text-xl font-semibold text-white">
+      <nav aria-label="Ruta de navegación" class="mt-7 lg:mt-8 min-h-[56px] lg:min-h-[73px] px-8 sm:px-[75px] lg:min-w-[379px] rounded-[20px] bg-black/40 flex items-center justify-center gap-1.5 text-base lg:text-xl font-semibold text-white">
         <a href="${c.breadcrumbUrl || "/"}" class="text-[#fa7202] hover:underline">${c.breadcrumbText || "Inicio"}</a><span aria-hidden="true">/</span><span>${c.pageTitle || "Sobre Nosotros"}</span>
       </nav>
     </div>
@@ -1094,7 +1096,13 @@ return `${head}
     }
 
     case "features": {
-      if (c.sectionStyle === "certificaciones") {
+      // "catalogo" = la misma sección con pestañas; cada curso va en la segunda si su categoría es la de esa pestaña.
+      if (c.sectionStyle === "certificaciones" || c.sectionStyle === "catalogo") {
+        const catalog = c.sectionStyle === "catalogo";
+        const tabs = [c.tabCourses || "Cursos", c.tabTrainings || "Capacitaciones"];
+        const same = (v: any) => String(v || "").trim().toLowerCase() === String(tabs[1]).trim().toLowerCase();
+        const hasTrainings = (c.courses || []).some((item: any) => same(item.category));
+        const pick = "var r=this.closest('section'),i=this.dataset.tab,n=0;r.querySelectorAll('[data-tab]').forEach(function(b){var on=b===this;b.setAttribute('aria-pressed',on);b.classList.toggle('graduate-tab-on',on)},this);r.querySelectorAll('[data-group]').forEach(function(e){var on=e.dataset.group===i;e.style.display=on?'':'none'})";
         return `
 <section id="academia" class="graduate-poppins bg-[#f6f6ff]">
   <div class="max-w-7xl mx-auto px-6 pt-20 lg:pt-[104px] pb-14">
@@ -1105,9 +1113,12 @@ return `${head}
       </div>
       <a href="${c.coursesButtonUrl || "/cursos"}" class="${CERT_BTN_ORANGE} self-start md:self-auto shrink-0">${c.coursesButtonText || "Ver cursos"}</a>
     </div>
+    ${catalog ? `<div class="mt-12 lg:mt-[74px] flex flex-wrap gap-4">
+      ${tabs.map((t: string, i: number) => `<button type="button" data-tab="${i}" aria-pressed="${i ? "false" : "true"}" onclick="${pick}" class="graduate-tab ${i ? "" : "graduate-tab-on"} h-14 px-8 rounded-2xl border border-[#fa7202] text-base font-medium transition-colors">${t}</button>`).join("")}
+    </div>` : ""}
     <div class="mt-10 grid md:grid-cols-2 lg:grid-cols-3 gap-8 xl:gap-[58px]">
       ${(c.courses || []).map((course: any) => `
-      <div class="bg-white rounded-[18px] p-2.5 pb-5 flex flex-col">
+      <div ${catalog ? `data-group="${same(course.category) ? 1 : 0}" ${same(course.category) ? 'style="display:none"' : ""}` : ""} class="bg-white rounded-[18px] p-2.5 pb-5 flex flex-col">
         <div class="relative h-[272px] rounded-[18px] overflow-hidden bg-[#d9d9d9]">
           ${course.image ? `<img src="${course.image}" alt="${course.title || "Curso"}" class="w-full h-full object-cover"/>` : ""}
           ${course.duration ? `<span class="absolute top-4 left-5 inline-flex items-center gap-2 h-12 px-5 rounded-full bg-[#fa7202] text-white text-base font-medium"><i class="fa-regular fa-clock"></i>${course.duration}</span>` : ""}
@@ -1122,6 +1133,7 @@ return `${head}
         </div>
         <a href="${course.buttonUrl || "#contacto"}" class="mt-5 mx-1 h-[51px] rounded-full bg-[#fa7202] hover:bg-[#e86602] text-white text-lg font-medium flex items-center justify-center transition-colors">${course.buttonText || "Inscríbete aquí"}</a>
       </div>`).join("")}
+      ${catalog && !hasTrainings ? `<p data-group="1" style="display:none" class="md:col-span-2 lg:col-span-3 bg-white rounded-[18px] px-8 py-14 text-center text-base text-gray-500">${c.trainingsEmptyText || "Pronto publicaremos nuestras capacitaciones. Escríbenos y te contamos."}</p>` : ""}
     </div>
   </div>
 </section>`;
@@ -1271,11 +1283,18 @@ return `${head}
     }
 
     case "gallery": {
+      // "blog" = página del blog: fondo claro y botón de consulta. Al publicar, las tarjetas son los artículos del sitio.
+      const index = c.sectionStyle === "blog";
       return `
-<section id="blog" class="graduate-poppins bg-white">
-  <div class="max-w-7xl mx-auto px-6 pt-16 lg:pt-[120px] pb-16">
+<section id="blog" class="graduate-poppins ${index ? "bg-[#f6f6ff]" : "bg-white"}">
+  <div class="max-w-7xl mx-auto px-6 pt-16 ${index ? "lg:pt-[76px]" : "lg:pt-[120px]"} pb-16">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+    <div>
     <span class="${CERT_PILL}">${c.blogEyebrow || "Nuestro Blog"}</span>
-    <h2 class="${CERT_TITLE} max-w-[380px]">${c.blogTitle || "Descubre, Aprende y Crece"}</h2>
+    <h2 class="${CERT_TITLE} ${index ? "max-w-[560px]" : "max-w-[380px]"}">${c.blogTitle || "Descubre, Aprende y Crece"}</h2>
+    </div>
+    ${c.blogButtonText ? `<a href="${c.blogButtonUrl || "#contacto"}" class="${CERT_BTN_ORANGE} self-start md:self-auto shrink-0">${c.blogButtonText}</a>` : ""}
+    </div>
     <div class="mt-9 grid md:grid-cols-2 lg:grid-cols-3 gap-10 xl:gap-[60px]">
       ${(c.posts || [
         { title: "Certificaciones Avaladas: Tu Pasaporte al Éxito", desc: "Descubre cómo nuestras certificaciones reconocidas por el Ministerio del Trabajo y la SENESCYT pueden impulsar tu carrera y abrir nuevas oportunidades.", image: "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?q=80&w=800&auto=format&fit=crop", linkText: "Ver artículo", url: "/blog" },
@@ -1296,7 +1315,7 @@ return `${head}
     case "cta":
       if (c.sectionStyle === "certificaciones") {
         return `
-<section class="graduate-poppins bg-white relative pt-20">
+<section class="graduate-poppins ${c.ctaTone === "claro" ? "bg-[#f6f6ff]" : "bg-white"} relative pt-20">
   <div class="absolute inset-x-0 bottom-0 h-[117px] bg-[#2d2e81]"></div>
   <div class="relative px-6">
     <div class="relative max-w-[966px] mx-auto min-h-[234px]">

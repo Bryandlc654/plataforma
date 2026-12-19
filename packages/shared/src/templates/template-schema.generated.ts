@@ -3441,22 +3441,17 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
     },
     "features": {
       "sectionStyle": {},
-      "coursesEyebrow": {
-        "default": "Nuestros cursos"
+      "tabCourses": {
+        "default": "Cursos"
       },
-      "coursesTitle": {
-        "default": "Cursos Certificados con Aval Oficial"
-      },
-      "coursesButtonUrl": {
-        "default": "/cursos"
-      },
-      "coursesButtonText": {
-        "default": "Ver cursos"
+      "tabTrainings": {
+        "default": "Capacitaciones"
       },
       "courses": {
         "list": true,
         "default": [],
         "items": {
+          "category": {},
           "image": {
             "default": "https://placehold.co/600x400/f97316/white?text=Curso"
           },
@@ -3507,6 +3502,21 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
           },
           "badge": {}
         }
+      },
+      "coursesEyebrow": {
+        "default": "Nuestros cursos"
+      },
+      "coursesTitle": {
+        "default": "Cursos Certificados con Aval Oficial"
+      },
+      "coursesButtonUrl": {
+        "default": "/cursos"
+      },
+      "coursesButtonText": {
+        "default": "Ver cursos"
+      },
+      "trainingsEmptyText": {
+        "default": "Pronto publicaremos nuestras capacitaciones. Escríbenos y te contamos."
       },
       "academiaEyebrowIcon": {
         "default": "fa-solid fa-graduation-cap"
@@ -3672,11 +3682,16 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
       }
     },
     "gallery": {
+      "sectionStyle": {},
       "blogEyebrow": {
         "default": "Nuestro Blog"
       },
       "blogTitle": {
         "default": "Descubre, Aprende y Crece"
+      },
+      "blogButtonText": {},
+      "blogButtonUrl": {
+        "default": "#contacto"
       },
       "posts": {
         "list": true,
@@ -3724,6 +3739,7 @@ export const TEMPLATE_SCHEMA: Record<string, Record<string, Record<string, Templ
     },
     "cta": {
       "sectionStyle": {},
+      "ctaTone": {},
       "ctaBackground": {},
       "ctaImage": {},
       "ctaHeadline": {
