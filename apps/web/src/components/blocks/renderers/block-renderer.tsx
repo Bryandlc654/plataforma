@@ -33,7 +33,7 @@ const EDITOR_HEADER_FIXES: Record<string, [string, string]> = {
   rodriplast: ['class="fixed top-0 inset-x-0 z-50', 'class="relative top-0 inset-x-0 z-50'],
   indigo: ['class="fixed w-full z-50 top-0 left-0 p-6 flex', 'class="relative w-full z-50 top-0 left-0 p-6 flex'],
   "urban-noir": ['class="fixed w-full z-50', 'class="relative w-full z-50'],
-  graduate: ['<header class="absolute top-0 left-0 w-full z-50">', '<header class="relative z-50">'],
+  graduate: ['absolute top-0 left-0 w-full z-50">', 'relative z-50">'],
 };
 
 function staticEditorHeader(html: string, variant: string): string {
