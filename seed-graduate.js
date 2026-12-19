@@ -45,10 +45,10 @@ const tpl = {
             { label: "Inicio", url: "#inicio" },
             { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
-            { label: "Contacto", url: "#contacto" },
+            { label: "Contacto", url: "/contacto" },
           ],
           ctaText: "Inscríbete aquí",
-          ctaUrl: "#contacto",
+          ctaUrl: "/contacto",
         }, sortOrder: 0 },
 
         { type: "hero", content: {
@@ -64,7 +64,7 @@ const tpl = {
           studentsValue: "+200",
           studentsLabel: "Estudiantes",
           primaryButtonText: "Inscríbete ahora",
-          primaryButtonUrl: "#contacto",
+          primaryButtonUrl: "/contacto",
           secondaryButtonText: "Ver cursos",
           secondaryButtonUrl: "/cursos",
           badgeIcon: "fa-solid fa-graduation-cap",
@@ -122,7 +122,7 @@ const tpl = {
               priceOnline: "$ 175.00 + IVA",
               note: "Incluye Certificación",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto"
+              buttonUrl: "/contacto"
             },
             {
               image: "",
@@ -134,7 +134,7 @@ const tpl = {
               priceOnline: "$ 250.00 + IVA",
               note: "Incluye Certificación",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto"
+              buttonUrl: "/contacto"
             },
             {
               image: "",
@@ -146,7 +146,7 @@ const tpl = {
               priceOnline: "$ 250.00 + IVA",
               note: "Incluye Certificación",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto"
+              buttonUrl: "/contacto"
             }
           ]
         }, sortOrder: 3 },
@@ -166,7 +166,7 @@ const tpl = {
               value: "25%",
               valueLabel: "de descuento",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto",
+              buttonUrl: "/contacto",
               image: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop"
             },
             {
@@ -175,7 +175,7 @@ const tpl = {
               value: "35%",
               valueLabel: "de descuento",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto",
+              buttonUrl: "/contacto",
               image: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop"
             }
           ]
@@ -301,7 +301,7 @@ const tpl = {
           sectionStyle: "certificaciones",
           ctaHeadline: "¡Da el siguiente paso en tu crecimiento profesional!",
           ctaButtonText: "Inscríbete aquí",
-          ctaButtonUrl: "#contacto",
+          ctaButtonUrl: "/contacto",
           ctaBackground: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop",
           ctaImage: ""
         }, sortOrder: 8 },
@@ -344,7 +344,7 @@ const tpl = {
             { label: "Blog", url: "/blog" },
             {
               label: "Contáctanos",
-              url: "#contacto"
+              url: "/contacto"
             }
           ],
           companyTitle: "La empresa",
@@ -388,10 +388,10 @@ const tpl = {
             { label: "Inicio", url: "/" },
             { label: "Sobre Graduate", url: "/nosotros", active: true },
             { label: "Cursos", url: "/cursos" },
-            { label: "Contacto", url: "/#contacto" },
+            { label: "Contacto", url: "/contacto" },
           ],
           ctaText: "Inscríbete aquí",
-          ctaUrl: "/#contacto",
+          ctaUrl: "/contacto",
         }, sortOrder: 0 },
 
         { type: "hero", content: {
@@ -471,7 +471,7 @@ const tpl = {
             { icon: "fa-regular fa-eye", title: "Visión", desc: "Academia Graduate tiene como visión convertirse en un medio de educación certificado, brindando estrategias de alto valor y creando modelos de educación, únicas de nuestra marca." },
           ],
           aboutButtonText: "Más sobre nosotros",
-          aboutButtonUrl: "#contacto",
+          aboutButtonUrl: "/contacto",
           studentsValue: "+200",
           studentsLabel: "Estudiantes",
         }, sortOrder: 4 },
@@ -481,7 +481,7 @@ const tpl = {
           sectionStyle: "certificaciones",
           ctaHeadline: "¡Da el siguiente paso en tu crecimiento profesional!",
           ctaButtonText: "Inscríbete aquí",
-          ctaButtonUrl: "/#contacto",
+          ctaButtonUrl: "/contacto",
           ctaBackground: IMG.classroom,
           ctaImage: IMG.heroCutout,
         }, sortOrder: 5 },
@@ -524,7 +524,7 @@ const tpl = {
             { label: "Blog", url: "/blog" },
             {
               label: "Contáctanos",
-              url: "/#contacto"
+              url: "/contacto"
             }
           ],
           companyTitle: "La empresa",
@@ -568,10 +568,10 @@ const tpl = {
             { label: "Inicio", url: "/" },
             { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos", active: true },
-            { label: "Contacto", url: "/#contacto" },
+            { label: "Contacto", url: "/contacto" },
           ],
           ctaText: "Inscríbete aquí",
-          ctaUrl: "/#contacto",
+          ctaUrl: "/contacto",
         }, sortOrder: 0 },
 
         { type: "hero", content: {
@@ -589,7 +589,7 @@ const tpl = {
           coursesEyebrow: "Nuestros cursos",
           coursesTitle: "Formación de calidad para un futuro exitoso",
           coursesButtonText: "¿Tienes alguna consulta?",
-          coursesButtonUrl: "#contacto",
+          coursesButtonUrl: "/contacto",
           tabCourses: "Cursos",
           tabTrainings: "Capacitaciones",
           trainingsEmptyText: "Pronto publicaremos nuestras capacitaciones. Escríbenos y te contamos.",
@@ -604,7 +604,7 @@ const tpl = {
               priceOnline: "$ 175.00 + IVA",
               note: "Incluye Certificación",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto"
+              buttonUrl: "/contacto"
             },
             {
               image: "",
@@ -616,7 +616,7 @@ const tpl = {
               priceOnline: "$ 250.00 + IVA",
               note: "Incluye Certificación",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto"
+              buttonUrl: "/contacto"
             },
             {
               image: "",
@@ -628,7 +628,7 @@ const tpl = {
               priceOnline: "$ 250.00 + IVA",
               note: "Incluye Certificación",
               buttonText: "Inscríbete aquí",
-              buttonUrl: "#contacto"
+              buttonUrl: "/contacto"
             }
           ]
         }, sortOrder: 2 },
@@ -698,7 +698,7 @@ const tpl = {
             { label: "Blog", url: "/blog" },
             {
               label: "Contáctanos",
-              url: "/#contacto"
+              url: "/contacto"
             }
           ],
           companyTitle: "La empresa",
@@ -743,10 +743,10 @@ const tpl = {
             { label: "Sobre Graduate", url: "/nosotros" },
             { label: "Cursos", url: "/cursos" },
             { label: "Blog", url: "/blog", active: true },
-            { label: "Contacto", url: "/#contacto" },
+            { label: "Contacto", url: "/contacto" },
           ],
           ctaText: "Inscríbete aquí",
-          ctaUrl: "/#contacto",
+          ctaUrl: "/contacto",
         }, sortOrder: 0 },
 
         { type: "hero", content: {
@@ -764,7 +764,7 @@ const tpl = {
           blogEyebrow: "Nuestro Blog",
           blogTitle: "Noticias, consejos y tendencias en educación y capacitación",
           blogButtonText: "¿Tienes alguna consulta?",
-          blogButtonUrl: "#contacto",
+          blogButtonUrl: "/contacto",
           // Se sustituyen por los artículos del blog en cuanto haya alguno publicado.
           posts: [
             {
@@ -797,7 +797,7 @@ const tpl = {
           ctaTone: "claro",
           ctaHeadline: "¡Da el siguiente paso en tu crecimiento profesional!",
           ctaButtonText: "Inscríbete aquí",
-          ctaButtonUrl: "#contacto",
+          ctaButtonUrl: "/contacto",
           ctaBackground: IMG.classroom,
           ctaImage: IMG.heroCutout,
         }, sortOrder: 3 },
@@ -840,7 +840,7 @@ const tpl = {
             { label: "Blog", url: "/blog" },
             {
               label: "Contáctanos",
-              url: "/#contacto"
+              url: "/contacto"
             }
           ],
           companyTitle: "La empresa",
@@ -862,6 +862,128 @@ const tpl = {
           email: "info@graduate.ec",
           copyright: "Copyright © graduate.ec | Todos los derechos reservados"
         }, sortOrder: 4 },
+      ]
+    },
+    {
+      name: "Contacto", slug: "contacto", path: "/contacto", isDefault: false, sortOrder: 4,
+      blocks: [
+        { type: "header", content: {
+          variant: "graduate",
+          brand: "Graduate.",
+          brandInitial: "g",
+          brandUrl: "/",
+          headerStyle: "barra",
+          topbarPhone: "+593 96 731 8085",
+          topbarEmail: "info@graduate.ec",
+          topbarSocials: [
+            { icon: "fa-brands fa-facebook-f", url: "#" },
+            { icon: "fa-brands fa-instagram", url: "#" },
+            { icon: "fa-brands fa-tiktok", url: "#" },
+          ],
+          links: [
+            { label: "Inicio", url: "/" },
+            { label: "Sobre Graduate", url: "/nosotros" },
+            { label: "Cursos", url: "/cursos" },
+            { label: "Blog", url: "/blog" },
+            { label: "Contacto", url: "/contacto", active: true },
+          ],
+          ctaText: "Inscríbete aquí",
+          ctaUrl: "/contacto",
+        }, sortOrder: 0 },
+
+        { type: "hero", content: {
+          variant: "graduate",
+          heroStyle: "pagina",
+          pageTitle: "Contacto",
+          breadcrumbText: "Inicio",
+          breadcrumbUrl: "/",
+          pageBackground: IMG.classroom,
+        }, sortOrder: 1 },
+
+        { type: "contact", content: {
+          variant: "graduate",
+          contactEyebrow: "Contáctanos",
+          contactHeadline: "Estamos listos para ayudarte",
+          contactText: "Escríbenos y resolveremos tus dudas sobre cursos, horarios e inscripciones.",
+          phone: "+593 96 731 8085",
+          phoneTel: "+593967318085",
+          whatsappNumber: "593967318085",
+          whatsappButtonText: "Escríbenos por WhatsApp",
+          email: "info@graduate.ec",
+          locationTitle: "Sto. Domingo de los Tsáchilas",
+          locationSub: "Av. Río Leila",
+          formTitle: "Envíanos un mensaje",
+          formButtonText: "Enviar mensaje",
+          courseOptions: [
+            { label: "Curso completo de marketing digital" },
+            { label: "Curso de especialización en ADS" },
+            { label: "Curso de creación y diseño de páginas web" },
+            { label: "Capacitaciones para empresas" },
+            { label: "Otra consulta" },
+          ],
+          mapQuery: "Av. Río Leila, Santo Domingo de los Tsáchilas, Ecuador",
+        }, sortOrder: 2 },
+
+        { type: "footer", content: {
+          variant: "graduate",
+          sectionStyle: "certificaciones",
+          brand: "Graduate.",
+          brandUrl: "/",
+          footerLogo: IMG.logoClaro,
+          footerText: "Somos una academia respaldada por el Ministerio del Trabajo y en alianza con empresas privadas reguladas por el Ministerio de Educación.",
+          socials: [
+            {
+              icon: "fa-brands fa-facebook-f",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-instagram",
+              url: "#"
+            },
+            {
+              icon: "fa-brands fa-tiktok",
+              url: "#"
+            }
+          ],
+          menuTitle: "Menú",
+          navLinks: [
+            {
+              label: "Inicio",
+              url: "/"
+            },
+            {
+              label: "Sobre Graduate",
+              url: "/nosotros"
+            },
+            {
+              label: "Cursos",
+              url: "/cursos"
+            },
+            { label: "Blog", url: "/blog" },
+            {
+              label: "Contáctanos",
+              url: "/contacto"
+            }
+          ],
+          companyTitle: "La empresa",
+          legalLinks: [
+            {
+              label: "Políticas de privacidad",
+              url: "#"
+            },
+            {
+              label: "Términos y condiciones",
+              url: "#"
+            }
+          ],
+          contactHeading: "Contáctanos",
+          phone: "+593 96 731 8085",
+          phoneTel: "+593967318085",
+          locationTitle: "Sto. Domingo de los Tsáchilas",
+          locationSub: "Av. Río Leila",
+          email: "info@graduate.ec",
+          copyright: "Copyright © graduate.ec | Todos los derechos reservados"
+        }, sortOrder: 3 },
       ]
     }
   ]
